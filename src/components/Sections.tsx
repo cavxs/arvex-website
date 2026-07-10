@@ -7,7 +7,7 @@ export const Hero = () => {
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Simple entry animation after loader
+    // Simple entry animation after loader completes
     const ctx = gsap.context(() => {
       gsap.from('.hero-text', {
         y: 100,
@@ -15,24 +15,26 @@ export const Hero = () => {
         duration: 1,
         stagger: 0.1,
         ease: 'power4.out',
-        delay: 2.5 // Wait for loader
+        delay: 3.2 // delay matching curtain wipe complete
       });
     }, container);
     return () => ctx.revert();
   }, []);
 
   return (
-    <section ref={container} className="section" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', paddingTop: '20vh' }}>
-      <div className="container">
-        <h1 className="hero-text" style={{ maxWidth: '800px', marginBottom: '2rem' }}>
-          We sculpt digital <span style={{ color: 'var(--accent)' }}>masterpieces</span>.
-        </h1>
-        <p className="hero-text" style={{ maxWidth: '500px', marginBottom: '3rem', fontSize: '1.25rem' }}>
-          Arvex Business delivers award-winning 3D experiences, marrying professional elegance with cutting-edge technology.
-        </p>
-        <button className="btn hero-text">
-          Explore Our Work <ArrowRight style={{ marginLeft: '0.5rem' }} size={20} />
-        </button>
+    <section ref={container} className="section" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center' }}>
+      <div className="container" style={{ display: 'flex', justifyContent: 'flex-start' }}>
+        <div style={{ maxWidth: '540px', width: '100%' }}>
+          <h1 className="hero-text" style={{ fontSize: 'clamp(2.5rem, 5vw, 3.8rem)', marginBottom: '2rem', lineHeight: 1.15 }}>
+            We sculpt digital <span style={{ color: 'var(--accent)' }}>masterpieces</span>.
+          </h1>
+          <p className="hero-text" style={{ marginBottom: '3rem', fontSize: '1.2rem', color: '#555555' }}>
+            Arvex Business delivers award-winning 3D experiences, marrying professional elegance with cutting-edge technology.
+          </p>
+          <button className="btn hero-text">
+            Explore Our Work <ArrowRight style={{ marginLeft: '0.5rem' }} size={20} />
+          </button>
+        </div>
       </div>
     </section>
   );
