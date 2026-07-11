@@ -1,158 +1,736 @@
-'use client';
-import { useRef, useEffect } from 'react';
-import gsap from 'gsap';
-import { ArrowRight, Sparkles, Layers, Box } from 'lucide-react';
+"use client";
+import { useRef, useEffect, useState, useCallback } from "react";
+import gsap from "gsap";
+import ScrollTrigger from "gsap/dist/ScrollTrigger";
+import { SITE_CONFIG } from "@/config/site";
 
-export const Hero = () => {
-  const container = useRef<HTMLDivElement>(null);
+gsap.registerPlugin(ScrollTrigger);
+
+export const Hero = ({
+  bgWebsiteRef,
+}: {
+  bgWebsiteRef: React.RefObject<HTMLDivElement | null>;
+}) => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const buildDreamRef = useRef<HTMLSpanElement>(null);
+  const reelSlotRef = useRef<HTMLSpanElement>(null);
+  const reelListRef = useRef<HTMLSpanElement>(null);
+  const wordItemsRef = useRef<(HTMLSpanElement | null)[]>([]);
+
+  const baseWords = SITE_CONFIG.hero.baseWords;
+  const finalWordLower = SITE_CONFIG.hero.finalWord.toLowerCase();
+
+  // Repeating words to create the spinning reel effect, ending with finalWord
+  const words: string[] = [];
+  for (let i = 0; i < 5; i++) words.push(...baseWords);
+  words.push(finalWordLower);
+
+  const itemH = 1.2; // em
 
   useEffect(() => {
-    // Simple entry animation after loader completes
+    const section = sectionRef.current;
+    if (!section) return;
+
     const ctx = gsap.context(() => {
-      gsap.from('.hero-text', {
-        y: 100,
-        opacity: 0,
-        duration: 1,
-        stagger: 0.1,
-        ease: 'power4.out',
-        delay: 3.2 // delay matching curtain wipe complete
+      // Safe entry animation
+      gsap.set(rowRef.current, { y: 60, opacity: 0 });
+      gsap.to(rowRef.current, {
+        y: 0,
+        opacity: 1,
+        duration: 1.2,
+        ease: "power4.out",
+        delay: 3.2,
       });
-    }, container);
-    return () => ctx.revert();
-  }, []);
 
-  return (
-    <section ref={container} className="section" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center' }}>
-      <div className="container" style={{ display: 'flex', justifyContent: 'flex-start' }}>
-        <div style={{ maxWidth: '540px', width: '100%' }}>
-          <h1 className="hero-text" style={{ fontSize: 'clamp(2.5rem, 5vw, 3.8rem)', marginBottom: '2rem', lineHeight: 1.15 }}>
-            We sculpt digital <span style={{ color: 'var(--accent)' }}>masterpieces</span>.
-          </h1>
-          <p className="hero-text" style={{ marginBottom: '3rem', fontSize: '1.2rem', color: '#555555' }}>
-            Arvex Business delivers award-winning 3D experiences, marrying professional elegance with cutting-edge technology.
-          </p>
-          <button className="btn hero-text">
-            Explore Our Work <ArrowRight style={{ marginLeft: '0.5rem' }} size={20} />
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-};
+      const total = words.length;
+      const lastIdx = total - 1;
+      const endY = -((total - 1) / total) * 100;
 
-export const Services = () => {
-  const container = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.from('.service-card', {
+      const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: container.current,
-          start: 'top 70%',
+          trigger: section,
+          start: "top top",
+          end: `+=${SITE_CONFIG.hero.pinDurationPercent}%`,
+          scrub: true,
+          pin: true,
+          anticipatePin: 1,
         },
-        y: 50,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.2,
-        ease: 'power3.out'
       });
-    }, container);
-    return () => ctx.revert();
-  }, []);
 
-  const services = [
-    { title: '3D WebGL', icon: <Box size={32} />, desc: 'Immersive browser experiences.' },
-    { title: 'Interaction Design', icon: <Sparkles size={32} />, desc: 'Fluid and intuitive micro-animations.' },
-    { title: 'Digital Architecture', icon: <Layers size={32} />, desc: 'Robust engineering meets art.' }
-  ];
+      const spinRatio = SITE_CONFIG.hero.spinDurationRatio;
+      const zoomDuration = 0.95 - spinRatio;
+      const swapTime = 0.95;
+
+      // ── Phase 1 (0 → spinRatio): spin through all words ──
+      tl.to(
+        reelListRef.current,
+        {
+          yPercent: endY,
+          ease: "none",
+          duration: spinRatio,
+        },
+        0,
+      );
+
+      // Flash each word on/off as it flies by
+      words.forEach((_, i) => {
+        const el = wordItemsRef.current[i];
+        if (!el) return;
+        gsap.set(el, { opacity: i === 0 ? 1 : 0.15 });
+        const pos = (i / total) * spinRatio;
+        const next = ((i + 1) / total) * spinRatio;
+        if (i > 0) tl.to(el, { opacity: 1, duration: 0.001 }, pos);
+        if (i < total - 1) tl.to(el, { opacity: 0.15, duration: 0.001 }, next);
+      });
+
+      // ── Phase 2 (spinRatio → swapTime): zoom into last word ──
+      const websiteEl = wordItemsRef.current[lastIdx];
+
+      // Fade all reel words except the last one
+      words.forEach((_, i) => {
+        if (i < lastIdx) {
+          const el = wordItemsRef.current[i];
+          if (el) tl.to(el, { opacity: 0, duration: 0.1 }, spinRatio);
+        }
+      });
+
+      if (websiteEl) {
+        // Animate websiteEl directly to its final zoomed state
+        tl.to(
+          websiteEl,
+          {
+            scale: 5,
+            duration: zoomDuration,
+            ease: "power2.in",
+            x: () => {
+              if (!websiteEl || !reelSlotRef.current || !sectionRef.current)
+                return 0;
+              const rect = reelSlotRef.current.getBoundingClientRect();
+              const secRect = sectionRef.current.getBoundingClientRect();
+              const viewW = window.innerWidth;
+              const slotCenterX = rect.left + rect.width / 2 - secRect.left;
+              return viewW / 2 - slotCenterX;
+            },
+            y: () => {
+              if (!websiteEl || !reelSlotRef.current || !sectionRef.current)
+                return 0;
+              const rect = reelSlotRef.current.getBoundingClientRect();
+              const secRect = sectionRef.current.getBoundingClientRect();
+              const viewH = window.innerHeight;
+              const slotCenterY = rect.top + rect.height / 2 - secRect.top;
+              return viewH * 0.35 - slotCenterY;
+            },
+          },
+          spinRatio,
+        );
+
+        // Simulate camera zoom for "Build your dream" by scaling and translating it
+        tl.to(
+          buildDreamRef.current,
+          {
+            scale: 5,
+            duration: zoomDuration,
+            ease: "power2.in",
+            x: () => {
+              if (
+                !buildDreamRef.current ||
+                !reelSlotRef.current ||
+                !sectionRef.current
+              )
+                return 0;
+              const webRect = reelSlotRef.current.getBoundingClientRect();
+              const buildRect = buildDreamRef.current.getBoundingClientRect();
+              const secRect = sectionRef.current.getBoundingClientRect();
+
+              const webCenterX =
+                webRect.left + webRect.width / 2 - secRect.left;
+              const buildCenterX =
+                buildRect.left + buildRect.width / 2 - secRect.left;
+
+              const initialDist = buildCenterX - webCenterX;
+              const targetDist = initialDist * 5;
+
+              const finalWebCenterX = window.innerWidth / 2;
+              const finalBuildCenterX = finalWebCenterX + targetDist;
+
+              return finalBuildCenterX - buildCenterX;
+            },
+            y: () => {
+              if (
+                !buildDreamRef.current ||
+                !reelSlotRef.current ||
+                !sectionRef.current
+              )
+                return 0;
+              const webRect = reelSlotRef.current.getBoundingClientRect();
+              const buildRect = buildDreamRef.current.getBoundingClientRect();
+              const secRect = sectionRef.current.getBoundingClientRect();
+
+              const webCenterY = webRect.top + webRect.height / 2 - secRect.top;
+              const buildCenterY =
+                buildRect.top + buildRect.height / 2 - secRect.top;
+
+              const initialDistY = buildCenterY - webCenterY;
+              const targetDistY = initialDistY * 5;
+
+              const finalWebCenterY = window.innerHeight * 0.35;
+              const finalBuildCenterY = finalWebCenterY + targetDistY;
+
+              return finalBuildCenterY - buildCenterY;
+            },
+          },
+          spinRatio,
+        );
+
+        // Seamless swap to the persistent watermark background
+        tl.set(websiteEl, { opacity: 0 }, swapTime);
+        tl.set(bgWebsiteRef.current, { opacity: 1 }, swapTime);
+      }
+    }, section);
+
+    return () => ctx.revert();
+  }, [bgWebsiteRef, words.length]);
 
   return (
-    <section ref={container} className="section" style={{ backgroundColor: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(10px)' }}>
-      <div className="container">
-        <h2 style={{ marginBottom: '4rem', textAlign: 'center' }}>Our Expertise</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
-          {services.map((s, i) => (
-            <div key={i} className="service-card" style={{
-              background: '#ffffff',
-              padding: '3rem 2rem',
-              borderRadius: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.05)',
-              textAlign: 'center',
-              transition: 'transform 0.3s ease'
+    <section
+      ref={sectionRef}
+      style={{
+        height: "100vh",
+        display: "flex",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        paddingBottom: "12vh",
+        overflow: "hidden",
+        position: "relative",
+      }}
+    >
+      <div
+        ref={rowRef}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "0.2em",
+          fontSize: "clamp(2rem, 5.5vw, 3.8rem)",
+          fontWeight: 800,
+          letterSpacing: "-0.03em",
+          color: "#0a0a0c",
+          lineHeight: 1,
+          position: "relative",
+          zIndex: 2,
+        }}
+      >
+        <span
+          ref={buildDreamRef}
+          style={{ whiteSpace: "nowrap", transformOrigin: "center center" }}
+        >
+          Build your dream
+        </span>
+
+        <span
+          ref={reelSlotRef}
+          style={{
+            display: "inline-block",
+            position: "relative",
+            height: `${itemH}em`,
+            overflow: "visible",
+            minWidth: "9ch",
+            textAlign: "center",
+            willChange: "opacity",
+          }}
+        >
+          <span
+            ref={reelListRef}
+            style={{
+              position: "absolute",
+              inset: "0 0 auto 0",
+              display: "flex",
+              flexDirection: "column",
+              willChange: "transform",
             }}
-            onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-10px)'}
-            onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-            >
-              <div style={{ color: 'var(--accent)', marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>{s.icon}</div>
-              <h3 style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>{s.title}</h3>
-              <p>{s.desc}</p>
-            </div>
-          ))}
-        </div>
+          >
+            {words.map((w, i) => (
+              <span
+                key={i}
+                ref={(el) => {
+                  wordItemsRef.current[i] = el;
+                }}
+                style={{
+                  height: `${itemH}em`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  textTransform: "uppercase",
+                  fontWeight: 800,
+                  transformOrigin: "center center",
+                }}
+              >
+                {i === words.length - 1 ? (
+                  <svg
+                    viewBox="0 0 400 100"
+                    style={{ width: "4em", height: "1em", overflow: "visible" }}
+                  >
+                    <text
+                      x="50%"
+                      y="50%"
+                      dominantBaseline="central"
+                      textAnchor="middle"
+                      fill="currentColor"
+                      fontWeight="800"
+                      fontSize="85"
+                      letterSpacing="-0.03em"
+                      fontFamily="inherit"
+                    >
+                      {w.toUpperCase()}
+                    </text>
+                  </svg>
+                ) : (
+                  w
+                )}
+              </span>
+            ))}
+          </span>
+        </span>
       </div>
     </section>
   );
 };
 
-export const Projects = () => {
-  const container = useRef<HTMLDivElement>(null);
+export const Works = ({
+  bgWebsiteRef,
+}: {
+  bgWebsiteRef: React.RefObject<HTMLDivElement | null>;
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const horizontalRef = useRef<HTMLDivElement>(null);
+  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
+    const section = containerRef.current;
+    if (!section) return;
+
+    const items = SITE_CONFIG.works.items;
+    const numCards = items.length;
+
     const ctx = gsap.context(() => {
-      gsap.from('.project-item', {
+      const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: container.current,
-          start: 'top 60%',
+          trigger: section,
+          start: "top top",
+          end: `+=${SITE_CONFIG.works.scrollDurationPercent}%`,
+          scrub: true,
+          pin: true,
         },
-        scale: 0.9,
-        opacity: 0,
-        duration: 1,
-        stagger: 0.3,
-        ease: 'power3.out'
       });
-    }, container);
+
+      // Animate the row horizontally over duration 1.0
+      tl.to(horizontalRef.current, {
+        xPercent: -100 * (numCards - 1),
+        ease: "none",
+        duration: 1.0,
+      }, 0);
+
+      // Programmatic card transitions based on work items
+      items.forEach((_, i) => {
+        const cardEl = cardsRef.current[i];
+        if (!cardEl) return;
+
+        const denominator = numCards > 1 ? numCards - 1 : 1;
+        const center = i / denominator;
+        const transitionDuration = 0.2;
+
+        if (numCards === 1) {
+          gsap.set(cardEl, { opacity: 1, scale: 1 });
+          return;
+        }
+
+        if (i === 0) {
+          // Card 1 starts visible and fades out
+          tl.to(
+            cardEl,
+            { opacity: 0, scale: 0.9, ease: "power1.inOut", duration: transitionDuration },
+            0
+          );
+        } else if (i === numCards - 1) {
+          // Last card fades in at the end
+          tl.fromTo(
+            cardEl,
+            { opacity: 0, scale: 0.9 },
+            { opacity: 1, scale: 1, ease: "power1.inOut", duration: transitionDuration },
+            center - transitionDuration
+          );
+        } else {
+          // Intermediate cards fade in, then fade out
+          tl.fromTo(
+            cardEl,
+            { opacity: 0, scale: 0.9 },
+            { opacity: 1, scale: 1, ease: "power1.inOut", duration: transitionDuration },
+            center - transitionDuration
+          );
+          tl.to(
+            cardEl,
+            { opacity: 0, scale: 0.9, ease: "power1.inOut", duration: transitionDuration },
+            center
+          );
+        }
+      });
+
+      // Slide-out phase: From 1.0 to 1.5 in the timeline
+      const slideOutStart = 1.0;
+      const slideOutDuration = 0.5;
+      
+      // 1. Slide the website window (horizontalRef) to the left
+      tl.to(horizontalRef.current, {
+        x: "-100vw",
+        ease: "power2.inOut",
+        duration: slideOutDuration,
+      }, slideOutStart);
+
+      // 2. Slide the white background (#white-bg-window) to the left
+      const whiteBg = document.getElementById("white-bg-window");
+      if (whiteBg) {
+        tl.to(whiteBg, {
+          x: "-100vw",
+          ease: "power2.inOut",
+          duration: slideOutDuration,
+        }, slideOutStart);
+      }
+
+      // 3. Slide the website watermark (bgWebsiteRef) to the left without fading
+      if (bgWebsiteRef.current) {
+        tl.to(bgWebsiteRef.current, {
+          x: "-100vw",
+          ease: "power2.inOut",
+          duration: slideOutDuration,
+        }, slideOutStart);
+      }
+
+      // 4. Broadcast the dark progress event and toggle class on the html element
+      const darkThemeObj = { progress: 0 };
+      tl.to(darkThemeObj, {
+        progress: 1,
+        ease: "power2.inOut",
+        duration: slideOutDuration,
+        onUpdate: () => {
+          window.dispatchEvent(new CustomEvent("dark-progress", { detail: darkThemeObj.progress }));
+          
+          if (darkThemeObj.progress > 0.5) {
+            document.documentElement.classList.add("dark-theme");
+          } else {
+            document.documentElement.classList.remove("dark-theme");
+          }
+        }
+      }, slideOutStart);
+
+    }, containerRef);
+
     return () => ctx.revert();
-  }, []);
+  }, [bgWebsiteRef]);
 
   return (
-    <section ref={container} className="section">
-      <div className="container">
-        <h2 style={{ marginBottom: '4rem' }}>Selected Works</h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4rem' }}>
-          {[1, 2].map((item) => (
-            <div key={item} className="project-item" style={{
-              position: 'relative',
-              height: '60vh',
-              borderRadius: '32px',
-              overflow: 'hidden',
-              background: '#f8fafc',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.05)'
-            }}>
-              {/* Placeholder for project image/webgl view */}
-              <div style={{ textAlign: 'center' }}>
-                <h3 style={{ fontSize: '3rem', fontWeight: 700, opacity: 0.1 }}>PROJECT 0{item}</h3>
-                <p style={{ marginTop: '1rem', color: 'var(--accent)', fontWeight: 500 }}>View Case Study</p>
+    <div
+      id="works"
+      ref={containerRef}
+      style={{
+        position: "relative",
+        height: "100vh",
+        width: "100%",
+        overflow: "hidden",
+        backgroundColor: "transparent",
+      }}
+    >
+      <div
+        ref={horizontalRef}
+        style={{
+          display: "flex",
+          width: `${SITE_CONFIG.works.items.length * 100}vw`,
+          height: "100%",
+          willChange: "transform",
+        }}
+      >
+        {SITE_CONFIG.works.items.map((item, idx) => (
+          <div
+            key={item.id}
+            style={{
+              width: "100vw",
+              height: "100%",
+              position: "relative",
+              flexShrink: 0,
+            }}
+          >
+            <div
+              ref={(el) => {
+                cardsRef.current[idx] = el;
+              }}
+              style={{
+                position: "absolute",
+                inset: 0,
+                transformOrigin: "center center",
+              }}
+            >
+              {/* Transparent card box that sits perfectly within the 3D outline frame */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: `calc(50% - ${SITE_CONFIG.three.cardCenterYVh}vh)`,
+                  transform: "translate(-50%, -50%)",
+                  width: `${SITE_CONFIG.three.cardWidthVh}vh`,
+                  height: `${SITE_CONFIG.three.cardHeightVh}vh`,
+                  borderRadius: "12px",
+                  overflow: "hidden",
+                  border: "1px solid rgba(255, 255, 255, 0.05)",
+                  backgroundColor: "rgba(255, 255, 255, 0.03)",
+                  backdropFilter: "blur(10px)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.02)",
+                }}
+              >
+                <span
+                  style={{
+                    color: "rgba(10, 10, 12, 0.4)",
+                    fontSize: "1.25rem",
+                    fontWeight: 600,
+                    letterSpacing: "0.1em",
+                  }}
+                >
+                  {item.canvasText}
+                </span>
+              </div>
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: `calc(50% - ${SITE_CONFIG.three.cardCenterYVh}vh + ${SITE_CONFIG.three.cardHeightVh / 2}vh + 2.5rem)`,
+                  transform: "translateX(-50%)",
+                  textAlign: "center",
+                  maxWidth: "600px",
+                  width: "100%",
+                  padding: "0 2rem",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.25em",
+                    color: "#64748b",
+                    display: "block",
+                    marginBottom: "0.8rem",
+                    fontWeight: 700,
+                  }}
+                >
+                  {item.number} / {item.category}
+                </span>
+                <h2
+                  style={{
+                    fontSize: "clamp(1.5rem, 3.5vw, 2.2rem)",
+                    fontWeight: 800,
+                    marginBottom: "1rem",
+                    color: "#0a0a0c",
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  {item.title}
+                </h2>
+                <p
+                  style={{
+                    fontSize: "0.85rem",
+                    color: "#555555",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {item.description}
+                </p>
               </div>
             </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const Apps = ({
+  bgAppsRef,
+}: {
+  bgAppsRef: React.RefObject<HTMLDivElement | null>;
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = containerRef.current;
+    if (!section) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: section,
+          start: "top top",
+          end: "+=150%", // Pins for 1.5 * vh of scroll
+          scrub: true,
+          pin: true,
+        },
+      });
+
+      // 1. Adjust the "APPS" watermark to the right side of the screen
+      if (bgAppsRef.current) {
+        tl.to(bgAppsRef.current, {
+          x: "22vw", // Slide right
+          scale: 3.2, // Scale down slightly
+          ease: "power2.inOut",
+          duration: 1.0,
+        }, 0);
+      }
+
+      // 2. Fade in and slide up text
+      tl.fromTo(
+        textRef.current,
+        { opacity: 0, y: 40 },
+        { opacity: 1, y: 0, ease: "power2.out", duration: 0.8 },
+        0.2
+      );
+
+      // 3. Broadcast apps-progress
+      const appsProgressObj = { progress: 0 };
+      tl.to(appsProgressObj, {
+        progress: 1,
+        ease: "none",
+        duration: 1.0,
+        onUpdate: () => {
+          window.dispatchEvent(
+            new CustomEvent("apps-progress", { detail: appsProgressObj.progress })
+          );
+        },
+      }, 0);
+    }, containerRef);
+
+    return () => ctx.revert();
+  }, [bgAppsRef]);
+
+  return (
+    <div
+      id="apps"
+      ref={containerRef}
+      style={{
+        position: "relative",
+        height: "100vh",
+        width: "100%",
+        overflow: "hidden",
+        backgroundColor: "transparent",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        paddingRight: "10vw",
+      }}
+    >
+      <div
+        ref={textRef}
+        style={{
+          maxWidth: "460px",
+          color: "#ffffff",
+          position: "relative",
+          zIndex: 2,
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.75rem",
+            textTransform: "uppercase",
+            letterSpacing: "0.25em",
+            color: "var(--accent-light, #18181b)",
+            display: "block",
+            marginBottom: "1rem",
+            fontWeight: 700,
+          }}
+        >
+          02 / MOBILE SYSTEMS
+        </span>
+        <h2
+          style={{
+            fontSize: "clamp(2rem, 4vw, 3rem)",
+            fontWeight: 800,
+            marginBottom: "1.5rem",
+            color: "#ffffff",
+            letterSpacing: "-0.02em",
+            lineHeight: 1.1,
+          }}
+        >
+          Next-Gen Apps
+        </h2>
+        <p
+          style={{
+            fontSize: "0.95rem",
+            color: "#94a3b8",
+            lineHeight: 1.7,
+            marginBottom: "2rem",
+          }}
+        >
+          We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {[
+            { name: "AETHER APP", desc: "Native iOS spatial controls & real-time interface" },
+            { name: "NEURAL MOBILE", desc: "Interactive AI graph nodes & visualization" },
+            { name: "VORTEX PAY", desc: "Secure 3D transactional wallet & dashboard" }
+          ].map((app, idx) => (
+            <div key={idx} style={{ borderLeft: "2px solid rgba(255, 255, 255, 0.15)", paddingLeft: "1rem" }}>
+              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#ffffff", display: "block" }}>{app.name}</span>
+              <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{app.desc}</span>
+            </div>
           ))}
         </div>
       </div>
-    </section>
+    </div>
   );
 };
 
 export const About = () => {
   return (
-    <section className="section" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', backgroundColor: '#111', color: '#fff' }}>
+    <section
+      id="about"
+      className="section"
+      style={{
+        minHeight: "80vh",
+        display: "flex",
+        alignItems: "center",
+        backgroundColor: "var(--about-bg)",
+        backdropFilter: "blur(10px)",
+        borderTop: "1px solid var(--about-border)",
+        borderBottom: "1px solid var(--about-border)",
+        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+      }}
+    >
       <div className="container">
-        <h2 style={{ fontSize: 'clamp(2rem, 6vw, 5rem)', lineHeight: 1.1, maxWidth: '1000px' }}>
-          We believe in the poetry of code. Every pixel is intentional, every interaction is a dialogue.
+        <h2
+          style={{
+            fontSize: "clamp(2rem, 6vw, 4.5rem)",
+            lineHeight: 1.15,
+            maxWidth: "1000px",
+            fontWeight: 700,
+            color: "var(--about-text)",
+            transition: "color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+        >
+          We believe in the poetry of code. Every pixel is intentional, every
+          interaction is a dialogue.
         </h2>
-        <p style={{ marginTop: '3rem', fontSize: '1.25rem', color: '#888', maxWidth: '500px' }}>
-          Based in the digital ether, Arvex is a collective of designers and engineers pushing the boundaries of web experiences.
+        <p
+          style={{
+            marginTop: "3rem",
+            fontSize: "1.25rem",
+            color: "var(--about-text-muted)",
+            maxWidth: "500px",
+            lineHeight: 1.7,
+            transition: "color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+        >
+          Based in the digital ether, Arvex is a collective of designers and
+          engineers pushing the boundaries of web experiences.
         </p>
       </div>
     </section>
@@ -161,16 +739,65 @@ export const About = () => {
 
 export const Footer = () => {
   return (
-    <footer style={{ padding: '4rem 0', backgroundColor: '#000', color: '#fff' }}>
-      <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '2rem' }}>
+    <footer
+      style={{
+        padding: "5rem 0",
+        backgroundColor: "var(--footer-bg)",
+        borderTop: "1px solid var(--footer-border)",
+        color: "var(--footer-text)",
+        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+      }}
+    >
+      <div
+        className="container"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "2rem",
+        }}
+      >
         <div>
-          <h2 style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>ARVEX</h2>
-          <p style={{ color: '#666' }}>© 2026 Arvex Business. All rights reserved.</p>
+          <h2
+            style={{
+              fontSize: "2rem",
+              marginBottom: "0.5rem",
+              fontWeight: 800,
+              letterSpacing: "0.05em",
+            }}
+          >
+            ARVEX
+          </h2>
+          <p style={{ color: "var(--footer-text-muted)", transition: "color 0.6s cubic-bezier(0.16, 1, 0.3, 1)" }}>
+            © 2026 Arvex Business. All rights reserved.
+          </p>
         </div>
-        <div style={{ display: 'flex', gap: '2rem' }}>
-          <a href="#" style={{ color: '#aaa', transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#aaa'}>Twitter</a>
-          <a href="#" style={{ color: '#aaa', transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#aaa'}>Instagram</a>
-          <a href="#" style={{ color: '#aaa', transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = '#fff'} onMouseLeave={e => e.currentTarget.style.color = '#aaa'}>LinkedIn</a>
+        <div style={{ display: "flex", gap: "2rem" }}>
+          <a
+            href="#"
+            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+          >
+            Twitter
+          </a>
+          <a
+            href="#"
+            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+          >
+            Instagram
+          </a>
+          <a
+            href="#"
+            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+          >
+            LinkedIn
+          </a>
         </div>
       </div>
     </footer>

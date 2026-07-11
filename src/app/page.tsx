@@ -1,43 +1,212 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import SmoothScroll from "@/components/SmoothScroll";
 import Loader from "@/components/Loader";
 import Canvas3D from "@/components/Canvas3D";
+import { Hero, Works, Apps, About, Footer } from "@/components/Sections";
+import { Algorithms } from "@/components/Algorithms";
+import { Services } from "@/components/Services";
+import gsap from "gsap";
+import { SITE_CONFIG } from "@/config/site";
+
+const ScrollIndicator = () => {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (maxScroll > 0) {
+        setProgress(scrollY / maxScroll);
+      }
+    };
+    window.addEventListener("scroll", handleScroll);
+    // Initial check
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        right: "3vw",
+        top: "50%",
+        transform: "translateY(-50%)",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        zIndex: 20,
+        pointerEvents: "none",
+      }}
+    >
+      <div style={{
+        fontSize: '0.6rem',
+        fontWeight: 700,
+        letterSpacing: '0.2em',
+        color: progress > 0.01 ? 'transparent' : 'var(--nav-color)',
+        transition: 'color 0.3s ease',
+        transform: 'rotate(90deg)',
+        marginBottom: '2rem',
+        whiteSpace: 'nowrap'
+      }}>
+        SCROLL
+      </div>
+      <div
+        style={{
+          height: "15vh",
+          width: "2px",
+          backgroundColor: "var(--scroll-indicator-bg)",
+          overflow: "hidden",
+          transition: "background-color 0.3s ease",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: "var(--scroll-indicator-fill)",
+            transformOrigin: "top",
+            transform: `scaleY(${Math.max(0, progress)})`,
+            transition: "transform 0.1s linear, background-color 0.3s ease",
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const NavBarPlaceholder = () => {
+  return (
+    <div
+      className="header-nav"
+      style={{
+        position: "fixed",
+        top: "2.5rem",
+        right: "3vw",
+        display: "flex",
+        alignItems: "center",
+        gap: "2.5rem",
+        zIndex: 50,
+      }}
+    >
+      {/* Skeletal lines representing navigation links */}
+      <div style={{ display: "flex", gap: "1.5rem" }}>
+        {[
+          { baseWidth: 40, hoverWidth: 50 },
+          { baseWidth: 65, hoverWidth: 75 },
+          { baseWidth: 50, hoverWidth: 60 }
+        ].map((item, idx) => (
+          <div
+            key={idx}
+            style={{
+              width: `${item.baseWidth}px`,
+              height: "2px",
+              backgroundColor: "var(--nav-color)",
+              opacity: 0.25,
+              transition: "opacity 0.3s ease, width 0.3s ease, background-color 0.3s ease",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.opacity = "0.7";
+              e.currentTarget.style.width = `${item.hoverWidth}px`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.opacity = "0.25";
+              e.currentTarget.style.width = `${item.baseWidth}px`;
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Modern thin hamburger icon lines */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "6px",
+          cursor: "pointer",
+          opacity: 0.8,
+          transition: "opacity 0.3s ease",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.opacity = "1";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.opacity = "0.8";
+        }}
+      >
+        <div style={{ width: "24px", height: "2px", backgroundColor: "var(--nav-color)", transition: "background-color 0.3s ease" }} />
+        <div style={{ width: "16px", height: "2px", backgroundColor: "var(--nav-color)", alignSelf: "flex-end", transition: "background-color 0.3s ease" }} />
+      </div>
+    </div>
+  );
+};
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
+  const bgWebsiteRef = useRef<HTMLDivElement>(null);
+  const bgAppsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!loading) {
+      gsap.fromTo(
+        ".header-nav",
+        { y: -20, opacity: 0 },
+        { y: 0, opacity: 1, duration: 1.2, ease: "power3.out", delay: 0.3 }
+      );
+    }
+  }, [loading]);
 
   return (
-    <SmoothScroll>
-      {loading && <Loader onComplete={() => setLoading(false)} />}
-
-      {/* 3D Canvas Background */}
-      {/* <Canvas3D /> */}
-
-      {/* Static branding logo on the white background */}
-      <h1
+    <>
+      {/* WEBSITE Watermark */}
+      <div
+        ref={bgWebsiteRef}
         style={{
-          position: "fixed",
-          right: "8vw",
-          top: "50%",
-          transform: "translateY(-50%)",
-          margin: 0,
-          padding: 0,
-          color: "#0a0a0c",
-          fontFamily: "'Inter Custom', sans-serif",
-          fontWeight: 900,
-          fontSize: "13vw",
-          letterSpacing: "0.05em",
-          textTransform: "uppercase",
-          lineHeight: 1.05,
-          pointerEvents: "none",
-          whiteSpace: "nowrap",
-          fontOpticalSizing: "auto",
+          position: 'fixed',
+          left: '50%',
+          top: '22%',
+          transform: 'translate(-50%, -50%) scale(5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 'clamp(2rem, 5.5vw, 3.8rem)',
+          color: '#0a0a0c',
+          opacity: 0,
+          pointerEvents: 'none',
           zIndex: 0,
         }}
       >
-        ARVEX
-      </h1>
-    </SmoothScroll>
+        <svg viewBox="0 0 400 100" style={{ width: '4em', height: '1em', overflow: 'visible' }}>
+          <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontWeight="800" fontSize="85" letterSpacing="-0.03em" fontFamily="inherit">
+            {SITE_CONFIG.hero.finalWord}
+          </text>
+        </svg>
+      </div>
+      <SmoothScroll>
+        {loading && <Loader onComplete={() => setLoading(false)} />}
+
+        {/* 3D Canvas Background */}
+        <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
+
+        {!loading && (
+          <>
+            <ScrollIndicator />
+            <NavBarPlaceholder />
+          </>
+        )}
+
+        {/* Page Sections */}
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <Hero bgWebsiteRef={bgWebsiteRef} />
+          <Works bgWebsiteRef={bgWebsiteRef} />
+          <Apps bgAppsRef={bgAppsRef} />
+          <Algorithms bgAppsRef={bgAppsRef} />
+          <Services />
+          <About />
+          <Footer />
+        </div>
+      </SmoothScroll>
+    </>
   );
 }

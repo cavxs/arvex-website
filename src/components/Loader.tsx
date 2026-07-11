@@ -1,6 +1,6 @@
-'use client';
-import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+"use client";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
 
 export default function Loader({ onComplete }: { onComplete: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -9,69 +9,78 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     // Disable scrolling during intro
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
 
     // 1. Initialize positions with GSAP
     gsap.set(logoWrapperRef.current, {
-      left: '50%',
-      top: '50%',
+      left: "50%",
+      top: "50%",
       xPercent: -50,
       yPercent: -50,
-      overflow: 'hidden'
+      overflow: "hidden",
     });
     gsap.set(logoRef.current, {
-      yPercent: 110 // Shift down completely hidden
+      yPercent: 110, // Shift down completely hidden
     });
 
     const tl = gsap.timeline({
       onComplete: () => {
-        document.body.style.overflow = '';
+        document.body.style.overflow = "";
         onComplete();
-      }
+      },
     });
 
     // Phase 1: Wait 0.6 seconds on a completely blank black screen, then slide up the logo
-    tl.to(logoRef.current, {
-      yPercent: 0,
-      duration: 0.8,
-      ease: 'expo.out'
-    }, '+=0.6'); // cinematic starting delay
+    tl.to(
+      logoRef.current,
+      {
+        yPercent: 0,
+        duration: 0.8,
+        ease: "expo.out",
+      },
+      "+=0.6",
+    ); // cinematic starting delay
 
     // Disable overflow clipping immediately after reveal so font scaling won't clip
-    tl.set(logoWrapperRef.current, { overflow: 'visible' });
+    tl.set(logoWrapperRef.current, { overflow: "visible" });
 
-    // Phase 2: Logo shifts to its final right display position
-    tl.to(logoWrapperRef.current,
+    // Phase 2: Logo shifts to its final top-center display position
+    tl.to(
+      logoWrapperRef.current,
       {
-        left: '92vw',
-        xPercent: -100,
+        left: "50vw",
+        top: "30vh",
+        xPercent: -50,
+        yPercent: -50,
         duration: 0.95,
-        ease: 'expo.inOut'
+        ease: "expo.inOut",
       },
-      '+=0.4' // delay before shifting
+      "+=0.4", // delay before shifting
     );
 
-    tl.to(logoRef.current,
+    tl.to(
+      logoRef.current,
       {
-        fontSize: '13vw',
+        fontSize: "24vw",
         duration: 0.95,
-        ease: 'expo.inOut'
+        ease: "expo.inOut",
       },
-      '<' // run simultaneously with shift
+      "<", // run simultaneously with shift
     );
 
     // Phase 3: Curtain slides up (reveals bottom first)
-    tl.to(containerRef.current,
+    tl.to(
+      containerRef.current,
       {
-        clipPath: 'inset(0% 0% 100% 0%)',
+        clipPath: "inset(0% 0% 100% 0%)",
         duration: 1.15,
-        ease: 'expo.inOut'
+        ease: "expo.inOut",
       },
-      '-=0.25' // overlaps with end of shift
+      "-=0.25", // overlaps with end of shift
     );
 
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [onComplete]);
 
@@ -80,21 +89,21 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
       ref={containerRef}
       id="loader-container"
       style={{
-        position: 'fixed',
+        position: "fixed",
         inset: 0,
-        backgroundColor: '#0a0a0c',
+        backgroundColor: "#0a0a0c",
         zIndex: 9999,
-        clipPath: 'inset(0% 0% 0% 0%)',
-        overflow: 'hidden',
-        pointerEvents: 'none'
+        clipPath: "inset(0% 0% 0% 0%)",
+        overflow: "hidden",
+        pointerEvents: "none",
       }}
     >
       <div
         ref={logoWrapperRef}
         style={{
-          position: 'fixed',
-          padding: '0.3em 0.15em', // prevents edge clipping
-          whiteSpace: 'nowrap'
+          position: "fixed",
+          padding: "0.3em 0.15em", // prevents edge clipping
+          whiteSpace: "nowrap",
         }}
       >
         <h1
@@ -102,17 +111,17 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
           style={{
             margin: 0,
             padding: 0,
-            color: '#ffffff',
+            color: "#ffffff",
             fontFamily: "'Inter Custom', sans-serif",
             fontWeight: 900,
-            fontSize: '10vw',
-            letterSpacing: '0.05em',
-            textTransform: 'uppercase',
+            fontSize: "10vw",
+            letterSpacing: "0.05em",
+            textTransform: "uppercase",
             lineHeight: 1.1,
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap',
-            fontOpticalSizing: 'auto',
-            display: 'block'
+            pointerEvents: "none",
+            whiteSpace: "nowrap",
+            fontOpticalSizing: "auto",
+            display: "block",
           }}
         >
           ARVEX
