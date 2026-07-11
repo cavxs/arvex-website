@@ -1,0 +1,450 @@
+"use client";
+
+import React, { useRef, useMemo, useEffect, useState, useImperativeHandle } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import gsap from "gsap";
+import { Point3D, TimelineSegment } from "./types";
+
+export interface ShapeMorpherProps {
+  /**
+   * Named coordinate maps for all shapes. Points in these shapes must be pre-aligned and sorted.
+   */
+  shapes: Record<string, Point3D[]>;
+
+  /**
+   * Key of the shape to calculate the initial curve deflection directions and distances.
+   */
+  primaryShapeKey?: string;
+
+  /**
+   * The current active segment for scrolling/timeline transitions.
+   */
+  activeSegment?: TimelineSegment;
+
+  /**
+   * Optional dynamic callback to retrieve the active timeline segment on every frame.
+   * This prevents React re-renders during high-frequency scroll or time updates.
+   */
+  getSegment?: () => TimelineSegment;
+
+  /**
+   * Direct target key. If set, morphs dynamically towards this shape.
+   */
+  activeShape?: string;
+
+  /**
+   * Raw custom target coordinates. Overrides activeSegment and activeShape morphs.
+   */
+  targetPositions?: Float32Array;
+
+  /**
+   * Page loading state. Delays the entry transition until false.
+   */
+  loading?: boolean;
+
+  /**
+   * Duration in seconds for the initial entry dispersion transition.
+   * @default 3.5
+   */
+  entryDuration?: number;
+
+  /**
+   * Duration in seconds for the state-based activeShape morph transition.
+   * @default 1.5
+   */
+  morphDuration?: number;
+
+  // Particle Material Configs
+  particleSize?: number;
+  particleColor?: string;
+  particleOpacity?: number;
+
+  // Physics Configs
+  idleSpeed?: number;
+  idleAmplitude?: number;
+  mouseRadius?: number;
+  mouseForce?: number;
+  springBase?: number;
+  springGrowth?: number;
+  damping?: number;
+
+  // Custom Texture Map
+  textureMap?: THREE.Texture;
+}
+
+const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, ref) => {
+  const {
+    shapes,
+    primaryShapeKey,
+    activeSegment,
+    getSegment,
+    activeShape,
+    targetPositions,
+    loading = false,
+    entryDuration = 3.5,
+    morphDuration = 1.5,
+    particleSize = 0.06,
+    particleColor = "#0a0a0c",
+    particleOpacity = 0.95,
+    idleSpeed = 1.5,
+    idleAmplitude = 0.04,
+    mouseRadius = 0.6,
+    mouseForce = 0.3,
+    springBase = 0.01,
+    springGrowth = 0.05,
+    damping = 0.82,
+    textureMap,
+  } = props;
+
+  const pointsRef = useRef<THREE.Points>(null);
+  const internalGroupRef = useRef<THREE.Group>(null);
+  const { viewport } = useThree();
+
+  // Expose internal group ref to parent's forwarded ref
+  useImperativeHandle(ref, () => internalGroupRef.current!);
+
+  // Normalize mouse coordinates internally for self-containment
+  const mouse = useRef({ x: -999, y: -999 });
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
+
+  // Dynamically generate default soft round circle texture if none provided
+  const defaultTexture = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
+      gradient.addColorStop(0.3, "rgba(255, 255, 255, 0.8)");
+      gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+    return new THREE.CanvasTexture(canvas);
+  }, []);
+
+  const activeTexture = textureMap || defaultTexture;
+
+  // Track shape morph state
+  const prevShapeKey = useRef<string>("");
+  const currentShapeKey = useRef<string>("");
+  const morphProgress = useRef({ value: 1.0 });
+
+  // Watch for activeShape changes to trigger morph animations
+  useEffect(() => {
+    if (activeShape && shapes[activeShape]) {
+      if (currentShapeKey.current === "") {
+        // First initialization
+        currentShapeKey.current = activeShape;
+        prevShapeKey.current = activeShape;
+        morphProgress.current.value = 1.0;
+      } else if (currentShapeKey.current !== activeShape) {
+        prevShapeKey.current = currentShapeKey.current;
+        currentShapeKey.current = activeShape;
+        morphProgress.current.value = 0.0;
+        
+        gsap.to(morphProgress.current, {
+          value: 1.0,
+          duration: morphDuration,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
+      }
+    }
+  }, [activeShape, shapes, morphDuration]);
+
+  // Points metadata & state buffers
+  const [pointsData, setPointsData] = useState<{
+    particleCount: number;
+    positions: Float32Array;
+    velocitiesX: Float32Array;
+    velocitiesY: Float32Array;
+    velocitiesZ: Float32Array;
+    currentPositions: Float32Array;
+    curveAngles: Float32Array;
+    curveAmplitudes: Float32Array;
+  } | null>(null);
+
+  // Initialize and rebuild coordinates on shapes updates
+  useEffect(() => {
+    const keys = Object.keys(shapes);
+    if (keys.length === 0) return;
+
+    const baseKey = primaryShapeKey && shapes[primaryShapeKey] ? primaryShapeKey : keys[0];
+    const basePoints = shapes[baseKey];
+    const pCount = basePoints.length;
+
+    const curveAngles = new Float32Array(pCount);
+    const curveAmplitudes = new Float32Array(pCount);
+    const positions = new Float32Array(pCount * 3);
+    const currentPositions = new Float32Array(pCount * 3);
+    const velocitiesX = new Float32Array(pCount);
+    const velocitiesY = new Float32Array(pCount);
+    const velocitiesZ = new Float32Array(pCount);
+
+    for (let i = 0; i < pCount; i++) {
+      const pt = basePoints[i];
+
+      // Base direction pointing away from center (x=0) and creating elegant curves
+      let angle = 0;
+      if (pt.x < -0.8) {
+        angle = Math.PI + (Math.random() - 0.5) * 1.5;
+      } else if (pt.x > 0.8) {
+        angle = (Math.random() - 0.5) * 1.5;
+      } else {
+        angle = (Math.random() > 0.5 ? 1 : -1) * (Math.PI / 2 + (Math.random() - 0.5) * 1.0);
+      }
+      curveAngles[i] = angle;
+
+      const distFromCenter = Math.abs(pt.x);
+      curveAmplitudes[i] = 1.0 + Math.random() * 2.5 + distFromCenter * 0.8;
+
+      // Start scattered/dispersed in 3D space
+      const rx = (Math.random() - 0.5) * 20;
+      const ry = (Math.random() - 0.5) * 15;
+      const rz = (Math.random() - 0.5) * 4 - 8;
+
+      positions[i * 3] = rx;
+      positions[i * 3 + 1] = ry;
+      positions[i * 3 + 2] = rz;
+
+      currentPositions[i * 3] = rx;
+      currentPositions[i * 3 + 1] = ry;
+      currentPositions[i * 3 + 2] = rz;
+    }
+
+    setPointsData({
+      particleCount: pCount,
+      positions,
+      velocitiesX,
+      velocitiesY,
+      velocitiesZ,
+      currentPositions,
+      curveAngles,
+      curveAmplitudes,
+    });
+
+    // Reset morph tracking
+    if (activeShape && shapes[activeShape]) {
+      currentShapeKey.current = activeShape;
+      prevShapeKey.current = activeShape;
+    } else {
+      currentShapeKey.current = baseKey;
+      prevShapeKey.current = baseKey;
+    }
+    morphProgress.current.value = 1.0;
+  }, [shapes, primaryShapeKey]);
+
+  // Animate the initial entry transition from loading -> loaded
+  const entryProgress = useRef({ value: 0.0 });
+  useEffect(() => {
+    if (!loading && pointsData) {
+      gsap.to(entryProgress.current, {
+        value: 1.0,
+        duration: entryDuration,
+        ease: "power3.out",
+      });
+    }
+  }, [loading, pointsData, entryDuration]);
+
+  // Frame update physics loop
+  useFrame((state) => {
+    if (!pointsRef.current || !pointsData) return;
+
+    const posAttr = pointsRef.current.geometry.attributes.position.array as Float32Array;
+    
+    // Resolve group world offset coordinates for repulsion calculation
+    let groupX = 0, groupY = 0;
+    if (internalGroupRef.current) {
+      groupX = internalGroupRef.current.position.x;
+      groupY = internalGroupRef.current.position.y;
+    }
+
+    // Relative mouse position based on group center offsets
+    const mouseX = (mouse.current.x * viewport.width) / 2 - groupX;
+    const mouseY = (mouse.current.y * viewport.height) / 2 - groupY;
+
+    const {
+      particleCount,
+      currentPositions,
+      velocitiesX,
+      velocitiesY,
+      velocitiesZ,
+      curveAngles,
+      curveAmplitudes,
+    } = pointsData;
+
+    const repulsionRadiusSq = mouseRadius * mouseRadius;
+    const time = state.clock.getElapsedTime();
+    const tProgress = entryProgress.current.value;
+
+    const currentSegment = getSegment ? getSegment() : activeSegment;
+
+    for (let i = 0; i < particleCount; i++) {
+      let x = currentPositions[i * 3];
+      let y = currentPositions[i * 3 + 1];
+      let z = currentPositions[i * 3 + 2];
+
+      let tx = 0;
+      let ty = 0;
+      let tz = 0;
+
+      // 1. Determine Interpolation Target
+      if (targetPositions) {
+        // Direct Float32Array target override
+        tx = targetPositions[i * 3];
+        ty = targetPositions[i * 3 + 1];
+        tz = targetPositions[i * 3 + 2];
+      } else if (currentSegment) {
+        // Scroll/Timeline Segment Mode
+        const ptFrom = shapes[currentSegment.from]?.[i] || { x: 0, y: 0, z: 0 };
+        const ptTo = shapes[currentSegment.to]?.[i] || { x: 0, y: 0, z: 0 };
+
+        const progressShift = (i / particleCount) * 0.35; // 35% wave shift
+        const sp = Math.min(1.0, Math.max(0.0, (currentSegment.progress - progressShift) / (1.0 - 0.35)));
+
+        tx = THREE.MathUtils.lerp(ptFrom.x, ptTo.x, sp);
+        ty = THREE.MathUtils.lerp(ptFrom.y, ptTo.y, sp);
+        tz = THREE.MathUtils.lerp(ptFrom.z, ptTo.z, sp);
+
+        // Apply Curved Offset Paths if requested
+        if (currentSegment.applyCurves) {
+          const curveFactor = Math.sin(Math.PI * sp);
+          const offsetX = curveAmplitudes[i] * Math.cos(curveAngles[i]) * curveFactor;
+          const offsetY = curveAmplitudes[i] * Math.sin(curveAngles[i]) * curveFactor;
+          const offsetZ = curveAmplitudes[i] * 0.45 * curveFactor;
+
+          tx += offsetX;
+          ty += offsetY;
+          tz += (i % 2 === 0 ? offsetZ : -offsetZ);
+        }
+      } else {
+        // State-based Active Shape Mode
+        const fromKey = prevShapeKey.current || Object.keys(shapes)[0];
+        const toKey = currentShapeKey.current || Object.keys(shapes)[0];
+
+        const ptFrom = shapes[fromKey]?.[i] || { x: 0, y: 0, z: 0 };
+        const ptTo = shapes[toKey]?.[i] || { x: 0, y: 0, z: 0 };
+
+        const progressShift = (i / particleCount) * 0.35;
+        const sp = Math.min(1.0, Math.max(0.0, (morphProgress.current.value - progressShift) / (1.0 - 0.35)));
+
+        tx = THREE.MathUtils.lerp(ptFrom.x, ptTo.x, sp);
+        ty = THREE.MathUtils.lerp(ptFrom.y, ptTo.y, sp);
+        tz = THREE.MathUtils.lerp(ptFrom.z, ptTo.z, sp);
+      }
+
+      // 2. Idle Wave Offset Calculations
+      const waveX = Math.sin(time * idleSpeed + ty * 2.2 + tx * 1.4) * idleAmplitude;
+      const waveY = Math.cos(time * idleSpeed * 0.85 + tx * 1.8 + ty * 0.8) * idleAmplitude * 0.75;
+      const waveZ = Math.sin(time * idleSpeed * 1.1 + tx * 1.1 - ty * 1.1) * idleAmplitude * 1.4;
+
+      const dxMouse = x - mouseX;
+      const dyMouse = y - mouseY;
+      const distMouseSq = dxMouse * dxMouse + dyMouse * dyMouse;
+
+      // 3. Physics Sleep (Skips calculations when particle is settled, keeps waves running)
+      if (tProgress > 0.99 && morphProgress.current.value > 0.99) {
+        const isSettled = Math.abs(tx - x) < 0.01 && Math.abs(ty - y) < 0.01 && Math.abs(tz - z) < 0.01;
+        const isStill = Math.abs(velocitiesX[i]) < 0.005 && Math.abs(velocitiesY[i]) < 0.005;
+
+        if (isSettled && isStill && distMouseSq > repulsionRadiusSq) {
+          currentPositions[i * 3] = tx;
+          currentPositions[i * 3 + 1] = ty;
+          currentPositions[i * 3 + 2] = tz;
+          
+          posAttr[i * 3] = tx + waveX;
+          posAttr[i * 3 + 1] = ty + waveY;
+          posAttr[i * 3 + 2] = tz + waveZ;
+
+          velocitiesX[i] = 0;
+          velocitiesY[i] = 0;
+          velocitiesZ[i] = 0;
+          continue;
+        }
+      }
+
+      // 4. Spring Forces calculation
+      const springConst = springBase + tProgress * springGrowth;
+      let ax = (tx - x) * springConst;
+      let ay = (ty - y) * springConst;
+      let az = (tz - z) * springConst;
+
+      // 5. Mouse Repulsion Force
+      if (distMouseSq < repulsionRadiusSq) {
+        const dist = Math.sqrt(distMouseSq);
+        const force = (mouseRadius - dist) / mouseRadius;
+        ax += (dxMouse / dist) * force * mouseForce;
+        ay += (dyMouse / dist) * force * mouseForce;
+        az += (Math.random() - 0.5) * force * (mouseForce * 0.45);
+      }
+
+      // Update Velocities & Apply Damping
+      velocitiesX[i] = velocitiesX[i] * damping + ax;
+      velocitiesY[i] = velocitiesY[i] * damping + ay;
+      velocitiesZ[i] = velocitiesZ[i] * damping + az;
+
+      // Premium Speed Cap to prevent chaotic explosions
+      const maxVel = 0.15;
+      const velSq = velocitiesX[i] * velocitiesX[i] + velocitiesY[i] * velocitiesY[i] + velocitiesZ[i] * velocitiesZ[i];
+      if (velSq > maxVel * maxVel) {
+        const vel = Math.sqrt(velSq);
+        velocitiesX[i] = (velocitiesX[i] / vel) * maxVel;
+        velocitiesY[i] = (velocitiesY[i] / vel) * maxVel;
+        velocitiesZ[i] = (velocitiesZ[i] / vel) * maxVel;
+      }
+
+      // Update Current Positions
+      x += velocitiesX[i];
+      y += velocitiesY[i];
+      z += velocitiesZ[i];
+
+      currentPositions[i * 3] = x;
+      currentPositions[i * 3 + 1] = y;
+      currentPositions[i * 3 + 2] = z;
+
+      // Apply Idle Waves to position buffer directly
+      posAttr[i * 3] = x + waveX;
+      posAttr[i * 3 + 1] = y + waveY;
+      posAttr[i * 3 + 2] = z + waveZ;
+    }
+
+    pointsRef.current.geometry.attributes.position.needsUpdate = true;
+  });
+
+  if (!pointsData) return null;
+
+  return (
+    <group ref={internalGroupRef}>
+      <points ref={pointsRef}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[pointsData.positions, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          size={particleSize}
+          sizeAttenuation
+          color={particleColor}
+          transparent
+          opacity={particleOpacity}
+          depthWrite={false}
+          map={activeTexture || undefined}
+          alphaTest={0.001}
+        />
+      </points>
+    </group>
+  );
+});
+
+ShapeMorpher.displayName = "ShapeMorpher";
+
+export default ShapeMorpher;
