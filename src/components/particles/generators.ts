@@ -184,6 +184,62 @@ export function generateSVGPoints(
 }
 
 /**
+ * Generates solid points inside an SVG path by drawing it to a canvas and sampling.
+ */
+export function generateFilledSVGPoints(
+  pathString: string,
+  viewBoxSize: number, // e.g., 24 for "0 0 24 24"
+  spacing = 2,
+  scale = 0.015,
+  canvasSize = 120
+): Point3D[] {
+  if (typeof window === "undefined") return [];
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasSize;
+  canvas.height = canvasSize;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return [];
+
+  ctx.fillStyle = "black";
+  
+  // Center and scale the path
+  const margin = canvasSize * 0.1;
+  const drawArea = canvasSize - margin * 2;
+  const scaleFactor = drawArea / viewBoxSize;
+  
+  ctx.translate(margin, margin);
+  ctx.scale(scaleFactor, scaleFactor);
+  
+  try {
+    const path = new Path2D(pathString);
+    ctx.fill(path, "evenodd"); // Support paths with cutouts
+  } catch(e) {
+    console.error("Invalid Path2D", e);
+    return [];
+  }
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imgData.data;
+  const pts: Point3D[] = [];
+
+  for (let y = 0; y < canvas.height; y += spacing) {
+    for (let x = 0; x < canvas.width; x += spacing) {
+      const idx = (Math.floor(y) * canvas.width + Math.floor(x)) * 4;
+      const alpha = data[idx + 3];
+      if (alpha > 128) {
+        pts.push({
+          x: (x - canvas.width / 2) * scale,
+          y: -(y - canvas.height / 2) * scale,
+          z: 0,
+        });
+      }
+    }
+  }
+  return pts;
+}
+
+/**
  * Generates all configured shapes, sorting them and padding them to match the primary shape's point count.
  */
 export function generateAndAlignShapes(
