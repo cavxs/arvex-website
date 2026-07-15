@@ -1,8 +1,11 @@
 "use client";
 import { useRef, useEffect, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
+
+const FooterCanvas = dynamic(() => import("./FooterCanvas"), { ssr: false });
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -831,67 +834,260 @@ export const About = () => {
 };
 
 export const Footer = () => {
+  const [activated, setActivated] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const taglineRef = useRef<HTMLDivElement>(null);
+
+  // Subtle entrance animation for the CTA area
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        [btnRef.current, taglineRef.current],
+        { y: 24, opacity: 0 },
+        { y: 0, opacity: 1, duration: 1.0, stagger: 0.15, ease: "power3.out",
+          scrollTrigger: { trigger: btnRef.current, start: "top 90%" }
+        }
+      );
+    });
+    return () => ctx.revert();
+  }, []);
+
   return (
     <footer
       style={{
-        padding: "5rem 0",
+        position: "relative",
+        width: "100%",
+        minHeight: "100vh",
+        height: "100vh",
         backgroundColor: "var(--footer-bg)",
         borderTop: "1px solid var(--footer-border)",
         color: "var(--footer-text)",
-        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >
+      {/* ── 3D Particle Canvas fills the entire footer ── */}
       <div
-        className="container"
         style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          width: "100%",
+          height: "100%",
+          zIndex: 0,
+          // Allow the canvas to capture pointer events (hitboxes)
+          pointerEvents: "auto",
+        }}
+      >
+        <FooterCanvas activated={activated} />
+      </div>
+
+      {/* ── Top bar: branding + social links ── */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 2,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          flexWrap: "wrap",
-          gap: "2rem",
+          padding: "2.5rem 3rem",
+          borderBottom: "1px solid var(--footer-border)",
         }}
       >
-        <div>
-          <h2
+        <span
+          style={{
+            fontSize: "0.65rem",
+            fontWeight: 700,
+            letterSpacing: "0.3em",
+            textTransform: "uppercase",
+            color: "var(--footer-text-muted)",
+          }}
+        >
+          © 2026 Arvex Business
+        </span>
+        <div style={{ display: "flex", gap: "2.5rem" }}>
+          {["Twitter", "Instagram", "LinkedIn"].map((link) => (
+            <a
+              key={link}
+              href="#"
+              style={{
+                fontSize: "0.72rem",
+                fontWeight: 600,
+                letterSpacing: "0.15em",
+                textTransform: "uppercase",
+                color: "var(--footer-text-muted)",
+                transition: "color 0.25s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+            >
+              {link}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Center: CTA button + tagline ── */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 2,
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          paddingBottom: "9vh",
+          gap: "2rem",
+          pointerEvents: "none", // Let clicks pass through this container to the canvas
+        }}
+      >
+        {/* Status indicator */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.6rem",
+            opacity: activated ? 1 : 0,
+            transform: activated ? "translateY(0)" : "translateY(8px)",
+            transition: "opacity 0.5s ease 0.3s, transform 0.5s ease 0.3s",
+          }}
+        >
+          <span
             style={{
-              fontSize: "2rem",
-              marginBottom: "0.5rem",
-              fontWeight: 800,
-              letterSpacing: "0.05em",
+              display: "inline-block",
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              backgroundColor: "#22c55e",
+              boxShadow: "0 0 10px #22c55e",
+            }}
+          />
+          <span
+            style={{
+              fontSize: "0.7rem",
+              fontWeight: 700,
+              letterSpacing: "0.2em",
+              textTransform: "uppercase",
+              color: "#22c55e",
             }}
           >
-            ARVEX
-          </h2>
-          <p style={{ color: "var(--footer-text-muted)", transition: "color 0.6s cubic-bezier(0.16, 1, 0.3, 1)" }}>
-            © 2026 Arvex Business. All rights reserved.
-          </p>
+            Message received — we&apos;ll be in touch
+          </span>
         </div>
-        <div style={{ display: "flex", gap: "2rem" }}>
-          <a
-            href="#"
-            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+
+        {/* CTA row */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "1.8rem",
+            flexWrap: "wrap",
+            justifyContent: "center",
+          }}
+        >
+          {/* Button */}
+          <button
+            ref={btnRef}
+            id="footer-contact-btn"
+            onClick={() => setActivated((v) => !v)}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            style={{
+              pointerEvents: "auto", // Re-enable pointer events since parent is none
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.7rem",
+              padding: "1rem 2.2rem",
+              borderRadius: "999px",
+              border: activated
+                ? "1.5px solid #22c55e"
+                : "1.5px solid var(--footer-text)",
+              backgroundColor: activated
+                ? "rgba(34, 197, 94, 0.08)"
+                : hovered
+                ? "var(--footer-text)"
+                : "transparent",
+              color: activated ? "#22c55e" : hovered ? "var(--footer-bg)" : "var(--footer-text)",
+              fontSize: "0.78rem",
+              fontWeight: 700,
+              letterSpacing: "0.18em",
+              textTransform: "uppercase",
+              cursor: "none",
+              transition:
+                "background-color 0.3s ease, color 0.3s ease, border-color 0.5s ease, box-shadow 0.3s ease",
+              boxShadow: activated
+                ? "0 0 28px rgba(34, 197, 94, 0.25)"
+                : hovered
+                ? "0 8px 24px rgba(0,0,0,0.12)"
+                : "none",
+            }}
           >
-            Twitter
-          </a>
-          <a
-            href="#"
-            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+            {/* Animated dot */}
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                backgroundColor: activated ? "#22c55e" : "currentColor",
+                display: "inline-block",
+                transition: "background-color 0.4s ease",
+                boxShadow: activated ? "0 0 8px #22c55e" : "none",
+              }}
+            />
+            {activated ? "Message Sent ✓" : "Contact Us"}
+          </button>
+
+          {/* Tagline */}
+          <div
+            ref={taglineRef}
+            style={{
+              fontSize: "0.78rem",
+              fontWeight: 500,
+              color: "var(--footer-text-muted)",
+              letterSpacing: "0.05em",
+              fontStyle: "italic",
+              opacity: activated ? 0 : 0.8,
+              transform: activated ? "translateX(8px)" : "translateX(0)",
+              transition: "opacity 0.4s ease, transform 0.4s ease",
+              pointerEvents: "none",
+              userSelect: "none",
+            }}
           >
-            Instagram
-          </a>
-          <a
-            href="#"
-            style={{ color: "var(--footer-text-muted)", transition: "color 0.2s" }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
-            onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
-          >
-            LinkedIn
-          </a>
+            contact me to make me happy ☺
+          </div>
         </div>
+      </div>
+
+      {/* ── Bottom bar ── */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 2,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: "1.5rem 3rem",
+          borderTop: "1px solid var(--footer-border)",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.6rem",
+            fontWeight: 600,
+            letterSpacing: "0.35em",
+            textTransform: "uppercase",
+            color: "var(--footer-text-muted)",
+            opacity: 0.5,
+          }}
+        >
+          All rights reserved · Arvex Creative Systems · 2026
+        </span>
       </div>
     </footer>
   );
