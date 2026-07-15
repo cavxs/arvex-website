@@ -297,6 +297,48 @@ export const Hero = ({
   );
 };
 
+const GLYPHS = "!@#$%^&*()_+{}|:<>?-=[]\\;',./ABCDEFGH0123456789";
+
+const scrambleText = (element: HTMLElement, targetText: string, durationMs = 600) => {
+  const startTime = performance.now();
+  const length = targetText.length;
+  let animId: number;
+
+  const animate = (now: number) => {
+    const elapsed = now - startTime;
+    const progress = Math.min(1.0, elapsed / durationMs);
+    const resolvedCount = Math.floor(progress * length);
+
+    let result = "";
+    for (let i = 0; i < length; i++) {
+      if (i < resolvedCount) {
+        result += targetText[i];
+      } else {
+        if (targetText[i] === " ") {
+          result += " ";
+        } else {
+          const charIndex = Math.floor(Math.random() * GLYPHS.length);
+          result += GLYPHS[charIndex];
+        }
+      }
+    }
+
+    element.innerText = result;
+
+    if (progress < 1.0) {
+      animId = requestAnimationFrame(animate);
+    } else {
+      element.innerText = targetText;
+    }
+  };
+
+  animId = requestAnimationFrame(animate);
+  return () => {
+    cancelAnimationFrame(animId);
+    element.innerText = targetText;
+  };
+};
+
 export const Works = ({
   bgWebsiteRef,
 }: {
@@ -305,13 +347,56 @@ export const Works = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const horizontalRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
+  const activeCardRef = useRef<number | null>(null);
+
+  const categoryRef = useRef<HTMLDivElement>(null);
+  const descriptionRef = useRef<HTMLDivElement>(null);
+  const cancelCatScramble = useRef<(() => void) | null>(null);
+  const cancelDescScramble = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const handleActiveWebsite = (e: Event) => {
+      const item = (e as CustomEvent).detail;
+      if (!item) {
+        if (categoryRef.current) categoryRef.current.innerText = "";
+        if (descriptionRef.current) descriptionRef.current.innerText = "";
+        return;
+      }
+
+      const category = `${item.number} / ${item.category}`;
+      const description = item.description;
+
+      if (categoryRef.current) {
+        if (cancelCatScramble.current) cancelCatScramble.current();
+        cancelCatScramble.current = scrambleText(categoryRef.current, category, 400);
+      }
+
+      if (descriptionRef.current) {
+        if (cancelDescScramble.current) cancelDescScramble.current();
+        cancelDescScramble.current = scrambleText(descriptionRef.current, description, 600);
+      }
+    };
+
+    window.addEventListener("active-website", handleActiveWebsite);
+    return () => {
+      window.removeEventListener("active-website", handleActiveWebsite);
+      if (cancelCatScramble.current) cancelCatScramble.current();
+      if (cancelDescScramble.current) cancelDescScramble.current();
+    };
+  }, []);
 
   useEffect(() => {
     const section = containerRef.current;
     if (!section) return;
 
     const items = SITE_CONFIG.works.items;
-    const numCards = items.length;
+
+    // Overwrite stale GSAP values and enforce correct React centering
+    const validCards = cardsRef.current.filter(Boolean);
+    gsap.set(validCards, { 
+      transform: "translate(-50%, -50%)", 
+      clearProps: "opacity" 
+    });
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
@@ -321,92 +406,63 @@ export const Works = ({
           end: `+=${SITE_CONFIG.works.scrollDurationPercent}%`,
           scrub: true,
           pin: true,
+          onUpdate: () => {
+            const windowCenter = typeof window !== "undefined" ? window.innerWidth / 2 : 400;
+            let closestIdx = -1;
+            let minVal = 999999;
+            // Wait threshold: Only change when the card is within 18vw of the center of the viewport
+            const threshold = typeof window !== "undefined" ? window.innerWidth * 0.18 : 200;
+
+            items.forEach((_, idx) => {
+              const cardEl = cardsRef.current[idx];
+              if (!cardEl) return;
+
+              const rect = cardEl.getBoundingClientRect();
+              const cardCenter = rect.left + rect.width / 2;
+              const absDist = Math.abs(cardCenter - windowCenter);
+
+              if (absDist < minVal) {
+                minVal = absDist;
+                if (absDist < threshold) {
+                  closestIdx = idx;
+                }
+              }
+            });
+
+            // Trigger text update on active card change (allow resetting to null/offscreen)
+            if (closestIdx !== activeCardRef.current) {
+              activeCardRef.current = closestIdx;
+              const item = closestIdx !== -1 ? items[closestIdx] : null;
+              window.dispatchEvent(new CustomEvent("active-website", { detail: item }));
+            }
+          }
         },
       });
 
-      // Animate the row horizontally over duration 1.0
+      // Start position: Offscreen to the right (using window.innerWidth)
+      tl.set(horizontalRef.current, { x: () => typeof window !== "undefined" ? window.innerWidth : 1000 });
+
+      // 1. First card slides in from the right (0 to 0.25 of timeline)
       tl.to(horizontalRef.current, {
-        xPercent: -100 * (numCards - 1),
-        ease: "none",
-        duration: 1.0,
+        x: 0,
+        ease: "power2.out",
+        duration: 0.25,
       }, 0);
 
-      // Programmatic card transitions based on work items
-      items.forEach((_, i) => {
-        const cardEl = cardsRef.current[i];
-        if (!cardEl) return;
+      // 2. Continuous Horizontal Scroll for the rest of the cards (0.25 to 1.0 of timeline)
+      tl.to(horizontalRef.current, {
+        x: () => {
+          if (!horizontalRef.current) return 0;
+          return -(horizontalRef.current.scrollWidth - window.innerWidth);
+        },
+        ease: "none",
+        duration: 0.75,
+      }, 0.25);
 
-        const denominator = numCards > 1 ? numCards - 1 : 1;
-        const center = i / denominator;
-        const transitionDuration = 0.2;
-
-        if (numCards === 1) {
-          gsap.set(cardEl, { opacity: 1, scale: 1 });
-          return;
-        }
-
-        if (i === 0) {
-          // Card 1 starts visible and fades out
-          tl.to(
-            cardEl,
-            { opacity: 0, scale: 0.9, ease: "power1.inOut", duration: transitionDuration },
-            0
-          );
-        } else if (i === numCards - 1) {
-          // Last card fades in at the end
-          tl.fromTo(
-            cardEl,
-            { opacity: 0, scale: 0.9 },
-            { opacity: 1, scale: 1, ease: "power1.inOut", duration: transitionDuration },
-            center - transitionDuration
-          );
-        } else {
-          // Intermediate cards fade in, then fade out
-          tl.fromTo(
-            cardEl,
-            { opacity: 0, scale: 0.9 },
-            { opacity: 1, scale: 1, ease: "power1.inOut", duration: transitionDuration },
-            center - transitionDuration
-          );
-          tl.to(
-            cardEl,
-            { opacity: 0, scale: 0.9, ease: "power1.inOut", duration: transitionDuration },
-            center
-          );
-        }
-      });
-
-      // Slide-out phase: From 1.0 to 1.5 in the timeline
+      // 1.5 Transition to Dark Theme only when sliding out to Apps
+      // This ensures the website section remains white/light, and only fades to dark when transitioning to Apps
       const slideOutStart = 1.0;
       const slideOutDuration = 0.5;
-      
-      // 1. Slide the website window (horizontalRef) to the left
-      tl.to(horizontalRef.current, {
-        x: "-100vw",
-        ease: "power2.inOut",
-        duration: slideOutDuration,
-      }, slideOutStart);
-
-      // 2. Slide the white background (#white-bg-window) to the left
-      const whiteBg = document.getElementById("white-bg-window");
-      if (whiteBg) {
-        tl.to(whiteBg, {
-          x: "-100vw",
-          ease: "power2.inOut",
-          duration: slideOutDuration,
-        }, slideOutStart);
-      }
-
-      // 3. Slide the website watermark (bgWebsiteRef) to the left without fading
-      if (bgWebsiteRef.current) {
-        tl.to(bgWebsiteRef.current, {
-          x: "-100vw",
-          ease: "power2.inOut",
-          duration: slideOutDuration,
-        }, slideOutStart);
-      }
-
-      // 4. Broadcast the dark progress event and toggle class on the html element
       const darkThemeObj = { progress: 0 };
       tl.to(darkThemeObj, {
         progress: 1,
@@ -423,9 +479,51 @@ export const Works = ({
         }
       }, slideOutStart);
 
+      // Slide the white background (#white-bg-window) to transparent immediately as Works begins
+      // Since canvas-container is transparent, this reveals the white body background with fluid simulation on top
+      const whiteBg = document.getElementById("white-bg-window");
+      if (whiteBg) {
+        tl.to(whiteBg, {
+          opacity: 0,
+          ease: "power2.inOut",
+          duration: 0.25,
+        }, 0);
+        
+        // Instantly move it off-screen at the end of the fade so pointer events and Algorithms work normally
+        tl.set(whiteBg, {
+          x: "-100vw",
+          opacity: 1,
+        }, 0.25);
+      }
+
+      // Slide-out phase: From 1.0 to 1.5 in the timeline
+      
+      // 1. Slide the website window (horizontalRef) to the left completely off-screen
+      tl.to(horizontalRef.current, {
+        x: () => {
+          if (!horizontalRef.current) return 0;
+          return -(horizontalRef.current.scrollWidth + window.innerWidth);
+        },
+        ease: "power2.inOut",
+        duration: slideOutDuration,
+      }, slideOutStart);
+
+      // 3. Slide the website watermark (bgWebsiteRef) to the left without fading
+      if (bgWebsiteRef.current) {
+        tl.to(bgWebsiteRef.current, {
+          x: "-100vw",
+          ease: "power2.inOut",
+          duration: slideOutDuration,
+        }, slideOutStart);
+      }
+
     }, containerRef);
 
-    return () => ctx.revert();
+    return () => {
+      ctx.revert();
+      // Revert website text when unmounted or leaving completely
+      window.dispatchEvent(new CustomEvent("active-website", { detail: null }));
+    };
   }, [bgWebsiteRef]);
 
   return (
@@ -444,111 +542,106 @@ export const Works = ({
         ref={horizontalRef}
         style={{
           display: "flex",
-          width: `${SITE_CONFIG.works.items.length * 100}vw`,
+          gap: "4vw",
+          paddingLeft: "2vw",
+          paddingRight: "2vw",
+          width: "max-content",
           height: "100%",
           willChange: "transform",
+          transform: "translateX(100vw)", // Set default off-screen to prevent vertical scroll leak before pinning
         }}
       >
         {SITE_CONFIG.works.items.map((item, idx) => (
           <div
             key={item.id}
             style={{
-              width: "100vw",
+              width: "96vw",
+              minWidth: "96vw", // Enforce minimum width to prevent flex squishing
               height: "100%",
               position: "relative",
               flexShrink: 0,
             }}
           >
             <div
-              ref={(el) => {
-                cardsRef.current[idx] = el;
-              }}
               style={{
                 position: "absolute",
                 inset: 0,
                 transformOrigin: "center center",
               }}
             >
-              {/* Transparent card box that sits perfectly within the 3D outline frame */}
+              {/* Interactive wrapper mapping the website card size */}
               <div
+                id={`work-card-${idx}`}
+                ref={(el) => {
+                  cardsRef.current[idx] = el;
+                }}
                 style={{
                   position: "absolute",
                   left: "50%",
-                  top: `calc(50% - ${SITE_CONFIG.three.cardCenterYVh}vh)`,
+                  top: "50%",
                   transform: "translate(-50%, -50%)",
-                  width: `${SITE_CONFIG.three.cardWidthVh}vh`,
-                  height: `${SITE_CONFIG.three.cardHeightVh}vh`,
-                  borderRadius: "12px",
+                  transformOrigin: "center center",
+                  width: "96vw",
+                  minWidth: "96vw", // Enforce minimum width
+                  height: "90vh",
+                  minHeight: "90vh", // Enforce minimum height
+                  borderRadius: "20px",
                   overflow: "hidden",
-                  border: "1px solid rgba(255, 255, 255, 0.05)",
-                  backgroundColor: "rgba(255, 255, 255, 0.03)",
-                  backdropFilter: "blur(10px)",
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.02)",
+                  flexDirection: "column",
                 }}
               >
-                <span
-                  style={{
-                    color: "rgba(10, 10, 12, 0.4)",
-                    fontSize: "1.25rem",
-                    fontWeight: 600,
-                    letterSpacing: "0.1em",
+                {/* Website Image Container - empty & transparent to reveal WebGL plane behind it */}
+                <div 
+                  style={{ flex: 1, position: "relative", overflow: "hidden", cursor: "pointer" }}
+                  onMouseEnter={() => {
+                    window.dispatchEvent(new CustomEvent("card-hover", { detail: { index: idx, hovered: true } }));
                   }}
-                >
-                  {item.canvasText}
-                </span>
-              </div>
-              <div
-                style={{
-                  position: "absolute",
-                  left: "50%",
-                  top: `calc(50% - ${SITE_CONFIG.three.cardCenterYVh}vh + ${SITE_CONFIG.three.cardHeightVh / 2}vh + 2.5rem)`,
-                  transform: "translateX(-50%)",
-                  textAlign: "center",
-                  maxWidth: "600px",
-                  width: "100%",
-                  padding: "0 2rem",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: "0.75rem",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.25em",
-                    color: "#64748b",
-                    display: "block",
-                    marginBottom: "0.8rem",
-                    fontWeight: 700,
+                  onMouseLeave={() => {
+                    window.dispatchEvent(new CustomEvent("card-hover", { detail: { index: idx, hovered: false } }));
                   }}
-                >
-                  {item.number} / {item.category}
-                </span>
-                <h2
-                  style={{
-                    fontSize: "clamp(1.5rem, 3.5vw, 2.2rem)",
-                    fontWeight: 800,
-                    marginBottom: "1rem",
-                    color: "#0a0a0c",
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  {item.title}
-                </h2>
-                <p
-                  style={{
-                    fontSize: "0.85rem",
-                    color: "#555555",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  {item.description}
-                </p>
+                />
               </div>
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Dynamic bottom-right text that glitch-scrambles for the active website */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: "8vh",
+          right: "4vw",
+          zIndex: 10,
+          maxWidth: "380px",
+          textAlign: "right",
+          color: "#ffffff",
+          mixBlendMode: "difference",
+          pointerEvents: "none",
+        }}
+      >
+        <div
+          ref={categoryRef}
+          style={{
+            fontSize: "0.8rem",
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "0.2em",
+            marginBottom: "0.75rem",
+            color: "#ffffff",
+            height: "1.2rem",
+          }}
+        />
+        <div
+          ref={descriptionRef}
+          style={{
+            fontSize: "0.95rem",
+            lineHeight: "1.6",
+            color: "#ffffff",
+            minHeight: "4.8rem",
+          }}
+        />
       </div>
     </div>
   );

@@ -129,61 +129,57 @@ out vec4 fragColor;
 uniform sampler2D uDensity;
 uniform vec2 texelSize;
 uniform float opacity;
-uniform float uRainbow;
+uniform float uRainbow; // Represents darkProgress (0.0 in light theme, 1.0 in dark theme)
 uniform float uTime;
 
 void main() {
-    float D = texture(uDensity, vUv).r;
+    vec3 color = texture(uDensity, vUv).rgb;
     
-    // Sample neighboring pixels to compute gradient
-    float L = texture(uDensity, vUv - vec2(texelSize.x, 0.0)).r;
-    float R = texture(uDensity, vUv + vec2(texelSize.x, 0.0)).r;
-    float T = texture(uDensity, vUv + vec2(0.0, texelSize.y)).r;
-    float B = texture(uDensity, vUv - vec2(0.0, texelSize.y)).r;
+    // The alpha represents the strength of the color (dye concentration)
+    float alpha = max(color.r, max(color.g, color.b));
     
-    // Compute 2D gradient
-    vec2 grad = vec2(R - L, T - B) * 0.5;
+    // Normalize color to preserve vibrant hue and saturation as density fades
+    vec3 normalizedColor = vec3(0.0);
+    if (alpha > 0.0001) {
+        normalizedColor = color / alpha;
+    }
     
-    // Reconstruct 3D normal vector from 2D gradient
-    float heightScale = 3.5;
-    vec3 normal = normalize(vec3(-grad * heightScale, 0.12));
+    // Smooth, feathered alpha transition
+    float finalAlpha = smoothstep(0.01, 1.0, alpha) * opacity;
     
-    // Simple 3D lighting calculations
-    vec3 lightDir = normalize(vec3(0.3, 0.5, 1.0)); // Light from top-right-front
-    vec3 viewDir = vec3(0.0, 0.0, 1.0);
-    vec3 halfDir = normalize(lightDir + viewDir);
+    // In light theme (uRainbow == 0.0), render slightly darker colors for contrast on white.
+    // In dark theme (uRainbow == 1.0), render full vibrancy.
+    vec3 lightModeColor = normalizedColor * 0.75;
+    vec3 finalColor = mix(lightModeColor, normalizedColor, uRainbow);
     
-    float spec = pow(max(dot(normal, halfDir), 0.0), 48.0) * 0.85; // Sharp glint
-    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 4.0); // Rim reflectivity
-    
-    // Pearlescent chromatic edge fringes (soft peach/orange & sky blue)
-    vec3 orangeColor = vec3(0.96, 0.55, 0.38);
-    vec3 blueColor = vec3(0.38, 0.65, 0.96);
-    vec3 pearlescentColor = mix(orangeColor, blueColor, normal.x * 0.5 + 0.5);
-    
-    // Cool rainbow color based on UV coordinates and time
-    float hue = vUv.x * 0.6 + vUv.y * 0.3 + uTime * 0.15;
-    vec3 rainbowColor = 0.5 + 0.5 * cos(2.0 * 3.14159 * (hue + vec3(0.0, 0.33, 0.67)));
-    
-    // Interpolate base color from normal pearlescent to rainbow
-    vec3 baseColor = mix(pearlescentColor, rainbowColor, uRainbow);
-    
-    // Dark edge boundary lines (Lusion's dark borders)
-    float edge = length(grad) * 22.0;
-    edge = clamp(edge, 0.0, 1.0);
-    vec3 edgeColor = vec3(0.06, 0.06, 0.08); // Slate black
-    
-    // Combine visual components, fading dark edge color slightly in rainbow mode to keep it bright
-    vec3 finalColor = mix(baseColor, edgeColor * (1.0 - uRainbow * 0.8), edge * 0.8);
-    finalColor += vec3(spec); // Add white specular glint
-    
-    // Glass opacity structure: high on edges/fresnel/spec, clear in center
-    float alpha = clamp(D * 1.5, 0.0, 1.0) * (0.02 + fresnel * 0.55 + edge * 0.25 + spec * 0.7);
-    alpha *= opacity;
-    
-    fragColor = vec4(finalColor, alpha);
+    // Dummy usage of unused uniforms to prevent WebGL compiler optimization warnings
+    float dummy = texelSize.x * uTime * 0.00001;
+    fragColor = vec4(finalColor, finalAlpha + dummy);
 }
 `;
+
+function getCuratedColor(t: number, darkProgress: number): [number, number, number] {
+  // Curated color palette: Royal Blue -> Deep Indigo -> Purple -> Teal -> Royal Blue
+  const colors = [
+    [0.18, 0.40, 1.00], // Royal Blue
+    [0.40, 0.28, 0.95], // Deep Indigo
+    [0.60, 0.22, 0.90], // Purple
+    [0.12, 0.70, 0.78], // Teal
+  ];
+
+  const idx = t * colors.length;
+  const i = Math.floor(idx) % colors.length;
+  const nextI = (i + 1) % colors.length;
+  const frac = idx - Math.floor(idx);
+
+  const r = colors[i][0] * (1.0 - frac) + colors[nextI][0] * frac;
+  const g = colors[i][1] * (1.0 - frac) + colors[nextI][1] * frac;
+  const b = colors[i][2] * (1.0 - frac) + colors[nextI][2] * frac;
+
+  // In light theme, darken slightly to stand out beautifully on white background
+  const multiplier = 0.65 + 0.35 * darkProgress;
+  return [r * multiplier, g * multiplier, b * multiplier];
+}
 
 interface FluidSimulationProps {
   opacity?: number;
@@ -362,7 +358,7 @@ export default function FluidSimulation({
     let lastX = 0.5;
     let lastY = 0.5;
     let firstMove = true;
-    const splatQueue: Array<{ x: number; y: number; dx: number; dy: number }> = [];
+    const splatQueue: Array<{ x: number; y: number; dx: number; dy: number; r: number; g: number; b: number }> = [];
 
     const handleMouseMove = (e: MouseEvent) => {
       const x = e.clientX / window.innerWidth;
@@ -380,17 +376,34 @@ export default function FluidSimulation({
 
       // Only queue splats if there is actual movement
       if (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001) {
-        // Interpolate points between last and current to prevent dotted gap artifacts on quick swipes
+        // Decrease step size to 0.002 to create dense, continuous overlapping splats
         const distance = Math.hypot(dx, dy);
-        const steps = Math.min(10, Math.ceil(distance / 0.015));
+        const steps = Math.min(25, Math.ceil(distance / 0.002));
 
+        const timeVal = performance.now() * 0.00025;
         for (let i = 0; i < steps; i++) {
           const t = i / steps;
+          // Shift color hue along the trail coordinates to create a beautiful gradient
+          const stepHue = (timeVal + (lastX + dx * t) * 0.12 + (lastY + dy * t) * 0.12) % 1.0;
+          const rgb = getCuratedColor(stepHue, darkProgress);
+
+          // Random coordinate offset to scatter density and break circular sequences
+          const randAngle = Math.random() * 2.0 * Math.PI;
+          const randRadius = Math.random() * splatRadius * 0.35;
+          const offsetX = Math.cos(randAngle) * randRadius;
+          const offsetY = Math.sin(randAngle) * randRadius;
+
+          // Scale density per step based on the number of steps to maintain a constant overall density
+          const densityIntensity = 0.40 / steps;
+
           splatQueue.push({
-            x: lastX + dx * t,
-            y: lastY + dy * t,
-            dx: dx * 160.0, // Scale velocity to be physically responsive
+            x: lastX + dx * t + offsetX,
+            y: lastY + dy * t + offsetY,
+            dx: dx * 160.0, // Swirls occur naturally, no high-frequency perpendicular waves
             dy: dy * 160.0,
+            r: rgb[0] * densityIntensity,
+            g: rgb[1] * densityIntensity,
+            b: rgb[2] * densityIntensity,
           });
         }
       }
@@ -443,8 +456,7 @@ export default function FluidSimulation({
           gl.bindFramebuffer(gl.FRAMEBUFFER, density!.write.fbo);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, density!.read.texture);
-          // For density, we splat white [1.0, 0, 0] since we only need density magnitude in the R channel
-          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color"), 1.0, 0.0, 0.0);
+          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color"), splat.r, splat.g, splat.b);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           density!.swap();
         });

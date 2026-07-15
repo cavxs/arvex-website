@@ -15,7 +15,7 @@ const CAMERA_FOV = 45;
 const CARD_WIDTH_3D = 3.6;
 const CARD_HEIGHT_3D = 2.0;
 const CARD_SPACING_3D = 4.5;
-const CARD_CENTER_Y_3D = -0.9; // Shifted slightly down from 0 to sit lower on the viewport and clear the WEBSITE text
+const CARD_CENTER_Y_3D = -0.4; // Shifted slightly down from 0 to sit lower on the viewport and clear the WEBSITE text
 
 // Helper to calculate exact CSS dimensions in vh to align perfectly with Three.js 3D units.
 // Visible Height = 2 * tan(FOV/2 in rad) * CAMERA_Z
@@ -60,13 +60,13 @@ export const SITE_CONFIG = {
   },
 
   works: {
-    scrollDurationPercent: 450, // scroll distance = 4.5 * vh
+    scrollDurationPercent: 800, // scroll distance = 8.0 * vh
     items: [
       {
         id: "aether",
         number: "01",
         category: "Creative Studio",
-        title: "AETHER AGENCY",
+        title: "AETHER",
         description: "A high-end, immersive WebGL portfolio built for modern creative studios, featuring fluid mouse trails, canvas-based image transitions, and interactive typography.",
         canvasText: "AETHER AGENCY SITE",
       },
@@ -74,7 +74,7 @@ export const SITE_CONFIG = {
         id: "neural",
         number: "02",
         category: "AI Platform",
-        title: "NEURAL CORE",
+        title: "NEURAL",
         description: "An AI search platform dashboard utilizing 3D physics-based particle nodes to visualize data clusters and real-time semantic relationships in the browser.",
         canvasText: "NEURAL CORE SITE",
       },
@@ -82,7 +82,7 @@ export const SITE_CONFIG = {
         id: "vortex",
         number: "03",
         category: "3D E-Commerce",
-        title: "VORTEX 3D",
+        title: "VORTEX",
         description: "A customizable 3D e-commerce shop powered by Three.js and custom shaders, enabling users to interactively configure product textures, materials, and shapes in real-time.",
         canvasText: "VORTEX 3D SITE",
       },
@@ -124,13 +124,7 @@ export const SITE_CONFIG = {
   },
 
   algorithms: {
-    scrollDurationPercent: 400, // scroll distance = 4.0 * vh
-    blocks: [
-      { id: "lights", label: "LIGHTS", icon: "💡", slotIndex: 2 },
-      { id: "sort", label: "SORT", icon: "⇅", slotIndex: 0 },
-      { id: "encrypt", label: "ENCRYPT", icon: "🔒", slotIndex: 1 },
-      { id: "reverse", label: "REVERSE", icon: "⇄", slotIndex: -1 },
-      { id: "parse", label: "PARSE", icon: "{ }", slotIndex: -1 },
-    ],
+    scrollDurationPercent: 600, // scroll distance = 6.0 * vh
+    blocks: [],
   },
 };

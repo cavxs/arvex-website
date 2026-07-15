@@ -292,7 +292,8 @@ export function generateAndAlignShapes(
         );
         break;
       case "svg":
-        rawPoints = generateSVGPoints(config.svgPath, baseCount, config.scale, config.offsetX, config.offsetY);
+        const maxSamples = Math.min(500, baseCount);
+        rawPoints = generateSVGPoints(config.svgPath, maxSamples, config.scale, config.offsetX, config.offsetY);
         break;
       case "custom":
         rawPoints = config.generator(baseCount);
@@ -302,12 +303,15 @@ export function generateAndAlignShapes(
     // Sort horizontally to guarantee clean morph path mappings
     rawPoints.sort((a, b) => a.x - b.x);
 
-    // Coordinate length normalization
+    // Coordinate length normalization (with high-performance distributed padding)
     if (rawPoints.length < baseCount) {
-      while (rawPoints.length < baseCount) {
-        const last = rawPoints[rawPoints.length - 1] || { x: 0, y: 0, z: 0 };
-        rawPoints.push({ ...last });
+      const padded: Point3D[] = [];
+      const ratio = baseCount / rawPoints.length;
+      for (let i = 0; i < baseCount; i++) {
+        const sourceIdx = Math.floor(i / ratio);
+        padded.push({ ...(rawPoints[sourceIdx] || { x: 0, y: 0, z: 0 }) });
       }
+      rawPoints = padded;
     } else if (rawPoints.length > baseCount) {
       rawPoints = rawPoints.slice(0, baseCount);
     }

@@ -32,6 +32,7 @@
   --footer-text-muted: #64748b;
   --scroll-indicator-bg: #e2e8f0;
   --scroll-indicator-fill: #0a0a0c;
+  --watermark-color: rgba(0, 0, 0, 0.035);
 }
 
 html.dark-theme {
@@ -52,6 +53,7 @@ html.dark-theme {
   --footer-text-muted: #64748b;
   --scroll-indicator-bg: rgba(255, 255, 255, 0.1);
   --scroll-indicator-fill: #ffffff;
+  --watermark-color: rgba(255, 255, 255, 0.035);
 }
 
 html {
@@ -59,12 +61,9 @@ html {
   background: var(--background);
 }
 
-html,
-body,
-a,
-button,
-.btn,
-[role="button"] {
+*,
+*::before,
+*::after {
   cursor: none !important;
 }
 

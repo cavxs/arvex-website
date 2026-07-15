@@ -5,7 +5,7 @@ import Loader from "@/components/Loader";
 import Canvas3D from "@/components/Canvas3D";
 import { Hero, Works, Apps, About, Footer } from "@/components/Sections";
 import { Algorithms } from "@/components/Algorithms";
-import { Services } from "@/components/Services";
+import TeamPage from "@/components/TeamPage";
 import gsap from "gsap";
 import { SITE_CONFIG } from "@/config/site";
 
@@ -146,6 +146,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
+  const bgAlgoArvexRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<SVGTextElement>(null);
 
   useEffect(() => {
     if (!loading) {
@@ -156,6 +158,67 @@ export default function Home() {
       );
     }
   }, [loading]);
+
+  const cancelPrevScramble = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const GLYPHS = "!@#$%^&*()_+{}|:<>?-=[]\\;',./ABCDEFGH0123456789";
+    const scrambleText = (element: SVGTextElement, targetText: string, durationMs = 500) => {
+      const startTime = performance.now();
+      const length = targetText.length;
+      let animId: number;
+
+      const animate = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(1.0, elapsed / durationMs);
+        const resolvedCount = Math.floor(progress * length);
+
+        let result = "";
+        for (let i = 0; i < length; i++) {
+          if (i < resolvedCount) {
+            result += targetText[i];
+          } else {
+            if (targetText[i] === " ") {
+              result += " ";
+            } else {
+              const charIndex = Math.floor(Math.random() * GLYPHS.length);
+              result += GLYPHS[charIndex];
+            }
+          }
+        }
+
+        element.textContent = result;
+
+        if (progress < 1.0) {
+          animId = requestAnimationFrame(animate);
+        } else {
+          element.textContent = targetText;
+        }
+      };
+
+      animId = requestAnimationFrame(animate);
+      return () => cancelAnimationFrame(animId);
+    };
+
+    const handleActiveWebsite = (e: Event) => {
+      const item = (e as CustomEvent).detail;
+      const title = item ? item.title : SITE_CONFIG.hero.finalWord;
+      
+      if (textRef.current) {
+        if (cancelPrevScramble.current) {
+          cancelPrevScramble.current();
+        }
+        cancelPrevScramble.current = scrambleText(textRef.current, title);
+      }
+    };
+    window.addEventListener("active-website", handleActiveWebsite);
+    return () => {
+      window.removeEventListener("active-website", handleActiveWebsite);
+      if (cancelPrevScramble.current) {
+        cancelPrevScramble.current();
+      }
+    };
+  }, []);
 
   return (
     <>
@@ -171,18 +234,43 @@ export default function Home() {
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 'clamp(2rem, 5.5vw, 3.8rem)',
-          color: '#0a0a0c',
+          color: '#ffffff',
+          mixBlendMode: 'difference',
           opacity: 0,
           pointerEvents: 'none',
           zIndex: 0,
         }}
       >
         <svg viewBox="0 0 400 100" style={{ width: '4em', height: '1em', overflow: 'visible' }}>
-          <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontWeight="800" fontSize="85" letterSpacing="-0.03em" fontFamily="inherit">
+          <text ref={textRef} x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontWeight="800" fontSize="85" letterSpacing="-0.03em" fontFamily="inherit">
             {SITE_CONFIG.hero.finalWord}
           </text>
         </svg>
       </div>
+
+      {/* Shared ALGORITHMS / ARVEX Watermark */}
+      <div
+        ref={bgAlgoArvexRef}
+        style={{
+          position: "fixed",
+          left: "12vw",
+          top: "12vh",
+          transform: "translateY(-50%) scale(3.5)",
+          transformOrigin: "left center",
+          fontSize: "clamp(1.8rem, 4.5vw, 3.2rem)",
+          fontWeight: 900,
+          letterSpacing: "-0.03em",
+          color: "var(--watermark-color)",
+          opacity: 0,
+          pointerEvents: "none",
+          zIndex: 1, // Sit in front of canvas background but behind blocks
+          whiteSpace: "nowrap",
+          lineHeight: 1,
+        }}
+      >
+        ALGORITHMS
+      </div>
+
       <SmoothScroll>
         {loading && <Loader onComplete={() => setLoading(false)} />}
 
@@ -201,12 +289,12 @@ export default function Home() {
           <Hero bgWebsiteRef={bgWebsiteRef} />
           <Works bgWebsiteRef={bgWebsiteRef} />
           <Apps bgAppsRef={bgAppsRef} />
-          <Algorithms bgAppsRef={bgAppsRef} />
-          <Services />
+          <Algorithms bgAppsRef={bgAppsRef} headingRef={bgAlgoArvexRef} />
           <About />
           <Footer />
         </div>
       </SmoothScroll>
+      <TeamPage />
     </>
   );
 }

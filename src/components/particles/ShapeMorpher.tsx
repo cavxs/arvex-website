@@ -26,7 +26,7 @@ export interface ShapeMorpherProps {
    * Optional dynamic callback to retrieve the active timeline segment on every frame.
    * This prevents React re-renders during high-frequency scroll or time updates.
    */
-  getSegment?: () => TimelineSegment;
+  getSegment?: () => TimelineSegment | null | undefined;
 
   /**
    * Direct target key. If set, morphs dynamically towards this shape.
@@ -271,8 +271,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     }
 
     // Relative mouse position based on group center offsets
-    const mouseX = (mouse.current.x * viewport.width) / 2 - groupX;
-    const mouseY = (mouse.current.y * viewport.height) / 2 - groupY;
+    const mouseX = (mouse.current.x * state.viewport.width) / 2 - groupX;
+    const mouseY = (mouse.current.y * state.viewport.height) / 2 - groupY;
 
     const {
       particleCount,
@@ -289,6 +289,11 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const tProgress = entryProgress.current.value;
 
     const currentSegment = getSegment ? getSegment() : activeSegment;
+
+    // Cache keys outside the high-frequency loop to prevent massive garbage collection overhead and lag
+    const defaultShapeKey = Object.keys(shapes)[0] || "";
+    const stateFromKey = prevShapeKey.current || defaultShapeKey;
+    const stateToKey = currentShapeKey.current || defaultShapeKey;
 
     for (let i = 0; i < particleCount; i++) {
       let x = currentPositions[i * 3];
@@ -330,11 +335,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
         }
       } else {
         // State-based Active Shape Mode
-        const fromKey = prevShapeKey.current || Object.keys(shapes)[0];
-        const toKey = currentShapeKey.current || Object.keys(shapes)[0];
-
-        const ptFrom = shapes[fromKey]?.[i] || { x: 0, y: 0, z: 0 };
-        const ptTo = shapes[toKey]?.[i] || { x: 0, y: 0, z: 0 };
+        const ptFrom = shapes[stateFromKey]?.[i] || { x: 0, y: 0, z: 0 };
+        const ptTo = shapes[stateToKey]?.[i] || { x: 0, y: 0, z: 0 };
 
         const progressShift = (i / particleCount) * 0.35;
         const sp = Math.min(1.0, Math.max(0.0, (morphProgress.current.value - progressShift) / (1.0 - 0.35)));
