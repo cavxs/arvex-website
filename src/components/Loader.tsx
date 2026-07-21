@@ -2,10 +2,20 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 
-export default function Loader({ onComplete }: { onComplete: () => void }) {
+export default function Loader({ ready, onComplete }: { ready: boolean; onComplete: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const logoWrapperRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLHeadingElement>(null);
+
+  const readyRef = useRef(ready);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+
+  useEffect(() => {
+    readyRef.current = ready;
+    if (ready && tlRef.current && tlRef.current.paused()) {
+      tlRef.current.play();
+    }
+  }, [ready]);
 
   useEffect(() => {
     // Disable scrolling during intro
@@ -23,12 +33,8 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
       yPercent: 110, // Shift down completely hidden
     });
 
-    const tl = gsap.timeline({
-      onComplete: () => {
-        document.body.style.overflow = "";
-        onComplete();
-      },
-    });
+    const tl = gsap.timeline();
+    tlRef.current = tl;
 
     // Phase 1: Wait 0.6 seconds on a completely blank black screen, then slide up the logo
     tl.to(
@@ -68,6 +74,13 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
       "<", // run simultaneously with shift
     );
 
+    // Pause checkpoint: Wait until the canvas dispatches the canvas-ready event
+    tl.add(() => {
+      if (!readyRef.current) {
+        tl.pause();
+      }
+    });
+
     // Phase 3: Curtain slides up (reveals bottom first)
     tl.to(
       containerRef.current,
@@ -75,6 +88,10 @@ export default function Loader({ onComplete }: { onComplete: () => void }) {
         clipPath: "inset(0% 0% 100% 0%)",
         duration: 1.15,
         ease: "expo.inOut",
+        onComplete: () => {
+          document.body.style.overflow = "";
+          onComplete();
+        },
       },
       "-=0.25", // overlaps with end of shift
     );

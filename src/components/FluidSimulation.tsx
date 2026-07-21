@@ -384,8 +384,14 @@ export default function FluidSimulation({
         for (let i = 0; i < steps; i++) {
           const t = i / steps;
           // Shift color hue along the trail coordinates to create a beautiful gradient
-          const stepHue = (timeVal + (lastX + dx * t) * 0.12 + (lastY + dy * t) * 0.12) % 1.0;
-          const rgb = getCuratedColor(stepHue, darkProgress);
+          let rgb: [number, number, number];
+          if (isMatrixMode) {
+            // Vibrant matrix green
+            rgb = [0.06, 0.73, 0.35];
+          } else {
+            const stepHue = (timeVal + (lastX + dx * t) * 0.12 + (lastY + dy * t) * 0.12) % 1.0;
+            rgb = getCuratedColor(stepHue, darkProgress);
+          }
 
           // Random coordinate offset to scatter density and break circular sequences
           const randAngle = Math.random() * 2.0 * Math.PI;
@@ -405,6 +411,11 @@ export default function FluidSimulation({
             g: rgb[1] * densityIntensity,
             b: rgb[2] * densityIntensity,
           });
+          
+          // Cap the queue to prevent infinite growth and memory leaks
+          if (splatQueue.length > 50) {
+            splatQueue.shift();
+          }
         }
       }
 
@@ -421,9 +432,21 @@ export default function FluidSimulation({
     };
     window.addEventListener("dark-progress", handleDarkProgress);
 
+    let isMatrixMode = false;
+    const handleMatrixMode = (e: Event) => {
+      isMatrixMode = (e as CustomEvent).detail;
+    };
+    window.addEventListener("matrix-mode", handleMatrixMode);
+
     // Render loop
     let lastTime = performance.now();
     let animationFrameId = 0;
+    let activeTicks = 120; // Start active for initial 120 frames
+
+    const handleSplatActivity = () => {
+      activeTicks = 90; // Keep fluid active for 90 frames after mouse movement
+    };
+    window.addEventListener("mousemove", handleSplatActivity);
 
     const render = () => {
       if (!density || !velocity || !pressure || !divergence) return;
@@ -432,6 +455,16 @@ export default function FluidSimulation({
       let dt = (now - lastTime) / 1000;
       dt = Math.min(dt, 0.033); // Clamp dt to max 30fps equivalence to avoid instability
       lastTime = now;
+
+      if (splatQueue.length > 0) {
+        activeTicks = 90;
+      }
+
+      if (activeTicks <= 0) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      activeTicks--;
 
       // 1. Process queued interactive splats
       if (splatQueue.length > 0) {
@@ -562,6 +595,7 @@ export default function FluidSimulation({
       window.removeEventListener("resize", resize);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("dark-progress", handleDarkProgress);
+      window.removeEventListener("matrix-mode", handleMatrixMode);
       cancelAnimationFrame(animationFrameId);
 
       // Clean up buffers & textures

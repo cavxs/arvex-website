@@ -6,6 +6,7 @@ import Canvas3D from "@/components/Canvas3D";
 import { Hero, Works, Apps, About, Footer } from "@/components/Sections";
 import { Algorithms } from "@/components/Algorithms";
 import TeamPage from "@/components/TeamPage";
+import { MatrixBinaryCanvas } from "@/components/MatrixBinaryCanvas";
 import gsap from "gsap";
 import { SITE_CONFIG } from "@/config/site";
 
@@ -144,6 +145,7 @@ const NavBarPlaceholder = () => {
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
+  const [canvasReady, setCanvasReady] = useState(false);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
   const bgAlgoArvexRef = useRef<HTMLDivElement>(null);
@@ -158,6 +160,16 @@ export default function Home() {
       );
     }
   }, [loading]);
+
+  useEffect(() => {
+    const handleCanvasReady = () => {
+      setCanvasReady(true);
+    };
+    window.addEventListener("canvas-ready", handleCanvasReady);
+    return () => {
+      window.removeEventListener("canvas-ready", handleCanvasReady);
+    };
+  }, []);
 
   const cancelPrevScramble = useRef<(() => void) | null>(null);
 
@@ -248,7 +260,7 @@ export default function Home() {
         </svg>
       </div>
 
-      {/* Shared ALGORITHMS / ARVEX Watermark */}
+      {/* Shared ALGORITHMS / ARVEX Watermark (Hidden per user request) */}
       <div
         ref={bgAlgoArvexRef}
         style={{
@@ -260,22 +272,27 @@ export default function Home() {
           fontSize: "clamp(1.8rem, 4.5vw, 3.2rem)",
           fontWeight: 900,
           letterSpacing: "-0.03em",
-          color: "var(--watermark-color)",
+          color: "#ffffff",
+          mixBlendMode: "difference",
           opacity: 0,
           pointerEvents: "none",
-          zIndex: 1, // Sit in front of canvas background but behind blocks
+          zIndex: 3,
           whiteSpace: "nowrap",
           lineHeight: 1,
+          display: "none",
         }}
       >
         ALGORITHMS
       </div>
 
       <SmoothScroll>
-        {loading && <Loader onComplete={() => setLoading(false)} />}
+        {loading && <Loader ready={canvasReady} onComplete={() => setLoading(false)} />}
 
         {/* 3D Canvas Background */}
         <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
+
+        {/* Matrix Floating Binary Canvas Overlay */}
+        <MatrixBinaryCanvas />
 
         {!loading && (
           <>

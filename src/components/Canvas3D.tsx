@@ -2,12 +2,14 @@
 import { useRef, useMemo, useEffect, useState, useCallback } from "react";
 import { Canvas, useFrame, useThree, useLoader } from "@react-three/fiber";
 import * as THREE from "three";
-import { RoundedBox, Html } from "@react-three/drei";
 import gsap from "gsap";
 import FluidSimulation from "./FluidSimulation";
 import { SITE_CONFIG } from "@/config/site";
 import ShapeMorpher from "./particles/ShapeMorpher";
 import { generateAndAlignShapes } from "./particles/generators";
+import { Point3D } from "./particles/types";
+import { AetherApp, NeuralApp, VortexApp } from "./PhoneApps";
+
 
 interface ParticleTextProps {
   loading: boolean;
@@ -24,6 +26,38 @@ interface ParticleTextProps {
   springGrowth?: number;
   damping?: number;
 }
+
+const IBRAHIM_FACE_SVG = `<svg viewBox="0 0 455.12 545.89">
+  <path class="cls-2" d="M130.07,204.01l-4.41.31s-6.99-11.77-12.87-9.87c0,0-7.84.43-6.37,8.46l-.18,14.16s2.76,3.31,4.41,11.28c0,0-2.29,21.15,5.15,33.77l.23,11.6s2.14,11.72,16.22,12.51c0,0,6.93,42.31,13.77,47.26v29.26s3.78,20.76,7.55,26.19c0,0,29.25,33.6,39.04,36.05l31.81,21.7,17.62,1.63,7.16-1.77s57.66-39.82,63.09-52.23c0,0,7.76-6.72,9.57-34.13l1.55-17.07s17.58-18.88,16.81-56.63c0,0,10.31,5.1,14.82-.08,0,0,6.62-2.55,8.19-12.87v-8.08s5.85-10.91,4.93-19.08.1-18.47.1-18.47c0,0-.34-4.95-.99-8.4s2.73.81.99-11.85c0,0,.2-12.12-11.33-11.69l-8.19,7.86-3.77.32s8.95-40.7,7.36-67.44.89-32.93-18.94-53.65c0,0-10.09-27.97-23.55-28.68,0,0-27.27-22.31-49.75-15.58l-8.14-4.07-38.77-1.06s.18,1.77-27.27,9.03c0,0-51.88,23.02-53.65,52.94,0,0-17,18.24-10.27,48.69,0,0,5.05,57.58,8.1,59.69Z"/>
+  <path class="cls-6" d="M.5,455.14v90.25h165.53l-30.15-126.9s-5.95-28.29,4.47-49.87c0,0-8.94,7.49-11.61,18.06,0,0-19.6,17.6-23.86,17.26L.5,455.14h0"/>
+  <polygon class="cls-5" points="89.51 411.47 62.87 467.33 93.97 484.35 55.01 508.74 69.74 545.39 166.03 545.39 140.36 437.32 89.51 411.47"/>
+  <path class="cls-6" d="M254.2,204.27l-1.17-10.62s71.57-8.53,78.98,13.17c0,0-1.17,4.19-6.05,3.29,0,0-15.02-9.58-29.64-6.73l-33.93,3.59s-5.85-.45-8.19-2.69Z"/>
+  <path class="cls-5" d="M195.6,329.32s26.89-18.01,36.53-10.65c0,0,4.05,2.34,7.79-.1,0,0,8.49-9.04,36.89,10.76,0,0-24.21,22.3-39.32,18.41,0,0-5.8,1.78-17.05.46,0,0-19.79-8.49-24.83-18.86Z"/>
+  <polygon class="cls-1" points="197.13 329.79 274.39 330.52 274.39 329.57 197.13 328.96 197.13 329.79"/>
+  <path class="cls-4" d="M229.82,286.45s-4.25-7.31-7.04-2.66c0,0-4.78.4-5.98-5.71,0,0,3.59-17.4,7.97-22.05,0,0,2.52-18.92,1.99-21.09,0,0,8.77-12.26,19.13-1.63,0,0,.66,21.7,4.12,24.4,0,0-.66,5.62,0,8.14,0,0,9.24,8.1,1.83,15.81l-1.32,1.4s-4.05-3.14-6.65-1.97c0,0-1.38,3.89-3.67,3.67,0,0-3.67,4.82-10.38,1.68Z"/>
+  <path class="cls-1" d="M325.37,361.78s11.88,23.76,4.87,59.69l-14.01,122.13,138.76,1.79v-123.31s-70.84-21.93-79.37-27.41c0,0-9.4-4.68-22.94-5.74,0,0-12.92-8.07-27.31-27.16Z"/>
+  <path class="cls-1" d="M342.49,240.98s.68,27.08-8.09,37.54l-30.29,39.37s-43.52-27.37-57.36-27.06c0,0-6.61,2.61-7.23,6.92,0,0-2.31,4.31,0,13.53,0,0,47.98,10.46,56.44,20.3,0,0-13.53,28.91-33.52,29.22,0,0-8.46.77-12.76-1.08,0,0,.15-2.46,3.08-2.31,0,0,4-4.61-3.23-6.46,0,0-22.14-4.31-29.99,3.08,0,0,1.54,3.84,5.69,4.92,0,0-10,4.46-15.07,8.77,0,0-23.53-15.38-32.14-29.53s0-2.31,0-2.31c0,0,38.6-26.14,50.59-22.76,0,0,9.36-11.42-.85-19.47,0,0-4.53-3.75-9.91,2.56,0,0-5.46,5.84-9.73,7.23,0,0-8.73-2.77-13.8,1.69,0,0-14.36,6.29-20.13,11.38l-4.93,1.76s-27.17-20.51-38.81-52.67l-2.15,1.69s11.59,82.69,47.23,113.84c0,0,26.45,23.09,29.58,22.19,0,0,16.95,14.58,29.87,14.37.86-.01,1.7-.09,2.52-.25,13.11-2.47,22.75.67,40.45-20.4,0,0,39.67-32.95,43.03-52.22,0,0,20.42-37.43,21.53-74.41l1.64-29.74-1.65.31Z"/>
+  <path class="cls-6" d="M362.35,390.36s41.07,31.29,45.07,49.72l-25.73,18.25,38.94,26.43-21.39,59.91h-82.23l16.17-151.53-5.56-25.64s24.09,23.86,32.91,22.49"/>
+  <path class="cls-1" d="M130.07,204.01c.03-.29,15.75-18.54,16.44-27.44,0,0,4.44-1.82,5.09-8.77-8.42-21.86-4.09-32.92-1.18-37.8,5.72-9.6,16.63-13.16,94.15-15.62,45.66-1.45,56.88-.68,65.81,8.48,12.91,13.25,11.6,34.4,10.14,44.94,6.57,14.7,13.14,29.4,19.72,44.1,0,0,20.13-76.56,7.72-109.13l-15.94-16.98s-8.68-27.58-17.57-26.36c0,0-24.46-21.35-54.37-20.64,0,0-38.14-11.17-51.96-.02,0,0-24.99-1.18-63.69,32.42,0,0-11.89,12.87-10.72,26.14,0,0-16.33,10.1-10.93,43.12l7.29,63.55Z"/>
+  <path class="cls-7" d="M257.19,224.63s24.28-28.36,53.19-1.67c0,0-10.93,7.97-24.46,4.82,0,0-12.36-4.41-18.27-3.3l-6.16.62-4.31-.47Z"/>
+  <path class="cls-3" d="M211.64,223.88s-13.87-14.16-26.2-12.36c0,0-18.27.25-24.88,12.36,0,0,13.02,8.5,21.87,4.64,0,0,20.29-6.38,29.2-4.64Z"/>
+  <path class="cls-3" d="M210.21,209.32c.93-1.65,1.87-3.31,2.8-4.96.56-3.65-.24-5.24-1.09-6.01-1.13-1.02-2.35-.63-4.56-1.51-2.3-.92-3.14-2.21-4.62-3.44-3.75-3.13-8.63-3.43-14.94-3.83-3.3-.21-3.92.11-7.57-.29-3.63-.4-5.24-.95-7.23-1.26-2.93-.44-7.22-.42-12.92,1.85-2.39.49-5.89,1.51-9.63,3.74-4.22,2.51-6.98,5.5-8.56,7.52-.26.79-1.48,4.69.63,8.26.69,1.17,1.55,1.98,2.26,2.53,3.36-1.68,7.69-3.45,12.91-4.66,8.95-2.08,16.67-1.62,21.76-.87,4.82-.23,10.42-.17,16.61.49,5.27.56,10.02,1.45,14.16,2.46Z"/>
+  <ellipse class="cls-6" cx="185.45" cy="220.26" rx="3.12" ry="2.37"/>
+</svg>`;
+
+const ABDULLAH_FACE_SVG = `<svg viewBox="0 0 125.09 209.94">
+  <path class="cls-2" d="M124.93,179.9l-21.29-10.64h-3.42s-4.18-17.86,0-29.65c0,0,1.06-3,2.9-13.26,0,0,6.78,2.19,8.52-4.2,0,0-.45-13.45,2.41-16.64,0,0,3.7-13.95,2.19-17.48,0,0-4.2-2.69-6.22,1.51,0,0,3.41-31.25,1.63-48.74,0,0-1.78-34.4-45.81-40.5C65.84.3-1.2-5.99,1.56,57.7c0,0-.33,18.54,3.87,34.23l.24,2.28s-5.99-2.63-5.51,1.56c0,0,6.16,7.46,4.94,9.92,0,0-2.76,26.21,2.96,25.43l3.38-1.04s8.31,26.5,12.99,26.5l-8.83,5.98s-.94,40.54,37.08,44.95c0,0,55.86,14.17,72.28-27.61Z"/>
+  <path class="cls-1" d="M102.89,84.86s2.6,2.08,1.3,15.07c0,0-6.5,25.46-18.45,29.1,0,0-2.86,6.5-1.82,8.31l-11.17,4.68-8.57,4.68s-7.8.78-3.9-6.76l4.16-.26s.78-2.6-3.12-3.12c0,0-12.73-1.3-12.99,2.08,0,0-4.94,1.04,1.3,2.34l3.04.52-3.04,5.22s-7.28-1.58-10.65-4.18l-12.99-8.83-5.72-7.28s-3.12-4.68-5.98-.52c0,0-6.24-22.87-5.46-26.24l-.8,6.31s2.94,31.58,10.65,39.85c0,0,8.45,18,17.81,22.22,0,0,13.72,8.81,26.05,4.59,0,0,25-8.45,31.98-26.26,0,0,6.24-4.96,6.98-19.83,0,0,3.38-11.02,3.07-15.98,0,0,3.73-22.22,3.55-23.69l-5.21-2.03Z"/>
+  <path class="cls-1" d="M8.02,97.59v-13.95l2.41-9.03s3.05-3.17,1.76-13.84c0,0-1.19-8.63,1.38-12.22,0,0,2.26-4.93,6.98-4.11,0,0,2.77-13.86,18.99-6.16,0,0,13.96,2.84,27.41-2.33,0,0,10.06-2.91,22.38,6.44,0,0,9.86,5.75,7.7,10.57,0,0,6.26,6.98,5.85,9.45,0,0,.82,4.21-.41,4.72l-1.54,1.03.82,2.36s3.1,7.6,1.4,12.83l-.44.83,7.62,2.26S124.91,21.17,86.79,6.48c-5.34-2.31-12.77-4.77-21.85-5.6-18.37-1.69-32.76,4.27-39.54,7.66-4.12,2.46-9.59,6.49-14.3,12.87C-.74,37.46,1.47,55.84,2.18,60.56c0,0-.17,23.63,3.24,31.37l2.6,5.66Z"/>
+  <path class="cls-1" d="M31.88,132.73s4.55-6.99,6.47-8.04c0,0,5.94-3.85,7.34-6.99,0,0,5.42-1.4,8.04,0,0,0,7.09-2.27,8.79.17,0,0,7.22,3.61,8.44,3.61,0,0,8.26,5.38,7.56,6.78,0,0,.74,9.37-.22,9.55-.76-.62-1.74-1.56-2.61-2.88-.54-.82-.92-1.61-1.19-2.28-.48-.92-1.25-2.08-2.47-3.17-3.01-2.69-6.59-2.95-7.83-2.99,0,0-5.34-.69-6.15-.11s-.69,0-.69,0c0,0-2.52-3.08-5.49.23,0,0-9.83,3.77-9.37,4.57,0,0-5.6,3.66-5.37,4,0,0-3.66,3.2-4.46,1.6,0,0-1.13-1.44-.8-4.03Z"/>
+  <path class="cls-1" d="M62.53,79.09s8.08-4.2,19.28-2.33c0,0,10.74.14,12.29.93,0,0,1.71-4.2-5.91-7.77,0,0-10.58-.62-15.71-1.56,0,0-5.45-.62-10.89,1.56l.95,9.18Z"/>
+  <path class="cls-1" d="M28.6,73.68s-10.89-1.59-13.85,6.97c0,0-2.33,1.33,0,3.31,0,0,15.25-5.65,19.14-2.69,0,0,9.96-8.33-5.29-7.59Z"/>
+  <path class="cls-2" d="M48.48,88.68s3.02,11.76-1.28,18.6c0,0-1.51,1.23-.58,3.97,0,0,1.37,3.69,2.89,3.56,0,0,8.74,0,9.78-1.37,0,0,5.93.96,4.88-3.28,0,0-3.02-6.15-4.42-5.88,0,0,.12-16.25-1.86-16.95,0,0-5.58-2.06-9.42,1.36Z"/>
+  <path class="cls-1" d="M19.94,93.37s5.74-6.66,11.88-6.66c0,0,7.32.59,10.45,4.31,0,0-7.19,3.92-10.45,3.72,0,0-6.98.78-11.88-1.37Z"/>
+  <path class="cls-1" d="M65.78,88.27s4.51-5.49,10.97-4.12c0,0,6.46.2,10.97,4.12,0,0-4.7,3.86-11.95,2.52,0,0-6.07.22-9.99-2.52Z"/>
+  <path class="cls-2" d="M42.27,132.46s11.5,3.95,15.1,1.83c0,0,13.33,0,14.88-2.82,0,0,2.59-1.88-5.89-4.47,0,0-9.6-.71-11.09.26h-4.2l-3.26.97c-.81.36-1.62.72-2.44,1.08-1.18.77-2.36,1.54-3.55,2.31.15.28.3.55.45.83Z"/>
+  <polygon class="cls-1" points="42.51 130.58 72.31 130.35 72.31 130.58 42.51 130.83 42.51 130.58"/>
+</svg>`;
 
 // 1. Particle Text System aligning with the site design
 const ParticleText = ({
@@ -77,8 +111,13 @@ const ParticleText = ({
     };
   }, []);
 
-  // Generate and align the shapes using the reusable generators library
-  const alignedShapes = useMemo(() => {
+  const [rasterize, setRasterize] = useState(false);
+  const isFirstRender = useRef(true);
+
+
+
+  // 1. Initialize shapes state with base shapes (arvex, dispersed, line) generated synchronously
+  const [shapes, setShapes] = useState<Record<string, Point3D[]>>(() => {
     return generateAndAlignShapes(
       {
         arvex: {
@@ -106,38 +145,109 @@ const ParticleText = ({
           ],
           rangeZ: [-0.15, 0.15],
         },
-        team1: {
-          type: "svg",
-          svgPath: "M 50,15 L 75,30 L 75,60 L 50,85 L 25,60 L 25,30 Z M 35,40 L 45,40 M 55,40 L 65,40 M 42,60 L 58,60",
-          scale: 0.075,
-          offsetX: -50,
-          offsetY: -50,
-        },
-        team2: {
-          type: "svg",
-          svgPath: "M 50,15 C 68,15 78,30 78,50 C 78,70 65,85 50,85 C 35,85 22,70 22,50 C 22,30 32,15 50,15 Z M 35,45 C 40,40 45,45 45,45 M 65,45 C 60,40 55,45 55,45 M 40,65 C 45,70 55,70 60,65",
-          scale: 0.075,
-          offsetX: -50,
-          offsetY: -50,
-        },
-        team3: {
-          type: "svg",
-          svgPath: "M 25,20 L 75,20 L 75,70 L 65,70 L 65,85 L 35,85 L 35,70 L 25,70 Z M 35,45 L 45,45 M 55,45 L 65,45 M 35,60 L 65,60",
-          scale: 0.075,
-          offsetX: -50,
-          offsetY: -50,
-        },
-        team4: {
-          type: "svg",
-          svgPath: "M 50,20 A 30,30 0 1,1 50,80 A 30,30 0 1,1 50,20 M 50,10 A 40,40 0 1,1 50,90 A 40,40 0 1,1 50,10 M 35,50 L 45,50 M 55,50 L 65,50",
-          scale: 0.075,
-          offsetX: -50,
-          offsetY: -50,
-        },
       },
-      "arvex",
+      "arvex"
     );
-  }, [densitySpacing]);
+  });
+
+  useEffect(() => {
+    const handleToggleRasterizer = (e: Event) => {
+      const mode = (e as CustomEvent).detail;
+      setRasterize(mode);
+    };
+    window.addEventListener("toggle-rasterizer", handleToggleRasterizer);
+    return () => {
+      window.removeEventListener("toggle-rasterizer", handleToggleRasterizer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const generateAll = () => {
+      const allShapes = generateAndAlignShapes(
+        {
+          arvex: {
+            type: "text",
+            text: SITE_CONFIG.brandName,
+            fontSize: "120px",
+            font: "'Inter Custom', sans-serif",
+            spacing: densitySpacing,
+            scale: 0.015,
+          },
+          dispersed: {
+            type: "random-box",
+            sizeX: 4.0,
+            sizeY: 0.4,
+            sizeZ: 0.3,
+            centerX: 8.0,
+            centerY: SITE_CONFIG.three.cardCenterY3D,
+          },
+          line: {
+            type: "random-line",
+            rangeX: [-4.0, 4.0],
+            rangeY: [
+              SITE_CONFIG.three.cardCenterY3D - 0.2,
+              SITE_CONFIG.three.cardCenterY3D + 0.2,
+            ],
+            rangeZ: [-0.15, 0.15],
+          },
+          team1: {
+            type: "svg",
+            svgPath: IBRAHIM_FACE_SVG,
+            scale: 0.0135,
+            offsetX: -227.56,
+            offsetY: -272.95,
+            rasterize: rasterize,
+          },
+          team2: {
+            type: "svg",
+            svgPath:
+              "M 50,15 C 68,15 78,30 78,50 C 78,70 65,85 50,85 C 35,85 22,70 22,50 C 22,30 32,15 50,15 Z M 35,45 C 40,40 45,45 45,45 M 65,45 C 60,40 55,45 55,45 M 40,65 C 45,70 55,70 60,65",
+            scale: 0.075,
+            offsetX: -50,
+            offsetY: -50,
+            rasterize: rasterize,
+          },
+          team3: {
+            type: "svg",
+            svgPath:
+              "M 25,20 L 75,20 L 75,70 L 65,70 L 65,85 L 35,85 L 35,70 L 25,70 Z M 35,45 L 45,45 M 55,45 L 65,45 M 35,60 L 65,60",
+            scale: 0.075,
+            offsetX: -50,
+            offsetY: -50,
+            rasterize: rasterize,
+          },
+          team4: {
+            type: "svg",
+            svgPath:
+              "M 50,20 A 30,30 0 1,1 50,80 A 30,30 0 1,1 50,20 M 50,10 A 40,40 0 1,1 50,90 A 40,40 0 1,1 50,10 M 35,50 L 45,50 M 55,50 L 65,50",
+            scale: 0.075,
+            offsetX: -50,
+            offsetY: -50,
+            rasterize: rasterize,
+          },
+          team5: {
+            type: "svg",
+            svgPath: ABDULLAH_FACE_SVG,
+            scale: 0.035,
+            offsetX: -62.545,
+            offsetY: -104.97,
+            rasterize: rasterize,
+          },
+        },
+        "arvex"
+      );
+      setShapes(allShapes);
+      window.dispatchEvent(new CustomEvent("canvas-ready"));
+    };
+
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      const timer = setTimeout(generateAll, 1000);
+      return () => clearTimeout(timer);
+    } else {
+      generateAll();
+    }
+  }, [densitySpacing, rasterize]);
 
   // Responsive scale factor for the logo
   const logoScale = Math.min(1.2, viewport.width / 12) * scaleMultiplier;
@@ -227,7 +337,7 @@ const ParticleText = ({
     <group position={[position[0], 0, position[2]]}>
       <ShapeMorpher
         ref={groupRef}
-        shapes={alignedShapes}
+        shapes={shapes}
         primaryShapeKey="arvex"
         getSegment={getSegment}
         activeShape={isTeamMode ? teamActiveShape : undefined}
@@ -622,7 +732,9 @@ const SceneController = () => {
     // Pan horizontally past the panStart point dynamically based on works scroll duration and total pan distance
     const totalPan =
       SITE_CONFIG.works.items.length * SITE_CONFIG.three.cardSpacing3D;
-    const targetCamX = isTeamMode ? 0 : (clampedScrollPastPan / vh) * (totalPan / panDurationVh);
+    const targetCamX = isTeamMode
+      ? 0
+      : (clampedScrollPastPan / vh) * (totalPan / panDurationVh);
 
     state.camera.position.x = THREE.MathUtils.lerp(
       state.camera.position.x,
@@ -653,332 +765,1608 @@ const SceneController = () => {
   return null;
 };
 
-const Phone3D = () => {
-  const phoneRef = useRef<THREE.Group>(null);
+const PhoneHTML = () => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const subpixelRef = useRef<HTMLDivElement>(null);
+  const binaryOverlayRef = useRef<HTMLDivElement>(null);
+  const blackoutRef = useRef<HTMLDivElement>(null);
+  const bezelRef = useRef<HTMLDivElement>(null);
+  const bezelHighlightRef = useRef<HTMLDivElement>(null);
+  const glareRef = useRef<HTMLDivElement>(null);
+  const leftControlsRef = useRef<HTMLDivElement>(null);
+
   const appsProgressRef = useRef(0);
+  const darkProgressRef = useRef(0);
+  const [activeApp, setActiveApp] = useState<
+    "home" | "aether" | "neural" | "vortex"
+  >("home");
+  const [statusBarTime, setStatusBarTime] = useState("9:41");
+  const [widgetTime, setWidgetTime] = useState("9:41");
+  const [widgetDate, setWidgetDate] = useState("Sunday, Jul 19");
+
+  const currentRotXRef = useRef(-23);
+  const currentRotYRef = useRef(216);
+  const currentRotZRef = useRef(-17);
+
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      let hours = now.getHours();
+      const minutes = now.getMinutes().toString().padStart(2, "0");
+      const displayHours = hours % 12 || 12;
+      setStatusBarTime(`${displayHours}:${minutes}`);
+      setWidgetTime(`${displayHours}:${minutes}`);
+
+      const options: Intl.DateTimeFormatOptions = {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+      };
+      setWidgetDate(now.toLocaleDateString("en-US", options));
+    };
+
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleIconClick = (
+    appName: "home" | "aether" | "neural" | "vortex",
+  ) => {
+    setActiveApp(appName);
+    window.dispatchEvent(
+      new CustomEvent("active-app-change", { detail: appName }),
+    );
+    const appsSection = document.getElementById("apps");
+    if (appsSection) {
+      let targetProgress = 0;
+      if (appName === "aether") targetProgress = 0.22;
+      else if (appName === "neural") targetProgress = 0.47;
+      else if (appName === "vortex") targetProgress = 0.70;
+
+      const rect = appsSection.getBoundingClientRect();
+      const scrollTop = window.scrollY + rect.top;
+      const pinDuration = window.innerHeight * 5.0;
+      const targetScrollY = scrollTop + targetProgress * pinDuration;
+
+      window.scrollTo({
+        top: targetScrollY,
+        behavior: "smooth",
+      });
+    }
+  };
 
   useEffect(() => {
     const handleAppsProgress = (e: Event) => {
-      appsProgressRef.current = (e as CustomEvent).detail;
+      const p = (e as CustomEvent).detail;
+      appsProgressRef.current = p;
+
+      let nextApp: "home" | "aether" | "neural" | "vortex" = "home";
+      if (p >= 0.10 && p < 0.35) {
+        nextApp = "aether";
+      } else if (p >= 0.35 && p < 0.60) {
+        nextApp = "neural";
+      } else if (p >= 0.60 && p < 0.80) {
+        nextApp = "vortex";
+      }
+
+      if (nextApp !== activeApp) {
+        setActiveApp(nextApp);
+        window.dispatchEvent(
+          new CustomEvent("active-app-change", { detail: nextApp }),
+        );
+      }
     };
+    const handleDarkProgress = (e: Event) => {
+      darkProgressRef.current = (e as CustomEvent).detail;
+    };
+
     window.addEventListener("apps-progress", handleAppsProgress);
-    return () =>
+    window.addEventListener("dark-progress", handleDarkProgress);
+    return () => {
       window.removeEventListener("apps-progress", handleAppsProgress);
-  }, []);
+      window.removeEventListener("dark-progress", handleDarkProgress);
+    };
+  }, [activeApp]);
 
-  useFrame((state) => {
-    if (!phoneRef.current) return;
+  useEffect(() => {
+    let animId: number;
+    const lerp = (start: number, end: number, amt: number) =>
+      (1 - amt) * start + amt * end;
 
-    const progress = appsProgressRef.current;
+    const update = () => {
+      const progress = appsProgressRef.current;
+      const darkProgress = darkProgressRef.current;
 
-    // Hide phone completely when not in the active range of the Apps section
-    const isVisible = progress > 0.001 && progress < 0.999;
-    phoneRef.current.visible = isVisible;
-    if (!isVisible) {
-      // Keep it far off-screen when invisible just in case
-      phoneRef.current.position.x = -999;
-      return;
-    }
+      const isVisible =
+        (progress > 0.001 || darkProgress > 0.001) && progress < 0.998;
 
-    const time = state.clock.getElapsedTime();
-    const idleY = Math.sin(time * 1.5) * 0.08;
+      if (wrapperRef.current) {
+        wrapperRef.current.style.display = isVisible ? "block" : "none";
+      }
 
-    // Position relative to current camera X
-    const camX = state.camera.position.x;
+      if (isVisible) {
+        const time = performance.now() / 1000;
+        const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
 
-    // 1. Entry Phase (0.0 -> 0.4): Slides from left (-8.0, fully off-screen) to visible (-1.75)
-    const entryProgress = Math.min(1.0, Math.max(0.0, progress / 0.4));
-    const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3); // Smooth cubic ease-out
+        // 1. Entry Phase
+        const entryProgress = Math.min(
+          1.0,
+          Math.max(darkProgress, progress / 0.12),
+        );
+        const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-    // 2. Exit Phase (0.85 -> 1.0): Slides back to left (-8.0)
-    const exitProgress = progress > 0.85 ? (progress - 0.85) / 0.15 : 0.0;
-    const smoothedExit = Math.pow(exitProgress, 3); // Smooth cubic ease-in
+        // 2. Zoom Phase
+        const zoomProgress = progress > 0.80 ? (progress - 0.80) / 0.20 : 0.0;
+        const smoothedZoom = Math.pow(zoomProgress, 3);
 
-    // Calculate dynamic position and scale
-    const targetX =
-      camX - 8.0 + (8.0 - 1.75) * smoothedEntry - (8.0 - 1.75) * smoothedExit;
-    const targetY = idleY;
-    const targetZ = THREE.MathUtils.lerp(-2.0, 0.0, smoothedEntry);
+        // Translation
+        const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom);
+        const targetY = lerp(idleY, 0, smoothedZoom);
 
-    phoneRef.current.position.set(targetX, targetY, targetZ);
+        // Scale (Zoom in much deeper to 100.0)
+        const baseScale = 0.65 + 0.35 * smoothedEntry;
+        const targetScale = lerp(baseScale, 100.0, smoothedZoom);
 
-    // 3. Premium Rotation:
-    // Y-spin: spins from profile/back angle (Math.PI * 1.2) to front-facing screen (-Math.PI * 0.15)
-    phoneRef.current.rotation.y =
-      THREE.MathUtils.lerp(Math.PI * 1.2, -Math.PI * 0.15, smoothedEntry) +
-      Math.sin(time * 0.5) * 0.08;
+        // Rotation
+        const isHome = activeApp === "home";
+        // Do not rotate to 27 degrees or add idle wobble when in the zoom phase (progress > 0.80)
+        const targetYDest = (isHome && progress <= 0.80) ? 27 : 0;
+        const targetXDest = (isHome && progress <= 0.80) ? 3 : 0;
+        const targetZDest = 0;
 
-    // X-tilt: tilts from angled (-0.4) to upright (0.05)
-    phoneRef.current.rotation.x =
-      THREE.MathUtils.lerp(-0.4, 0.05, smoothedEntry) +
-      Math.cos(time * 0.5) * 0.04;
+        let baseTargetRotY = lerp(216, targetYDest, smoothedEntry);
+        let baseTargetRotX = lerp(-23, targetXDest, smoothedEntry);
+        let baseTargetRotZ = lerp(-17, targetZDest, smoothedEntry);
 
-    // Z-roll: rolls from slanted (-0.3) to upright (0.0)
-    phoneRef.current.rotation.z = THREE.MathUtils.lerp(
-      -0.3,
-      0.0,
-      smoothedEntry,
-    );
+        if (isHome && progress <= 0.80) {
+          baseTargetRotY += Math.sin(time * 0.5) * 4;
+          baseTargetRotX += Math.cos(time * 0.5) * 2;
+        }
 
-    // Scale transitions
-    const currentScale = 0.7 + 0.3 * smoothedEntry - 0.3 * smoothedExit;
-    phoneRef.current.scale.setScalar(currentScale);
-  });
+        const rotY = lerp(baseTargetRotY, 0, smoothedZoom);
+        const rotX = lerp(baseTargetRotX, 0, smoothedZoom);
+        const rotZ = lerp(baseTargetRotZ, 0, smoothedZoom);
+
+        const lerpRate = zoomProgress > 0 ? 0.25 : 0.18;
+        currentRotXRef.current = lerp(currentRotXRef.current, rotX, lerpRate);
+        currentRotYRef.current = lerp(currentRotYRef.current, rotY, lerpRate);
+        currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
+
+        wrapperRef.current!.style.transform = `
+          translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), 0px)
+          scale(${targetScale})
+          rotateX(${currentRotXRef.current}deg)
+          rotateY(${currentRotYRef.current}deg)
+          rotateZ(${currentRotZRef.current}deg)
+        `;
+
+        // Calculate face-on factor (1.0 when facing direct, 0.0 when rotated/entry)
+        const absY = Math.abs(currentRotYRef.current);
+        const faceFactor = Math.max(0, Math.min(1, 1 - absY / 30));
+
+        if (bezelRef.current && zoomProgress === 0) {
+          const x1 = (-1 * (1 - faceFactor)).toFixed(2);
+          const x2 = (-2 * (1 - faceFactor)).toFixed(2);
+          const x3 = (-3 * (1 - faceFactor)).toFixed(2);
+          const x4 = (-4 * (1 - faceFactor)).toFixed(2);
+          const x5 = (-5 * (1 - faceFactor)).toFixed(2);
+          const x6 = (-6 * (1 - faceFactor)).toFixed(2);
+
+          const shadowX = (-12 * (1 - faceFactor)).toFixed(2);
+          const shadowY = (25 - 10 * faceFactor).toFixed(2);
+          const shadowBlur = (50 - 20 * faceFactor).toFixed(2);
+
+          bezelRef.current.style.boxShadow = `
+            ${x1}px 0px 0px #cbd5e1,
+            ${x2}px 0px 0px #b8c4d0,
+            ${x3}px 0px 0px #a1b0c0,
+            ${x4}px 0px 0px #8a9cb0,
+            ${x5}px 0px 0px #708498,
+            ${x6}px 0px 1px rgba(0,0,0,0.65),
+            ${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0,0,0,0.85),
+            inset 0 0 4px rgba(255,255,255,0.6)
+          `;
+        }
+
+        if (bezelHighlightRef.current) {
+          bezelHighlightRef.current.style.opacity = faceFactor.toFixed(2);
+        }
+
+        if (glareRef.current) {
+          const glareOpacity = 0.12 - 0.04 * faceFactor;
+          const glareShift = (-40 * faceFactor).toFixed(1);
+          glareRef.current.style.opacity = glareOpacity.toFixed(2);
+          glareRef.current.style.transform = `skewX(${20 - 30 * faceFactor}deg) translateX(${glareShift}px)`;
+        }
+
+        if (leftControlsRef.current) {
+          leftControlsRef.current.style.transform = `translateX(${(-6 * (1 - faceFactor)).toFixed(2)}px)`;
+        }
+
+        // Subpixel grid & matrix progress sequence
+        if (progress > 0.80) {
+          if (subpixelRef.current) {
+            if (zoomProgress >= 0.10 && zoomProgress <= 0.75) {
+              let pixelOpacity = 0;
+              if (zoomProgress <= 0.35) {
+                pixelOpacity = (zoomProgress - 0.10) / 0.25;
+              } else if (zoomProgress <= 0.55) {
+                pixelOpacity = 1.0;
+              } else {
+                pixelOpacity = 1.0 - (zoomProgress - 0.55) / 0.20;
+              }
+
+              const zoomFactor = (zoomProgress - 0.10) / 0.65;
+              const pixelScale = 1.0 + 24.0 * Math.pow(zoomFactor, 2.0);
+
+              subpixelRef.current.style.opacity = pixelOpacity.toString();
+              subpixelRef.current.style.transform = `scale(${pixelScale})`;
+            } else {
+              subpixelRef.current.style.opacity = "0";
+            }
+          }
+
+          // Broadcast matrix-progress during deep zoom in dark space
+          if (zoomProgress > 0.55) {
+            const matrixP = ((zoomProgress - 0.55) / 0.45) * 0.5;
+            window.dispatchEvent(
+              new CustomEvent("matrix-progress", { detail: matrixP })
+            );
+          } else {
+            window.dispatchEvent(
+              new CustomEvent("matrix-progress", { detail: 0 })
+            );
+          }
+
+          if (blackoutRef.current) {
+            let blackoutOpacity = 0;
+            if (zoomProgress > 0.80) {
+              blackoutOpacity = (zoomProgress - 0.80) / 0.20;
+            }
+            blackoutRef.current.style.opacity = blackoutOpacity.toString();
+          }
+        } else {
+          if (subpixelRef.current) subpixelRef.current.style.opacity = "0";
+          if (blackoutRef.current) blackoutRef.current.style.opacity = "0";
+          window.dispatchEvent(
+            new CustomEvent("matrix-progress", { detail: 0 })
+          );
+        }
+      }
+
+      animId = requestAnimationFrame(update);
+    };
+
+    animId = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(animId);
+  }, [activeApp]);
 
   return (
-    <group ref={phoneRef} position={[-5, 0, -2]}>
-      {/* Sleek smartphone chassis */}
-      <RoundedBox
-        args={[1.8, 3.6, 0.15]} // width, height, depth
-        radius={0.12} // smooth corners
-        smoothness={4}
+    <div
+      ref={wrapperRef}
+      style={{
+        position: "absolute",
+        top: "50%",
+        left: "50%",
+        width: "384px",
+        height: "744px",
+        transformStyle: "preserve-3d",
+        perspective: "1200px",
+        pointerEvents: "none",
+        zIndex: 10,
+        display: "none",
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          transformStyle: "preserve-3d",
+          width: "100%",
+          height: "100%",
+        }}
       >
-        <meshPhysicalMaterial
-          color="#1e1e24" // Space Gray titanium
-          metalness={0.95}
-          roughness={0.12}
-          clearcoat={1.0}
-          clearcoatRoughness={0.08}
-        />
-      </RoundedBox>
-
-      {/* Glossy screen glass border */}
-      <mesh position={[0, 0, 0.076]}>
-        <boxGeometry args={[1.7, 3.5, 0.01]} />
-        <meshBasicMaterial color="#000000" />
-      </mesh>
-
-      {/* Screen contents projected onto 3D face */}
-      <group position={[0, 0, 0.082]}>
-        <Html
-          transform
-          distanceFactor={3.6} // Match standard camera projection
+        {/* BACK FACE */}
+        <div
           style={{
-            width: "360px",
-            height: "720px",
-            backgroundColor: "#050508",
-            color: "#ffffff",
-            fontFamily: "'Inter Custom', sans-serif",
-            overflow: "hidden",
-            borderRadius: "32px",
-            border: "6px solid #000000",
+            position: "absolute",
+            inset: 0,
+            backfaceVisibility: "hidden",
+            transform: "rotateY(180deg) translateZ(1px)",
+            borderRadius: "44px",
+            background:
+              "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 30%, #94a3b8 70%, #475569 100%)", // Brushed Titanium back cover
+            border: "1px solid rgba(0,0,0,0.15)",
+            boxShadow:
+              "inset 0 0 20px rgba(0,0,0,0.3), 0 30px 60px rgba(0,0,0,0.85)",
             boxSizing: "border-box",
-            userSelect: "none",
           }}
         >
-          {/* Status Bar */}
+          {/* Camera bump */}
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              padding: "10px 24px",
-              fontSize: "12px",
-              fontWeight: "bold",
-              opacity: 0.8,
+              position: "absolute",
+              top: "30px",
+              left: "20px",
+              width: "110px",
+              height: "110px",
+              borderRadius: "24px",
+              background:
+                "linear-gradient(135deg, #cbd5e1 0%, #94a3b8 50%, #475569 100%)", // Metallic camera bump matches chassis
+              border: "1px solid rgba(255,255,255,0.25)",
+              boxShadow:
+                "0 8px 20px rgba(0,0,0,0.4), inset 0 0 12px rgba(0,0,0,0.2)",
+              boxSizing: "border-box",
+            }}
+          >
+            {/* Lenses with premium optical glass reflections */}
+            {/* Lens 1 */}
+            <div
+              style={{
+                position: "absolute",
+                top: "15px",
+                left: "15px",
+                width: "36px",
+                height: "36px",
+                background: "#0a0a0f",
+                border: "2px solid #cbd5e1",
+                borderRadius: "50%",
+                boxShadow:
+                  "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  inset: "6px",
+                  borderRadius: "50%",
+                  background:
+                    "radial-gradient(circle at 35% 35%, rgba(59, 130, 246, 0.45) 0%, rgba(147, 51, 234, 0.3) 70%, transparent 100%)",
+                }}
+              />
+            </div>
+            {/* Lens 2 */}
+            <div
+              style={{
+                position: "absolute",
+                top: "15px",
+                right: "15px",
+                width: "36px",
+                height: "36px",
+                background: "#0a0a0f",
+                border: "2px solid #cbd5e1",
+                borderRadius: "50%",
+                boxShadow:
+                  "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  inset: "6px",
+                  borderRadius: "50%",
+                  background:
+                    "radial-gradient(circle at 35% 35%, rgba(59, 130, 246, 0.45) 0%, rgba(147, 51, 234, 0.3) 70%, transparent 100%)",
+                }}
+              />
+            </div>
+            {/* Lens 3 */}
+            <div
+              style={{
+                position: "absolute",
+                bottom: "15px",
+                left: "37px",
+                width: "36px",
+                height: "36px",
+                background: "#0a0a0f",
+                border: "2px solid #cbd5e1",
+                borderRadius: "50%",
+                boxShadow:
+                  "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  inset: "6px",
+                  borderRadius: "50%",
+                  background:
+                    "radial-gradient(circle at 35% 35%, rgba(59, 130, 246, 0.45) 0%, rgba(147, 51, 234, 0.3) 70%, transparent 100%)",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* FRONT FACE */}
+        <div
+          ref={bezelRef}
+          style={{
+            position: "absolute",
+            inset: 0,
+            backfaceVisibility: "hidden",
+            transform: "translateZ(1px)",
+            borderRadius: "44px",
+            background:
+              "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 30%, #94a3b8 70%, #475569 100%)", // Brushed Natural Titanium Bezel
+            padding: "12px", // Perfectly calibrated bezel thickness
+            boxSizing: "border-box",
+          }}
+        >
+          {/* Bezel Highlight Overlay (Reflects light when facing direct) */}
+          <div
+            ref={bezelHighlightRef}
+            style={{
+              position: "absolute",
+              inset: 0,
+              borderRadius: "44px",
+              background:
+                "linear-gradient(180deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 40%)",
+              pointerEvents: "none",
+              opacity: 0,
+            }}
+          />
+
+          {/* PHYSICAL BUTTON SLOTS & BUTTONS (Integrated inside bezel container, slides with leftControlsRef wrapper) */}
+          <div
+            ref={leftControlsRef}
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              height: "100%",
+              width: "100%",
+              pointerEvents: "none",
+            }}
+          >
+            {/* Action Button (left side) */}
+            {/* Slot */}
+            <div
+              style={{
+                position: "absolute",
+                left: "0px",
+                top: "120px",
+                width: "6px",
+                height: "30px",
+                background: "#1e293b",
+                borderRadius: "2px 0 0 2px",
+                boxShadow: "inset 1px 1px 3px rgba(0,0,0,0.85)",
+              }}
+            />
+            {/* Button */}
+            <div
+              style={{
+                position: "absolute",
+                left: "-3px",
+                top: "122px",
+                width: "4px",
+                height: "26px",
+                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                borderRadius: "2px 0 0 2px",
+                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
+              }}
+            />
+
+            {/* Volume Up (left side) */}
+            {/* Slot */}
+            <div
+              style={{
+                position: "absolute",
+                left: "0px",
+                top: "160px",
+                width: "6px",
+                height: "64px",
+                background: "#1e293b",
+                borderRadius: "2px 0 0 2px",
+                boxShadow: "inset 1px 1px 3px rgba(0,0,0,0.85)",
+              }}
+            />
+            {/* Button */}
+            <div
+              style={{
+                position: "absolute",
+                left: "-3px",
+                top: "162px",
+                width: "4px",
+                height: "60px",
+                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                borderRadius: "2px 0 0 2px",
+                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
+              }}
+            />
+
+            {/* Volume Down (left side) */}
+            {/* Slot */}
+            <div
+              style={{
+                position: "absolute",
+                left: "0px",
+                top: "235px",
+                width: "6px",
+                height: "64px",
+                background: "#1e293b",
+                borderRadius: "2px 0 0 2px",
+                boxShadow: "inset 1px 1px 3px rgba(0,0,0,0.85)",
+              }}
+            />
+            {/* Button */}
+            <div
+              style={{
+                position: "absolute",
+                left: "-3px",
+                top: "237px",
+                width: "4px",
+                height: "60px",
+                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                borderRadius: "2px 0 0 2px",
+                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
+              }}
+            />
+          </div>
+
+          {/* Power Button (right side - static slot since Y-rotation moves it away) */}
+          {/* Slot */}
+          <div
+            style={{
+              position: "absolute",
+              right: "-1px",
+              top: "180px",
+              width: "4px",
+              height: "74px",
+              background: "#1e293b",
+              borderRadius: "0 2px 2px 0",
+              boxShadow: "inset -1px 1px 3px rgba(0,0,0,0.85)",
+            }}
+          />
+          {/* Button */}
+          <div
+            style={{
+              position: "absolute",
+              right: "-3px",
+              top: "182px",
+              width: "3px",
+              height: "70px",
+              background: "linear-gradient(to bottom, #cbd5e1, #64748b)",
+              borderRadius: "0 2px 2px 0",
+              borderRight: "1px solid rgba(255,255,255,0.3)",
+              boxShadow: "0 2px 4px rgba(0,0,0,0.3)",
+            }}
+          />
+
+          {/* Top Speaker Grill */}
+          <div
+            style={{
+              position: "absolute",
+              top: "4.5px",
+              left: "50%",
+              transform: "translateX(-50%)",
+              width: "60px",
+              height: "3px",
+              backgroundColor: "#111115",
+              borderRadius: "1.5px",
+              border: "0.5px solid rgba(255,255,255,0.15)",
+              zIndex: 10,
+            }}
+          />
+
+          {/* Screen area inside bezels */}
+          <div
+            style={{
+              width: "360px",
+              height: "720px",
+              borderRadius: "32px",
+              overflow: "hidden",
+              position: "relative",
+              fontFamily: "'Inter Custom', sans-serif",
               color: "#ffffff",
+              boxSizing: "border-box",
+              userSelect: "none",
+              backgroundColor: "#050508",
+              border: "1px solid rgba(0,0,0,0.85)", // Inner glass seal outline
+              boxShadow: "inset 0 0 15px rgba(0,0,0,0.95)",
             }}
           >
-            <span>9:41</span>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <span>5G</span>
-              <span>100%</span>
-            </div>
-          </div>
-
-          {/* App Header */}
-          <div style={{ padding: "16px 24px" }}>
-            <h1
+            {/* Glossy screen glass glare reflection overlay */}
+            <div
+              ref={glareRef}
               style={{
-                fontSize: "24px",
-                fontWeight: "900",
-                margin: 0,
-                letterSpacing: "-0.5px",
+                position: "absolute",
+                inset: 0,
+                background:
+                  "linear-gradient(135deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 50%)",
+                pointerEvents: "none",
+                zIndex: 101, // Render on top of Notch and overlays
+                mixBlendMode: "overlay",
               }}
-            >
-              ARVEX
-            </h1>
-            <span style={{ fontSize: "12px", opacity: 0.6 }}>
-              CREATIVE SYSTEMS
-            </span>
-          </div>
+            />
+            {/* Inject Dynamic CSS Animations */}
+            <style>{`
+              @keyframes pulse-ring {
+                0% { transform: scale(0.95); opacity: 0.8; }
+                100% { transform: scale(1.2); opacity: 0; }
+              }
+              @keyframes scanline {
+                0% { transform: translateY(-80px); }
+                100% { transform: translateY(80px); }
+              }
+              @keyframes bounce-eq {
+                0% { transform: scaleY(0.1); }
+                100% { transform: scaleY(1.0); }
+              }
+            `}</style>
 
-          {/* Apps mock listing */}
-          <div
-            style={{
-              padding: "0 24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-              overflowY: "auto",
-              height: "560px",
-              scrollbarWidth: "none",
-            }}
-          >
-            {/* Aether Card */}
+            {/* Dynamic Island / Notch */}
             <div
               style={{
-                background: "linear-gradient(135deg, #a78bfa, #7c3aed)",
-                borderRadius: "20px",
-                padding: "20px",
+                position: "absolute",
+                top: "12px",
+                left: "50%",
+                transform: "translateX(-50%)",
+                width: "110px",
+                height: "28px",
+                backgroundColor: "#000000",
+                borderRadius: "14px",
+                zIndex: 100,
                 display: "flex",
-                flexDirection: "column",
-                gap: "24px",
-                minHeight: "150px",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "0 14px",
+                boxSizing: "border-box",
               }}
             >
-              <div>
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: "bold",
-                    opacity: 0.8,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  01 / AUDIO CONTROL
-                </span>
-                <h3
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: "800",
-                    margin: "4px 0 0 0",
-                  }}
-                >
-                  Aether Engine
-                </h3>
-              </div>
               <div
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-end",
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  backgroundColor: "#111115",
+                  border: "1px solid #222",
                 }}
-              >
-                <span style={{ fontSize: "11px", opacity: 0.9 }}>
-                  DEVICES CONNECTED
-                </span>
-                <div
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "50%",
-                    backgroundColor: "rgba(255,255,255,0.2)",
-                  }}
-                />
+              />
+              <div
+                style={{
+                  width: "4px",
+                  height: "4px",
+                  borderRadius: "50%",
+                  backgroundColor: "#22c55e",
+                  opacity: 0.8,
+                }}
+              />
+              <div
+                style={{
+                  width: "8px",
+                  height: "8px",
+                  borderRadius: "50%",
+                  backgroundColor: "#0b0b0f",
+                }}
+              />
+            </div>
+
+            {/* OLED Subpixel Grid Overlay */}
+            <div
+              ref={subpixelRef}
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+                zIndex: 97,
+                backgroundColor: "#000000",
+                backgroundImage: `
+                  linear-gradient(0deg, 
+                    #000000 0px, #000000 2.5px, 
+                    transparent 2.5px, transparent 15.5px, 
+                    #000000 15.5px, #000000 18px
+                  ),
+                  linear-gradient(90deg, 
+                    #000000 0px, #000000 1px,
+                    rgba(255, 45, 85, 0.95) 1px, rgba(255, 45, 85, 0.95) 4.5px,
+                    #000000 4.5px, #000000 5.5px,
+                    rgba(48, 209, 88, 0.95) 5.5px, rgba(48, 209, 88, 0.95) 9px,
+                    #000000 9px, #000000 10px,
+                    rgba(10, 132, 255, 0.95) 10px, rgba(10, 132, 255, 0.95) 13.5px,
+                    #000000 13.5px, #000000 18px
+                  )
+                `,
+                backgroundSize: "18px 18px",
+                opacity: 0,
+                transform: "scale(0)",
+                transformOrigin: "center center",
+                willChange: "transform, opacity",
+              }}
+            />
+
+            {/* Blackout Overlay */}
+            <div
+              ref={blackoutRef}
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+                zIndex: 99,
+                backgroundColor: "#000000",
+                opacity: 0,
+                transition: "opacity 0.05s linear",
+              }}
+            />
+
+            {/* Status Bar */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                padding: "16px 24px 6px 24px",
+                fontSize: "12px",
+                fontWeight: "bold",
+                opacity: 0.8,
+                color: "#ffffff",
+              }}
+            >
+              <span>{statusBarTime}</span>
+              <div style={{ display: "flex", gap: "6px" }}>
+                <span>5G</span>
+                <span>100%</span>
               </div>
             </div>
 
-            {/* Neural Card */}
+            {/* App Views Wrapper with Slide/Fade Transitions */}
             <div
               style={{
-                background: "linear-gradient(135deg, #60a5fa, #2563eb)",
-                borderRadius: "20px",
-                padding: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "24px",
-                minHeight: "150px",
+                position: "relative",
+                height: "calc(100% - 70px)",
+                overflow: "hidden",
               }}
             >
-              <div>
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: "bold",
-                    opacity: 0.8,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  02 / AI SYSTEM
-                </span>
-                <h3
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: "800",
-                    margin: "4px 0 0 0",
-                  }}
-                >
-                  Neural core
-                </h3>
-              </div>
+              {/* ─── HOME SCREEN ─── */}
               <div
                 style={{
+                  position: "absolute",
+                  inset: 0,
                   display: "flex",
+                  flexDirection: "column",
                   justifyContent: "space-between",
-                  alignItems: "flex-end",
+                  padding: "20px 16px 24px 16px",
+                  boxSizing: "border-box",
+                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "home" ? 1 : 0,
+                  transform: activeApp === "home" ? "scale(1)" : "scale(0.92)",
+                  filter: activeApp === "home" ? "none" : "blur(10px)",
+                  pointerEvents: activeApp === "home" ? "auto" : "none",
+                  background:
+                    "radial-gradient(circle at 50% -20%, #1e1b4b 0%, #03000a 80%)",
                 }}
               >
-                <span style={{ fontSize: "11px", opacity: 0.9 }}>
-                  92.4 TFLOPS ACTIVE
-                </span>
+                {/* Wallpaper Glowing blobs */}
                 <div
                   style={{
-                    width: "24px",
-                    height: "24px",
+                    position: "absolute",
+                    top: "10%",
+                    left: "10%",
+                    width: "150px",
+                    height: "150px",
                     borderRadius: "50%",
-                    backgroundColor: "rgba(255,255,255,0.2)",
+                    background: "rgba(124, 58, 237, 0.18)",
+                    filter: "blur(40px)",
+                    pointerEvents: "none",
                   }}
                 />
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: "25%",
+                    right: "10%",
+                    width: "180px",
+                    height: "180px",
+                    borderRadius: "50%",
+                    background: "rgba(37, 99, 235, 0.14)",
+                    filter: "blur(50px)",
+                    pointerEvents: "none",
+                  }}
+                />
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "20px",
+                    width: "100%",
+                    zIndex: 5,
+                  }}
+                >
+                  {/* Time & System Status Widget (Glassmorphic) */}
+                  <div
+                    style={{
+                      background: "rgba(255, 255, 255, 0.03)",
+                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      backdropFilter: "blur(20px)",
+                      borderRadius: "20px",
+                      padding: "14px 18px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      boxShadow:
+                        "0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)",
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          fontSize: "32px",
+                          fontWeight: "300",
+                          letterSpacing: "-1px",
+                          lineHeight: "1.0",
+                          color: "#ffffff",
+                        }}
+                      >
+                        {widgetTime}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: "600",
+                          textTransform: "uppercase",
+                          letterSpacing: "1px",
+                          color: "rgba(255,255,255,0.5)",
+                          marginTop: "6px",
+                        }}
+                      >
+                        {widgetDate}
+                      </div>
+                    </div>
+
+                    {/* Mini Widget on Right: System Status */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "flex-end",
+                        gap: "4px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "6px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "6px",
+                            height: "6px",
+                            borderRadius: "50%",
+                            backgroundColor: "#10b981",
+                            boxShadow: "0 0 8px #10b981",
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: "9px",
+                            fontWeight: "bold",
+                            letterSpacing: "0.5px",
+                            color: "#10b981",
+                            fontFamily: "monospace",
+                          }}
+                        >
+                          SYS OK
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "10px",
+                          color: "rgba(255,255,255,0.6)",
+                          fontWeight: "500",
+                        }}
+                      >
+                        ARVEX OS
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "8px",
+                          color: "rgba(255,255,255,0.3)",
+                          fontFamily: "monospace",
+                        }}
+                      >
+                        v4.2.5
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* App Icon Grid */}
+                  <div>
+                    <div
+                      style={{
+                        fontSize: "10px",
+                        fontWeight: "700",
+                        textTransform: "uppercase",
+                        letterSpacing: "1.5px",
+                        color: "rgba(255,255,255,0.4)",
+                        marginBottom: "12px",
+                        paddingLeft: "4px",
+                      }}
+                    >
+                      SYSTEMS
+                    </div>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(4, 1fr)",
+                        gap: "16px 12px",
+                      }}
+                    >
+                      {/* Aether Icon */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          cursor: "pointer",
+                        }}
+                        onClick={() => handleIconClick("aether")}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow:
+                              "0 8px 16px rgba(124, 58, 237, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                          }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M12 2v20M17 5v14M22 9v6M7 8v8M2 10v4" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
+                          }}
+                        >
+                          Aether
+                        </span>
+                      </div>
+
+                      {/* Neural Icon */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          cursor: "pointer",
+                        }}
+                        onClick={() => handleIconClick("neural")}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow:
+                              "0 8px 16px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                          }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path
+                              d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"
+                              strokeWidth="1"
+                              strokeDasharray="2 2"
+                            />
+                            <circle cx="12" cy="12" r="3" fill="#ffffff" />
+                            <circle cx="12" cy="5" r="2.5" fill="#ffffff" />
+                            <circle cx="5" cy="12" r="2.5" fill="#ffffff" />
+                            <circle cx="19" cy="12" r="2.5" fill="#ffffff" />
+                            <circle cx="12" cy="19" r="2.5" fill="#ffffff" />
+                            <line
+                              x1="12"
+                              y1="7.5"
+                              x2="12"
+                              y2="9.5"
+                              stroke="#ffffff"
+                              strokeWidth="2"
+                            />
+                            <line
+                              x1="12"
+                              y1="14.5"
+                              x2="12"
+                              y2="16.5"
+                              stroke="#ffffff"
+                              strokeWidth="2"
+                            />
+                            <line
+                              x1="7.5"
+                              y1="12"
+                              x2="9.5"
+                              y2="12"
+                              stroke="#ffffff"
+                              strokeWidth="2"
+                            />
+                            <line
+                              x1="14.5"
+                              y1="12"
+                              x2="16.5"
+                              y2="12"
+                              stroke="#ffffff"
+                              strokeWidth="2"
+                            />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
+                          }}
+                        >
+                          Neural
+                        </span>
+                      </div>
+
+                      {/* Vortex Icon */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          cursor: "pointer",
+                        }}
+                        onClick={() => handleIconClick("vortex")}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #fbbf24 0%, #d97706 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow:
+                              "0 8px 16px rgba(217, 119, 6, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                          }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect
+                              x="2"
+                              y="5"
+                              width="20"
+                              height="14"
+                              rx="2"
+                              ry="2"
+                            />
+                            <line x1="2" y1="10" x2="22" y2="10" />
+                            <path d="M16 14h2" strokeWidth="3" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
+                          }}
+                        >
+                          Vortex
+                        </span>
+                      </div>
+
+                      {/* Weather Icon (Decorative) */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          opacity: 0.45,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 8px 16px rgba(2, 132, 199, 0.15)",
+                          }}
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          >
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                            <circle cx="12" cy="12" r="4" fill="#ffffff" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "rgba(255,255,255,0.7)",
+                          }}
+                        >
+                          Weather
+                        </span>
+                      </div>
+
+                      {/* Safari Icon (Decorative) */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          opacity: 0.45,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 8px 16px rgba(8, 145, 178, 0.15)",
+                          }}
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          >
+                            <circle cx="12" cy="12" r="10" />
+                            <polygon
+                              points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"
+                              fill="#ffffff"
+                              stroke="none"
+                            />
+                            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "rgba(255,255,255,0.7)",
+                          }}
+                        >
+                          Browser
+                        </span>
+                      </div>
+
+                      {/* Settings Icon (Decorative) */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          opacity: 0.45,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #64748b 0%, #334155 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 8px 16px rgba(51, 65, 85, 0.15)",
+                          }}
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          >
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "rgba(255,255,255,0.7)",
+                          }}
+                        >
+                          Settings
+                        </span>
+                      </div>
+
+                      {/* Camera Icon (Decorative) */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          opacity: 0.45,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #475569 0%, #1e293b 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 8px 16px rgba(30, 41, 59, 0.15)",
+                          }}
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          >
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                            <circle cx="12" cy="13" r="4" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "rgba(255,255,255,0.7)",
+                          }}
+                        >
+                          Camera
+                        </span>
+                      </div>
+
+                      {/* Mail Icon (Decorative) */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "6px",
+                          opacity: 0.45,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            borderRadius: "14px",
+                            background:
+                              "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            boxShadow: "0 8px 16px rgba(5, 150, 105, 0.15)",
+                          }}
+                        >
+                          <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          >
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                            <polyline points="22,6 12,13 2,6" />
+                          </svg>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "10px",
+                            color: "rgba(255,255,255,0.7)",
+                          }}
+                        >
+                          Mail
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dock (Bottom) */}
+                <div
+                  style={{
+                    background: "rgba(255, 255, 255, 0.08)",
+                    border: "1px solid rgba(255, 255, 255, 0.15)",
+                    backdropFilter: "blur(30px)",
+                    borderRadius: "24px",
+                    padding: "10px 14px",
+                    display: "flex",
+                    justifyContent: "space-around",
+                    alignItems: "center",
+                    boxShadow:
+                      "0 15px 35px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.15)",
+                    width: "100%",
+                    boxSizing: "border-box",
+                    zIndex: 5,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "12px",
+                      background:
+                        "linear-gradient(135deg, #4ade80 0%, #16a34a 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.8,
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    >
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                  </div>
+                  <div
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "12px",
+                      background:
+                        "linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.8,
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    >
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                  </div>
+                  <div
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "12px",
+                      background:
+                        "linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.8,
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    >
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
+                  </div>
+                  <div
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "12px",
+                      background:
+                        "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: 0.8,
+                    }}
+                  >
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    >
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              {/* ─── AETHER DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "aether" ? 1 : 0,
+                  transform: activeApp === "aether" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "20% 30%",
+                  filter: activeApp === "aether" ? "none" : "blur(15px)",
+                  pointerEvents: activeApp === "aether" ? "auto" : "none",
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <AetherApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── NEURAL DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "neural" ? 1 : 0,
+                  transform: activeApp === "neural" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "45% 30%",
+                  filter: activeApp === "neural" ? "none" : "blur(15px)",
+                  pointerEvents: activeApp === "neural" ? "auto" : "none",
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <NeuralApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── VORTEX DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "vortex" ? 1 : 0,
+                  transform: activeApp === "vortex" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "70% 30%",
+                  filter: activeApp === "vortex" ? "none" : "blur(15px)",
+                  pointerEvents: activeApp === "vortex" ? "auto" : "none",
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <VortexApp onBack={() => handleIconClick("home")} />
               </div>
             </div>
 
-            {/* Vortex Card */}
+            {/* Home Indicator Bar */}
             <div
+              onClick={() => handleIconClick("home")}
               style={{
-                background: "linear-gradient(135deg, #f59e0b, #d97706)",
-                borderRadius: "20px",
-                padding: "20px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "24px",
-                minHeight: "150px",
+                position: "absolute",
+                bottom: "8px",
+                left: "50%",
+                transform: "translateX(-50%)",
+                width: "120px",
+                height: "5px",
+                backgroundColor:
+                  activeApp === "home"
+                    ? "rgba(255, 255, 255, 0.25)"
+                    : "rgba(255, 255, 255, 0.5)",
+                borderRadius: "2.5px",
+                zIndex: 102,
+                cursor: "pointer",
+                transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
               }}
-            >
-              <div>
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: "bold",
-                    opacity: 0.8,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  03 / SECURE PAY
-                </span>
-                <h3
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: "800",
-                    margin: "4px 0 0 0",
-                  }}
-                >
-                  Vortex wallet
-                </h3>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-end",
-                }}
-              >
-                <span style={{ fontSize: "11px", opacity: 0.9 }}>
-                  VERIFIED TRANSACTION
-                </span>
-                <div
-                  style={{
-                    width: "24px",
-                    height: "24px",
-                    borderRadius: "50%",
-                    backgroundColor: "rgba(255,255,255,0.2)",
-                  }}
-                />
-              </div>
-            </div>
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor =
+                  "rgba(255, 255, 255, 0.85)";
+                e.currentTarget.style.transform =
+                  "translateX(-50%) scaleY(1.3)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor =
+                  activeApp === "home"
+                    ? "rgba(255, 255, 255, 0.25)"
+                    : "rgba(255, 255, 255, 0.5)";
+                e.currentTarget.style.transform = "translateX(-50%)";
+              }}
+            />
           </div>
-        </Html>
-      </group>
-    </group>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -1129,15 +2517,20 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
     const rightEdge = rect.right;
     let horizontalVisibility = 1.0;
     const fadeBuffer = 100; // px
-    
+
     if (rightEdge < 0) {
       horizontalVisibility = Math.max(0.0, 1.0 + rightEdge / fadeBuffer);
     } else if (leftEdge > windowWidth) {
-      horizontalVisibility = Math.max(0.0, 1.0 - (leftEdge - windowWidth) / fadeBuffer);
+      horizontalVisibility = Math.max(
+        0.0,
+        1.0 - (leftEdge - windowWidth) / fadeBuffer,
+      );
     }
 
     const darkProgress = darkProgressRef.current;
-    mat.uniforms.uOpacity.value = worksAlpha * horizontalVisibility;
+    const fadeOutFactor = Math.max(0.0, 1.0 - darkProgress * 3.0); // Fades out completely by darkProgress = 0.33
+    mat.uniforms.uOpacity.value =
+      worksAlpha * horizontalVisibility * fadeOutFactor;
   });
 
   return (
@@ -1377,132 +2770,162 @@ export default function Canvas3D({
   logoDamping?: number;
 }) {
   return (
-    <div
-      id="canvas-container"
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        width: "100vw",
-        height: "100vh",
-        zIndex: -1,
-        pointerEvents: "none",
-      }}
-    >
-      {/* APPS Watermark behind the white window */}
+    <>
       <div
-        ref={bgAppsRef}
+        id="canvas-container"
         style={{
-          position: "absolute",
-          left: "50%",
-          top: "22%",
-          transform: "translate(-50%, -50%) scale(5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: "clamp(2rem, 5.5vw, 3.8rem)",
-          color: "#ffffff",
-          opacity: 0.85,
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100vw",
+          height: "100vh",
+          zIndex: -1,
           pointerEvents: "none",
-          zIndex: -4, // Behind white-bg-window
         }}
       >
-        <svg
-          viewBox="0 0 400 100"
-          style={{ width: "4em", height: "1em", overflow: "visible" }}
+        <div
+          ref={bgAppsRef}
+          style={{
+            position: "absolute",
+            right: "18vw",
+            width: "460px",
+            top: "18vh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-start",
+            fontSize: "clamp(6.4rem, 17.6vw, 12.16rem)",
+            color: "#ffffff",
+            opacity: 0.85,
+            pointerEvents: "none",
+            zIndex: -4, // Behind white-bg-window
+            fontWeight: "800",
+            letterSpacing: "normal",
+            overflow: "visible",
+            lineHeight: 1,
+          }}
         >
-          <text
-            x="50%"
-            y="50%"
-            dominantBaseline="central"
-            textAnchor="middle"
-            fill="currentColor"
-            fontWeight="800"
-            fontSize="85"
-            letterSpacing="-0.03em"
-            fontFamily="inherit"
-          >
-            APPS
-          </text>
-        </svg>
+          {["A", "P", "P", "S"].map((char, idx) => (
+            <span
+              key={idx}
+              className="bg-apps-char-outer"
+              style={{
+                display: "inline-block",
+                overflow: "hidden",
+                height: "1.2em",
+                lineHeight: "1.2em",
+                verticalAlign: "bottom",
+                letterSpacing: "normal",
+                flexShrink: 0, // Prevent flex-shrink from squishing and clipping letters
+                marginRight: idx < 3 ? "-0.1em" : "0", // Pull letters closer horizontally
+              }}
+            >
+              <span
+                className="bg-apps-char-inner"
+                style={{
+                  display: "inline-block",
+                  letterSpacing: "normal",
+                  paddingRight: "0.1em", // Expands hardware layer for italic slant
+                }}
+              >
+                {char}
+              </span>
+            </span>
+          ))}
+        </div>
+
+        <div
+          id="white-bg-window"
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: "#ffffff",
+            zIndex: -3,
+          }}
+        />
+        <FluidSimulation
+          opacity={0.65}
+          dissipation={0.94}
+          velocityDissipation={0.98}
+          splatRadius={0.0007}
+        />
+        <Canvas
+          camera={{
+            position: [0, 0, SITE_CONFIG.three.cameraZ],
+            fov: SITE_CONFIG.three.cameraFov,
+          }}
+          dpr={[1, 2]}
+          style={{
+            width: "100%",
+            height: "100%",
+          }}
+        >
+          <ambientLight intensity={0.5} />
+          <directionalLight position={[5, 8, 5]} intensity={1.8} />
+          <pointLight position={[-4, 3, 3]} intensity={1.2} />
+          {/* <StarParticles
+            offsetX={-2.5}
+            offsetY={-2.3}
+            scale={0.005}
+            particleSize={0.05}
+            density={1}
+            count={500}
+          /> */}
+          {/* <StarParticles
+            offsetX={4}
+            offsetY={-2.5}
+            scale={0.005}
+            particleSize={0.05}
+            density={4}
+            count={500}
+          /> */}
+          {/* <StarParticles
+            offsetX={-3.5}
+            offsetY={-2}
+            scale={0.005}
+            particleSize={0.05}
+            density={4}
+            count={500}
+          /> */}
+          <ParticleText
+            loading={loading}
+            position={logoPosition}
+            scaleMultiplier={logoScale}
+            densitySpacing={logoDensitySpacing}
+            particleSize={logoParticleSize}
+            particleColor={logoParticleColor}
+            idleSpeed={logoIdleSpeed}
+            idleAmplitude={logoIdleAmplitude}
+            mouseRadius={logoMouseRadius}
+            mouseForce={logoMouseForce}
+            springBase={logoSpringBase}
+            springGrowth={logoSpringGrowth}
+            damping={logoDamping}
+          />
+          {SITE_CONFIG.works.items.map((item, idx) => (
+            <WavingPaper
+              key={item.id}
+              url={`/assets/website-pics/${item.id}.png`}
+              index={idx}
+            />
+          ))}
+          <SceneController />
+        </Canvas>
       </div>
 
       <div
-        id="white-bg-window"
+        id="phone-container"
         style={{
-          position: "absolute",
-          inset: 0,
-          backgroundColor: "#ffffff",
-          zIndex: -3,
-        }}
-      />
-      <FluidSimulation
-        opacity={0.65}
-        dissipation={0.94}
-        velocityDissipation={0.98}
-        splatRadius={0.0007}
-      />
-      <Canvas
-        camera={{
-          position: [0, 0, SITE_CONFIG.three.cameraZ],
-          fov: SITE_CONFIG.three.cameraFov,
-        }}
-        dpr={[1, 2]}
-        style={{
-          width: "100%",
-          height: "100%",
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100vw",
+          height: "100vh",
+          zIndex: 0,
+          pointerEvents: "none",
         }}
       >
-        <ambientLight intensity={1.0} />
-        {/* <StarParticles
-          offsetX={-2.5}
-          offsetY={-2.3}
-          scale={0.005}
-          particleSize={0.05}
-          density={1}
-          count={500}
-        /> */}
-        {/* <StarParticles
-          offsetX={4}
-          offsetY={-2.5}
-          scale={0.005}
-          particleSize={0.05}
-          density={4}
-          count={500}
-        /> */}
-        {/* <StarParticles
-          offsetX={-3.5}
-          offsetY={-2}
-          scale={0.005}
-          particleSize={0.05}
-          density={4}
-          count={500}
-        /> */}
-        <ParticleText
-          loading={loading}
-          position={logoPosition}
-          scaleMultiplier={logoScale}
-          densitySpacing={logoDensitySpacing}
-          particleSize={logoParticleSize}
-          particleColor={logoParticleColor}
-          idleSpeed={logoIdleSpeed}
-          idleAmplitude={logoIdleAmplitude}
-          mouseRadius={logoMouseRadius}
-          mouseForce={logoMouseForce}
-          springBase={logoSpringBase}
-          springGrowth={logoSpringGrowth}
-          damping={logoDamping}
-        />
-        {SITE_CONFIG.works.items.map((item, idx) => (
-          <WavingPaper
-            key={item.id}
-            url={`/assets/website-pics/${item.id}.png`}
-            index={idx}
-          />
-        ))}
-        <Phone3D />
-        <SceneController />
-      </Canvas>
-    </div>
+        <PhoneHTML />
+      </div>
+    </>
   );
 }

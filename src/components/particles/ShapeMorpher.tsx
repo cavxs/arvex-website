@@ -163,6 +163,21 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     }
   }, [activeShape, shapes, morphDuration]);
 
+  // Pre-flatten shapes into Float32Array to avoid object lookups and allocations in useFrame
+  const flatShapes = useMemo(() => {
+    const result: Record<string, Float32Array> = {};
+    for (const [key, pts] of Object.entries(shapes)) {
+      const arr = new Float32Array(pts.length * 3);
+      for (let i = 0; i < pts.length; i++) {
+        arr[i * 3] = pts[i].x;
+        arr[i * 3 + 1] = pts[i].y;
+        arr[i * 3 + 2] = pts[i].z;
+      }
+      result[key] = arr;
+    }
+    return result;
+  }, [shapes]);
+
   // Points metadata & state buffers
   const [pointsData, setPointsData] = useState<{
     particleCount: number;
@@ -173,6 +188,9 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     currentPositions: Float32Array;
     curveAngles: Float32Array;
     curveAmplitudes: Float32Array;
+    progressShifts: Float32Array;
+    randomOffsets: Float32Array;
+    phaseOffsets: Float32Array;
   } | null>(null);
 
   // Initialize and rebuild coordinates on shapes updates
@@ -191,6 +209,9 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const velocitiesX = new Float32Array(pCount);
     const velocitiesY = new Float32Array(pCount);
     const velocitiesZ = new Float32Array(pCount);
+    const progressShifts = new Float32Array(pCount);
+    const randomOffsets = new Float32Array(pCount);
+    const phaseOffsets = new Float32Array(pCount);
 
     for (let i = 0; i < pCount; i++) {
       const pt = basePoints[i];
@@ -208,6 +229,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
       const distFromCenter = Math.abs(pt.x);
       curveAmplitudes[i] = 1.0 + Math.random() * 2.5 + distFromCenter * 0.8;
+
+      progressShifts[i] = (i / pCount) * 0.35;
+      randomOffsets[i] = Math.random() - 0.5;
+      phaseOffsets[i] = Math.random() * Math.PI * 2;
 
       // Start scattered/dispersed in 3D space
       const rx = (Math.random() - 0.5) * 20;
@@ -232,6 +257,9 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       currentPositions,
       curveAngles,
       curveAmplitudes,
+      progressShifts,
+      randomOffsets,
+      phaseOffsets,
     });
 
     // Reset morph tracking
@@ -282,6 +310,9 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       velocitiesZ,
       curveAngles,
       curveAmplitudes,
+      progressShifts,
+      randomOffsets,
+      phaseOffsets,
     } = pointsData;
 
     const repulsionRadiusSq = mouseRadius * mouseRadius;
@@ -295,10 +326,16 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const stateFromKey = prevShapeKey.current || defaultShapeKey;
     const stateToKey = currentShapeKey.current || defaultShapeKey;
 
+    const fromArr = flatShapes[stateFromKey];
+    const toArr = flatShapes[stateToKey];
+    const segmentFromArr = currentSegment ? flatShapes[currentSegment.from] : null;
+    const segmentToArr = currentSegment ? flatShapes[currentSegment.to] : null;
+
     for (let i = 0; i < particleCount; i++) {
-      let x = currentPositions[i * 3];
-      let y = currentPositions[i * 3 + 1];
-      let z = currentPositions[i * 3 + 2];
+      const idx = i * 3;
+      let x = currentPositions[idx];
+      let y = currentPositions[idx + 1];
+      let z = currentPositions[idx + 2];
 
       let tx = 0;
       let ty = 0;
@@ -307,20 +344,21 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       // 1. Determine Interpolation Target
       if (targetPositions) {
         // Direct Float32Array target override
-        tx = targetPositions[i * 3];
-        ty = targetPositions[i * 3 + 1];
-        tz = targetPositions[i * 3 + 2];
-      } else if (currentSegment) {
+        tx = targetPositions[idx];
+        ty = targetPositions[idx + 1];
+        tz = targetPositions[idx + 2];
+      } else if (currentSegment && segmentFromArr && segmentToArr) {
         // Scroll/Timeline Segment Mode
-        const ptFrom = shapes[currentSegment.from]?.[i] || { x: 0, y: 0, z: 0 };
-        const ptTo = shapes[currentSegment.to]?.[i] || { x: 0, y: 0, z: 0 };
+        const progressShift = progressShifts[i];
+        const sp = Math.min(1.0, Math.max(0.0, (currentSegment.progress - progressShift) * 1.53846153846));
 
-        const progressShift = (i / particleCount) * 0.35; // 35% wave shift
-        const sp = Math.min(1.0, Math.max(0.0, (currentSegment.progress - progressShift) / (1.0 - 0.35)));
+        const fx = segmentFromArr[idx];
+        const fy = segmentFromArr[idx + 1];
+        const fz = segmentFromArr[idx + 2];
 
-        tx = THREE.MathUtils.lerp(ptFrom.x, ptTo.x, sp);
-        ty = THREE.MathUtils.lerp(ptFrom.y, ptTo.y, sp);
-        tz = THREE.MathUtils.lerp(ptFrom.z, ptTo.z, sp);
+        tx = fx + (segmentToArr[idx] - fx) * sp;
+        ty = fy + (segmentToArr[idx + 1] - fy) * sp;
+        tz = fz + (segmentToArr[idx + 2] - fz) * sp;
 
         // Apply Curved Offset Paths if requested
         if (currentSegment.applyCurves) {
@@ -333,23 +371,26 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
           ty += offsetY;
           tz += (i % 2 === 0 ? offsetZ : -offsetZ);
         }
-      } else {
+      } else if (fromArr && toArr) {
         // State-based Active Shape Mode
-        const ptFrom = shapes[stateFromKey]?.[i] || { x: 0, y: 0, z: 0 };
-        const ptTo = shapes[stateToKey]?.[i] || { x: 0, y: 0, z: 0 };
+        const progressShift = progressShifts[i];
+        const sp = Math.min(1.0, Math.max(0.0, (morphProgress.current.value - progressShift) * 1.53846153846));
 
-        const progressShift = (i / particleCount) * 0.35;
-        const sp = Math.min(1.0, Math.max(0.0, (morphProgress.current.value - progressShift) / (1.0 - 0.35)));
+        const fx = fromArr[idx];
+        const fy = fromArr[idx + 1];
+        const fz = fromArr[idx + 2];
 
-        tx = THREE.MathUtils.lerp(ptFrom.x, ptTo.x, sp);
-        ty = THREE.MathUtils.lerp(ptFrom.y, ptTo.y, sp);
-        tz = THREE.MathUtils.lerp(ptFrom.z, ptTo.z, sp);
+        tx = fx + (toArr[idx] - fx) * sp;
+        ty = fy + (toArr[idx + 1] - fy) * sp;
+        tz = fz + (toArr[idx + 2] - fz) * sp;
       }
 
-      // 2. Idle Wave Offset Calculations
-      const waveX = Math.sin(time * idleSpeed + ty * 2.2 + tx * 1.4) * idleAmplitude;
-      const waveY = Math.cos(time * idleSpeed * 0.85 + tx * 1.8 + ty * 0.8) * idleAmplitude * 0.75;
-      const waveZ = Math.sin(time * idleSpeed * 1.1 + tx * 1.1 - ty * 1.1) * idleAmplitude * 1.4;
+      // 2. Optimized Single Sine Wave Offset Calculations
+      const phase = time * idleSpeed + phaseOffsets[i];
+      const sinVal = Math.sin(phase);
+      const waveX = sinVal * idleAmplitude;
+      const waveY = Math.sin(phase + 1.5) * (idleAmplitude * 0.75);
+      const waveZ = Math.sin(phase + 3.0) * (idleAmplitude * 1.4);
 
       const dxMouse = x - mouseX;
       const dyMouse = y - mouseY;
@@ -361,13 +402,13 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
         const isStill = Math.abs(velocitiesX[i]) < 0.005 && Math.abs(velocitiesY[i]) < 0.005;
 
         if (isSettled && isStill && distMouseSq > repulsionRadiusSq) {
-          currentPositions[i * 3] = tx;
-          currentPositions[i * 3 + 1] = ty;
-          currentPositions[i * 3 + 2] = tz;
+          currentPositions[idx] = tx;
+          currentPositions[idx + 1] = ty;
+          currentPositions[idx + 2] = tz;
           
-          posAttr[i * 3] = tx + waveX;
-          posAttr[i * 3 + 1] = ty + waveY;
-          posAttr[i * 3 + 2] = tz + waveZ;
+          posAttr[idx] = tx + waveX;
+          posAttr[idx + 1] = ty + waveY;
+          posAttr[idx + 2] = tz + waveZ;
 
           velocitiesX[i] = 0;
           velocitiesY[i] = 0;
@@ -386,9 +427,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       if (distMouseSq < repulsionRadiusSq) {
         const dist = Math.sqrt(distMouseSq);
         const force = (mouseRadius - dist) / mouseRadius;
-        ax += (dxMouse / dist) * force * mouseForce;
-        ay += (dyMouse / dist) * force * mouseForce;
-        az += (Math.random() - 0.5) * force * (mouseForce * 0.45);
+        const invDist = 1.0 / (dist || 0.001);
+        ax += dxMouse * invDist * force * mouseForce;
+        ay += dyMouse * invDist * force * mouseForce;
+        az += randomOffsets[i] * force * (mouseForce * 0.45);
       }
 
       // Update Velocities & Apply Damping
@@ -411,14 +453,14 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       y += velocitiesY[i];
       z += velocitiesZ[i];
 
-      currentPositions[i * 3] = x;
-      currentPositions[i * 3 + 1] = y;
-      currentPositions[i * 3 + 2] = z;
+      currentPositions[idx] = x;
+      currentPositions[idx + 1] = y;
+      currentPositions[idx + 2] = z;
 
       // Apply Idle Waves to position buffer directly
-      posAttr[i * 3] = x + waveX;
-      posAttr[i * 3 + 1] = y + waveY;
-      posAttr[i * 3 + 2] = z + waveZ;
+      posAttr[idx] = x + waveX;
+      posAttr[idx + 1] = y + waveY;
+      posAttr[idx + 2] = z + waveZ;
     }
 
     pointsRef.current.geometry.attributes.position.needsUpdate = true;

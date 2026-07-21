@@ -13,10 +13,10 @@ interface TeamMember {
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
-    name: "Alex Mercer",
-    role: "co-founder & architecture",
-    tagline: "vision & core pipeline systems",
-    description: "Leading decentralized data visualizers and real-time graphics pipelines.",
+    name: "Ibrahim",
+    role: "founder & CEO",
+    tagline: "creative tech & interactive design",
+    description: "Architecting interactive visual platforms, real-time vector animations, and creative canvas systems.",
     shapeKey: "team1",
   },
   {
@@ -40,11 +40,25 @@ const TEAM_MEMBERS: TeamMember[] = [
     description: "Crafting fluid vector shaders, micro-motions, and interactive spaces.",
     shapeKey: "team4",
   },
+  {
+    name: "Abdullah",
+    role: "creative engineer",
+    tagline: "interactive particles & dynamics",
+    description: "Optimizing real-time interactive vectors, particle mechanics, and high-performance layout shaders.",
+    shapeKey: "team5",
+  },
 ];
 
 export default function TeamPage() {
   const [isVisible, setIsVisible] = useState(false);
   const [activeIdx, setActiveIdx] = useState<number>(0);
+  const [isFilledMode, setIsFilledMode] = useState(false);
+
+  const handleToggleMode = () => {
+    const nextMode = !isFilledMode;
+    setIsFilledMode(nextMode);
+    window.dispatchEvent(new CustomEvent("toggle-rasterizer", { detail: nextMode }));
+  };
   
   const bgRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -498,6 +512,45 @@ export default function TeamPage() {
           >
             {activeMember.description}
           </p>
+
+          <button
+            onClick={handleToggleMode}
+            style={{
+              background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: "20px",
+              color: "rgba(255,255,255,0.6)",
+              padding: "0.4rem 1rem",
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              cursor: "pointer",
+              transition: "all 0.3s ease",
+              marginTop: "1.5rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              pointerEvents: "auto",
+              fontFamily: "inherit",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+              e.currentTarget.style.color = "#ffffff";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+              e.currentTarget.style.color = "rgba(255,255,255,0.6)";
+            }}
+          >
+            <span style={{
+              width: "6px",
+              height: "6px",
+              borderRadius: "50%",
+              background: isFilledMode ? "#10b981" : "#6b7280",
+              boxShadow: isFilledMode ? "0 0 8px #10b981" : "none",
+              transition: "all 0.3s ease",
+            }} />
+            {isFilledMode ? "mode: filled" : "mode: outline"}
+          </button>
         </div>
 
         {/* Bottom Minimalist Horizontal Selector */}

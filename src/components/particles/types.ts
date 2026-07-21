@@ -54,10 +54,11 @@ export type ParticleShapeConfig =
     }
   | {
       type: "svg";
-      svgPath: string;
+      svgPath: string | string[];
       scale?: number;
       offsetX?: number;
       offsetY?: number;
+      rasterize?: boolean;
     }
   | {
       type: "custom";

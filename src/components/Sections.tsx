@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
@@ -354,6 +355,7 @@ export const Works = ({
 
   const categoryRef = useRef<HTMLDivElement>(null);
   const descriptionRef = useRef<HTMLDivElement>(null);
+  const descContainerRef = useRef<HTMLDivElement>(null);
   const cancelCatScramble = useRef<(() => void) | null>(null);
   const cancelDescScramble = useRef<(() => void) | null>(null);
 
@@ -482,6 +484,18 @@ export const Works = ({
         }
       }, slideOutStart);
 
+      // Delayed watermark entrance during the scroll transition
+      const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+      gsap.set(watermarkChars, { yPercent: 100 });
+      if (watermarkChars && watermarkChars.length > 0) {
+        tl.fromTo(
+          watermarkChars,
+          { yPercent: 100 },
+          { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.05 },
+          slideOutStart + 0.25
+        );
+      }
+
       // Slide the white background (#white-bg-window) to transparent immediately as Works begins
       // Since canvas-container is transparent, this reveals the white body background with fluid simulation on top
       const whiteBg = document.getElementById("white-bg-window");
@@ -501,6 +515,15 @@ export const Works = ({
 
       // Slide-out phase: From 1.0 to 1.5 in the timeline
       
+      // 0. Fade out the category/description text container
+      if (descContainerRef.current) {
+        tl.to(descContainerRef.current, {
+          opacity: 0,
+          ease: "power2.inOut",
+          duration: slideOutDuration,
+        }, slideOutStart);
+      }
+
       // 1. Slide the website window (horizontalRef) to the left completely off-screen
       tl.to(horizontalRef.current, {
         x: () => {
@@ -612,6 +635,7 @@ export const Works = ({
 
       {/* Dynamic bottom-right text that glitch-scrambles for the active website */}
       <div
+        ref={descContainerRef}
         style={{
           position: "absolute",
           bottom: "8vh",
@@ -650,6 +674,85 @@ export const Works = ({
   );
 };
 
+const splitTextIntoLetters = (text: string) => {
+  return text.split(" ").map((word, wordIdx, wordsArray) => {
+    return (
+      <span key={wordIdx} style={{ display: "inline-block", whiteSpace: "nowrap" }}>
+        {word.split("").map((char, charIdx) => (
+          <span
+            key={charIdx}
+            className="char-outer"
+            style={{
+              display: "inline-block",
+              overflow: "hidden",
+              verticalAlign: "bottom",
+            }}
+          >
+            <span
+              className="char-inner"
+              style={{
+                display: "inline-block",
+              }}
+            >
+              {char}
+            </span>
+          </span>
+        ))}
+        {wordIdx < wordsArray.length - 1 && (
+          <span style={{ display: "inline-block" }}>&nbsp;</span>
+        )}
+      </span>
+    );
+  });
+};
+
+const splitTextIntoGlitchChars = (text: string) => {
+  return text.split(" ").map((word, wordIdx, wordsArray) => {
+    return (
+      <span key={wordIdx} style={{ display: "inline-block", whiteSpace: "nowrap" }}>
+        {word.split("").map((char, charIdx) => (
+          <span
+            key={charIdx}
+            className="char-glitch"
+            style={{
+              display: "inline",
+              opacity: 0,
+            }}
+          >
+            {char}
+          </span>
+        ))}
+        {wordIdx < wordsArray.length - 1 && (
+          <span style={{ display: "inline-block" }}>&nbsp;</span>
+        )}
+      </span>
+    );
+  });
+};
+
+const APP_CONTENT = {
+  home: {
+    subheader: "02 / MOBILE SYSTEMS",
+    heading: "Next-Gen Apps",
+    paragraph: "We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts."
+  },
+  aether: {
+    subheader: "02 / AUDIO CONTROL",
+    heading: "Aether Engine",
+    paragraph: "Native iOS spatial controls and real-time audio interface. Connects seamlessly with external studio systems to map frequency nodes in full 3D spatial space."
+  },
+  neural: {
+    subheader: "02 / AI SYSTEM",
+    heading: "Neural Core",
+    paragraph: "Interactive AI graph visualization and model processing dashboard. Displays active tensor flows and nodes with real-time hardware status indicators."
+  },
+  vortex: {
+    subheader: "02 / SECURE PAY",
+    heading: "Vortex Wallet",
+    paragraph: "Secure 3D transactional wallet and decentralized asset tracker. Implements high-speed biometric confirmations and layered cryptographic validations."
+  }
+};
+
 export const Apps = ({
   bgAppsRef,
 }: {
@@ -657,41 +760,319 @@ export const Apps = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const cardsContainerRef = useRef<HTMLDivElement>(null);
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const [currentApp, setCurrentApp] = useState<"home" | "aether" | "neural" | "vortex">("home");
+  const [renderedApp, setRenderedApp] = useState<"home" | "aether" | "neural" | "vortex">("home");
+  const isPinnedRef = useRef(false);
+  const entranceTriggeredRef = useRef(false);
+  const progressRef = useRef(0);
+
+  const renderedAppRef = useRef(renderedApp);
+  useEffect(() => {
+    renderedAppRef.current = renderedApp;
+  }, [renderedApp]);
+
+  useEffect(() => {
+    const handleDarkProgress = (e: Event) => {
+      // If we are past the Apps text visibility range (progressRef.current >= 0.75), ignore
+      // to prevent dark-progress signals from other sections from re-triggering the Apps copy text
+      if (progressRef.current >= 0.75) return;
+
+      const p = (e as CustomEvent).detail;
+      const threshold = 0.5; // Trigger at 50% of dark transition (progress 1.25, matches delayed watermark entrance)
+      
+      if (p >= threshold && !entranceTriggeredRef.current) {
+        entranceTriggeredRef.current = true;
+        playEntrance(renderedAppRef.current);
+      } else if (p < threshold && entranceTriggeredRef.current) {
+        entranceTriggeredRef.current = false;
+        fadeOutEntrance(renderedAppRef.current, resetAll);
+      }
+    };
+    window.addEventListener("dark-progress", handleDarkProgress);
+    return () => window.removeEventListener("dark-progress", handleDarkProgress);
+  }, []);
+
+  const playEntrance = (appName: string) => {
+    entranceTriggeredRef.current = true;
+    const subHeaderChars = document.querySelectorAll(`.subheader-${appName} .char-inner`);
+    const headingChars = document.querySelectorAll(`.heading-${appName} .char-inner`);
+    const paragraphChars = document.querySelectorAll(`.paragraph-${appName} .char-glitch`);
+    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+
+    // Kill any active tweens on the elements before starting entrance animation
+    gsap.killTweensOf([subHeaderChars, headingChars, paragraphChars, appCards, cardTitles, cardDescs]);
+    if (textRef.current) gsap.killTweensOf(textRef.current);
+
+    // Ensure the main container is visible
+    if (textRef.current) gsap.set(textRef.current, { opacity: 1 });
+
+    // Set initial hidden states to prevent flash
+    gsap.set([subHeaderChars, headingChars], { yPercent: 100 });
+    gsap.set(paragraphChars, { opacity: 0 });
+    if (appCards) gsap.set(appCards, { opacity: 0 });
+    if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
+    if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
+
+    const tl = gsap.timeline();
+
+    // Animate text in
+    if (subHeaderChars.length > 0) {
+      tl.fromTo(subHeaderChars, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 }, 0);
+    }
+    if (headingChars.length > 0) {
+      tl.fromTo(headingChars, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 }, 0.02);
+    }
+    if (paragraphChars.length > 0) {
+      tl.fromTo(paragraphChars, { opacity: 0 }, { opacity: 1, ease: "power1.inOut", duration: 0.25, stagger: { each: 0.001, from: "random" } }, 0.05);
+    }
+
+    // Animate cards in
+    if (appCards && appCards.length > 0) {
+      tl.fromTo(appCards, { opacity: 0 }, { opacity: 1, ease: "power2.out", duration: 0.3 }, 0.08);
+    }
+    if (cardTitles && cardTitles.length > 0) {
+      tl.fromTo(cardTitles, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.003 }, 0.1);
+    }
+    if (cardDescs && cardDescs.length > 0) {
+      tl.fromTo(cardDescs, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.002 }, 0.12);
+    }
+  };
+
+  const resetAll = () => {
+    entranceTriggeredRef.current = false;
+    const allSubHeaderChars = document.querySelectorAll(`[class^="subheader-"] .char-inner`);
+    const allHeadingChars = document.querySelectorAll(`[class^="heading-"] .char-inner`);
+    const allParagraphChars = document.querySelectorAll(`[class^="paragraph-"] .char-glitch`);
+    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+
+    gsap.killTweensOf([allSubHeaderChars, allHeadingChars, allParagraphChars, appCards, cardTitles, cardDescs]);
+    if (textRef.current) gsap.killTweensOf(textRef.current);
+
+    gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
+    gsap.set(allParagraphChars, { opacity: 0 });
+    if (appCards) gsap.set(appCards, { opacity: 0 });
+    if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
+    if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
+
+    // Hide the main container
+    if (textRef.current) gsap.set(textRef.current, { opacity: 0 });
+  };
+
+  const fadeOutEntrance = (appName: string, callback?: () => void) => {
+    const subHeaderChars = document.querySelectorAll(`.subheader-${appName} .char-inner`);
+    const headingChars = document.querySelectorAll(`.heading-${appName} .char-inner`);
+    const paragraphChars = document.querySelectorAll(`.paragraph-${appName} .char-glitch`);
+    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+
+    // Kill any active tweens on the elements before starting exit animation
+    gsap.killTweensOf([subHeaderChars, headingChars, paragraphChars, appCards, cardTitles, cardDescs]);
+    if (textRef.current) gsap.killTweensOf(textRef.current);
+
+    const tl = gsap.timeline({
+      onComplete: callback
+    });
+
+    // Fade out the main container smoothly along with children
+    if (textRef.current) {
+      tl.to(textRef.current, { opacity: 0, ease: "power2.inOut", duration: 0.25 }, 0);
+    }
+
+    if (subHeaderChars.length > 0) {
+      tl.to(subHeaderChars, { yPercent: 100, ease: "power2.in", duration: 0.15 }, 0);
+    }
+    if (headingChars.length > 0) {
+      tl.to(headingChars, { yPercent: 100, ease: "power2.in", duration: 0.18 }, 0.02);
+    }
+    if (paragraphChars.length > 0) {
+      tl.to(paragraphChars, { opacity: 0, ease: "power1.in", duration: 0.15, stagger: { each: 0.001, from: "random" } }, 0.02);
+    }
+    if (appCards && appCards.length > 0) {
+      tl.to(appCards, { opacity: 0, ease: "power2.in", duration: 0.2 }, 0);
+    }
+    if (cardTitles && cardTitles.length > 0) {
+      tl.to(cardTitles, { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 }, 0.02);
+    }
+    if (cardDescs && cardDescs.length > 0) {
+      tl.to(cardDescs, { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 }, 0.02);
+    }
+  };
+
+  // 1. Listen for active app change event from Canvas3D
+  useEffect(() => {
+    const handleAppChange = (e: Event) => {
+      const app = (e as CustomEvent).detail as "home" | "aether" | "neural" | "vortex";
+      // Ignore transition back to "home" state during the zoom phase (progress >= 0.75)
+      // to prevent "Next-Gen Apps" text from displaying on the right panel
+      if (progressRef.current < 0.75) {
+        setCurrentApp(app);
+      }
+    };
+    window.addEventListener("active-app-change", handleAppChange);
+    return () => window.removeEventListener("active-app-change", handleAppChange);
+  }, []);
+
+  // 2. Play transition exit animation when app changes
+  useEffect(() => {
+    if (currentApp === renderedApp) return;
+
+    const oldSubHeaderChars = document.querySelectorAll(`.subheader-${renderedApp} .char-inner`);
+    const oldHeadingChars = document.querySelectorAll(`.heading-${renderedApp} .char-inner`);
+    const oldParagraphChars = document.querySelectorAll(`.paragraph-${renderedApp} .char-glitch`);
+
+    // Kill active tweens of these characters to prevent overlap clashes
+    gsap.killTweensOf([oldSubHeaderChars, oldHeadingChars, oldParagraphChars]);
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        setRenderedApp(currentApp);
+      }
+    });
+
+    if (oldSubHeaderChars.length > 0) {
+      tl.to(oldSubHeaderChars, { yPercent: 100, ease: "power2.in", duration: 0.12 }, 0);
+    }
+    if (oldHeadingChars.length > 0) {
+      tl.to(oldHeadingChars, { yPercent: 100, ease: "power2.in", duration: 0.15 }, 0.02);
+    }
+    if (oldParagraphChars.length > 0) {
+      tl.to(oldParagraphChars, { opacity: 0, ease: "power1.in", duration: 0.15, stagger: { each: 0.001, from: "random" } }, 0.02);
+    }
+  }, [currentApp, renderedApp]);
+
+  // 3. Play transition enter animation when rendered app changes
+  useEffect(() => {
+    const newSubHeaderChars = document.querySelectorAll(`.subheader-${renderedApp} .char-inner`);
+    const newHeadingChars = document.querySelectorAll(`.heading-${renderedApp} .char-inner`);
+    const newParagraphChars = document.querySelectorAll(`.paragraph-${renderedApp} .char-glitch`);
+
+    // Kill active tweens of these characters to prevent overlap clashes
+    gsap.killTweensOf([newSubHeaderChars, newHeadingChars, newParagraphChars]);
+
+    gsap.set([newSubHeaderChars, newHeadingChars], { yPercent: 100 });
+    gsap.set(newParagraphChars, { opacity: 0 });
+
+    const tl = gsap.timeline();
+
+    if (newSubHeaderChars.length > 0) {
+      tl.fromTo(
+        newSubHeaderChars,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 },
+        0.0
+      );
+    }
+
+    if (newHeadingChars.length > 0) {
+      tl.fromTo(
+        newHeadingChars,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 },
+        0.02
+      );
+    }
+
+    if (newParagraphChars.length > 0) {
+      tl.fromTo(
+        newParagraphChars,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          ease: "power1.inOut",
+          duration: 0.25,
+          stagger: {
+            each: 0.001,
+            from: "random"
+          }
+        },
+        0.05
+      );
+    }
+  }, [renderedApp]);
+
+  // 4. Setup ScrollTrigger and pinned timeline
   useEffect(() => {
     const section = containerRef.current;
     if (!section) return;
 
     const ctx = gsap.context(() => {
+      // Set initial states for clean page mount (all apps' texts and cards)
+      const allSubHeaderChars = document.querySelectorAll(`[class^="subheader-"] .char-inner`);
+      const allHeadingChars = document.querySelectorAll(`[class^="heading-"] .char-inner`);
+      const allParagraphChars = document.querySelectorAll(`[class^="paragraph-"] .char-glitch`);
+      const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+      const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+      const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+
+      gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
+      gsap.set(allParagraphChars, { opacity: 0 });
+      if (appCards) gsap.set(appCards, { opacity: 0 });
+      if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
+      if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
+      if (textRef.current) gsap.set(textRef.current, { opacity: 0 });
+
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: "+=150%", // Pins for 1.5 * vh of scroll
+          end: "+=500%",
           scrub: true,
           pin: true,
+          onToggle: (self) => {
+            isPinnedRef.current = self.isActive;
+            if (self.isActive && !entranceTriggeredRef.current) {
+              playEntrance(renderedAppRef.current);
+            }
+          },
+          onLeave: () => {
+            fadeOutEntrance(renderedAppRef.current, resetAll);
+          },
+          onEnterBack: () => {
+            if (!entranceTriggeredRef.current) {
+              playEntrance(renderedAppRef.current);
+            }
+          },
+          onUpdate: (self) => {
+            const p = self.progress;
+            progressRef.current = p; // Store active scroll progress
+            
+            // 1. Fade out copy text container as we scroll from 0.75 to 0.85
+            if (textRef.current) {
+              if (p >= 0.75) {
+                const fadeP = Math.min(1.0, (p - 0.75) / 0.10);
+                textRef.current.style.opacity = (1 - fadeP).toString();
+                textRef.current.style.transform = `translateY(calc(-50% - ${fadeP * 30}px))`;
+              } else {
+                textRef.current.style.opacity = "1";
+                textRef.current.style.transform = "translateY(-50%)";
+              }
+            }
+            // 2. Hide bgAppsRef watermark text purely without scaling/zooming
+            if (bgAppsRef.current) {
+              if (p >= 0.75) {
+                const fadeP = Math.min(1.0, (p - 0.75) / 0.10);
+                bgAppsRef.current.style.opacity = (0.85 * (1 - fadeP)).toString();
+              } else {
+                bgAppsRef.current.style.opacity = "0.85";
+              }
+            }
+          }
         },
       });
 
-      // 1. Adjust the "APPS" watermark to the right side of the screen
-      if (bgAppsRef.current) {
-        tl.to(bgAppsRef.current, {
-          x: "22vw", // Slide right
-          scale: 3.2, // Scale down slightly
-          ease: "power2.inOut",
-          duration: 1.0,
-        }, 0);
-      }
-
-      // 2. Fade in and slide up text
-      tl.fromTo(
-        textRef.current,
-        { opacity: 0, y: 40 },
-        { opacity: 1, y: 0, ease: "power2.out", duration: 0.8 },
-        0.2
-      );
-
-      // 3. Broadcast apps-progress
+      // Broadcast apps-progress
       const appsProgressObj = { progress: 0 };
       tl.to(appsProgressObj, {
         progress: 1,
@@ -718,69 +1099,136 @@ export const Apps = ({
         width: "100%",
         overflow: "hidden",
         backgroundColor: "transparent",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        paddingRight: "10vw",
       }}
     >
-      <div
-        ref={textRef}
-        style={{
-          maxWidth: "460px",
-          color: "#ffffff",
-          position: "relative",
-          zIndex: 2,
-        }}
-      >
-        <span
+      {mounted && createPortal(
+        <div
+          ref={textRef}
           style={{
-            fontSize: "0.75rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.25em",
-            color: "var(--accent-light, #18181b)",
-            display: "block",
-            marginBottom: "1rem",
-            fontWeight: 700,
-          }}
-        >
-          02 / MOBILE SYSTEMS
-        </span>
-        <h2
-          style={{
-            fontSize: "clamp(2rem, 4vw, 3rem)",
-            fontWeight: 800,
-            marginBottom: "1.5rem",
+            maxWidth: "460px",
             color: "#ffffff",
-            letterSpacing: "-0.02em",
-            lineHeight: 1.1,
+            position: "fixed",
+            right: "18vw",
+            top: "59%",
+            transform: "translateY(-50%)",
+            zIndex: 2,
+            pointerEvents: "none",
+            opacity: 0,
           }}
         >
-          Next-Gen Apps
-        </h2>
-        <p
-          style={{
-            fontSize: "0.95rem",
-            color: "#94a3b8",
-            lineHeight: 1.7,
-            marginBottom: "2rem",
-          }}
-        >
-          We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts.
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          {[
-            { name: "AETHER APP", desc: "Native iOS spatial controls & real-time interface" },
-            { name: "NEURAL MOBILE", desc: "Interactive AI graph nodes & visualization" },
-            { name: "VORTEX PAY", desc: "Secure 3D transactional wallet & dashboard" }
-          ].map((app, idx) => (
-            <div key={idx} style={{ borderLeft: "2px solid rgba(255, 255, 255, 0.15)", paddingLeft: "1rem" }}>
-              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#ffffff", display: "block" }}>{app.name}</span>
-              <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{app.desc}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+          {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map((appKey) => {
+            const content = APP_CONTENT[appKey];
+            const isActive = renderedApp === appKey;
+
+            return (
+              <div
+                key={appKey}
+                id={`content-${appKey}`}
+                style={{
+                  position: appKey === "home" ? "relative" : "absolute",
+                  top: appKey === "home" ? "auto" : 0,
+                  left: appKey === "home" ? "auto" : 0,
+                  width: "100%",
+                  opacity: isActive ? 1 : 0,
+                  pointerEvents: isActive ? "auto" : "none",
+                  transition: "opacity 0.3s ease",
+                }}
+              >
+                <span
+                  className={`subheader-${appKey}`}
+                  style={{
+                    fontSize: "0.75rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.25em",
+                    color: "var(--text-muted, #94a3b8)",
+                    display: "block",
+                    marginBottom: "1rem",
+                    fontWeight: 700,
+                  }}
+                >
+                  {splitTextIntoLetters(content.subheader)}
+                </span>
+                <h2
+                  className={`heading-${appKey}`}
+                  style={{
+                    fontSize: "clamp(2rem, 4vw, 3rem)",
+                    fontWeight: 800,
+                    marginBottom: "1.5rem",
+                    color: "#ffffff",
+                    letterSpacing: "-0.02em",
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {splitTextIntoLetters(content.heading)}
+                </h2>
+                <p
+                  className={`paragraph-${appKey}`}
+                  style={{
+                    fontSize: "0.95rem",
+                    color: "#94a3b8",
+                    lineHeight: 1.7,
+                    marginBottom: "2rem",
+                  }}
+                >
+                  {splitTextIntoGlitchChars(content.paragraph)}
+                </p>
+              </div>
+            );
+          })}
+
+          <div
+            ref={cardsContainerRef}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem", pointerEvents: "auto" }}
+          >
+            {[
+              { id: "aether", name: "AETHER APP", desc: "Native iOS spatial controls & real-time interface" },
+              { id: "neural", name: "NEURAL MOBILE", desc: "Interactive AI graph nodes & visualization" },
+              { id: "vortex", name: "VORTEX PAY", desc: "Secure 3D transactional wallet & dashboard" }
+            ].map((app, idx) => {
+              const isActive = renderedApp === app.id;
+              const isAnyActive = renderedApp !== "home";
+              const opacity = isAnyActive ? (isActive ? 1.0 : 0.35) : 1.0;
+              const borderColor = isActive ? "#ffffff" : "rgba(255, 255, 255, 0.15)";
+
+              return (
+                <div
+                  key={idx}
+                  className="app-card"
+                  style={{
+                    borderLeft: `2px solid ${borderColor}`,
+                    paddingLeft: "1rem",
+                    transition: "opacity 0.4s ease, border-color 0.4s ease",
+                    opacity: opacity,
+                  }}
+                >
+                  <span
+                    className="app-card-title"
+                    style={{
+                      fontSize: "0.85rem",
+                      fontWeight: 700,
+                      color: "#ffffff",
+                      display: "block",
+                    }}
+                  >
+                    {splitTextIntoLetters(app.name)}
+                  </span>
+                  <span
+                    className="app-card-desc"
+                    style={{
+                      fontSize: "0.75rem",
+                      color: "#64748b",
+                      display: "block",
+                    }}
+                  >
+                    {splitTextIntoLetters(app.desc)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };
