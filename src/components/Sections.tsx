@@ -784,6 +784,11 @@ export const Apps = ({
       // to prevent dark-progress signals from other sections from re-triggering the Apps copy text
       if (progressRef.current >= 0.75) return;
 
+      // If the Apps section is currently pinned (actively visible), the onToggle/onEnterBack
+      // callbacks already handle entrance animations. Ignore dark-progress events to prevent
+      // rapid entrance/exit ping-pong when Algorithms and Works both dispatch conflicting values.
+      if (isPinnedRef.current) return;
+
       const p = (e as CustomEvent).detail;
       const threshold = 0.5; // Trigger at 50% of dark transition (progress 1.25, matches delayed watermark entrance)
       

@@ -532,9 +532,12 @@ export const Algorithms = ({
       gsap.set(widgetsContainerRef.current, { opacity: 1, x: 0, y: 0 });
     }
 
-    window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1 }));
+    // NOTE: Do NOT dispatch dark-progress here. The Works section's scrubbed timeline
+    // naturally handles the dark→light transition when scrolling backwards. Dispatching
+    // dark-progress: 1 here would fight the Works scrub (going 1→0), causing the Apps
+    // entrance/exit animations to fire in a rapid ping-pong loop (hundreds of overlapping
+    // GSAP timelines on hundreds of DOM elements = catastrophic lag).
     document.documentElement.classList.add("dark-theme");
-    window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
   }, [headingRef, bgAppsRef, updateCardTransforms]);
 
   useEffect(() => {
@@ -611,8 +614,10 @@ export const Algorithms = ({
             });
           }
 
-          // Maintain dark mode throughout transition
-          window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          // Maintain dark mode throughout transition (only when scrolling forward)
+          if (self.direction === 1) {
+            window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          }
           document.documentElement.classList.add("dark-theme");
         }
       });

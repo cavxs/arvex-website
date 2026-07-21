@@ -9,6 +9,7 @@ import ShapeMorpher from "./particles/ShapeMorpher";
 import { generateAndAlignShapes } from "./particles/generators";
 import { Point3D } from "./particles/types";
 import { AetherApp, NeuralApp, VortexApp } from "./PhoneApps";
+import ScreenShaderOverlay from "./ScreenShaderOverlay";
 
 
 interface ParticleTextProps {
@@ -984,55 +985,21 @@ const PhoneHTML = () => {
           leftControlsRef.current.style.transform = `translateX(${(-6 * (1 - faceFactor)).toFixed(2)}px)`;
         }
 
-        // Subpixel grid & matrix progress sequence
-        if (progress > 0.80) {
-          if (subpixelRef.current) {
-            if (zoomProgress >= 0.10 && zoomProgress <= 0.75) {
-              let pixelOpacity = 0;
-              if (zoomProgress <= 0.35) {
-                pixelOpacity = (zoomProgress - 0.10) / 0.25;
-              } else if (zoomProgress <= 0.55) {
-                pixelOpacity = 1.0;
-              } else {
-                pixelOpacity = 1.0 - (zoomProgress - 0.55) / 0.20;
-              }
+        // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
+        const shaderZoomP = progress > 0.80 ? zoomProgress : 0.0;
+        const shaderMatrixP =
+          progress > 0.80 && zoomProgress > 0.55
+            ? ((zoomProgress - 0.55) / 0.45) * 0.5
+            : 0.0;
 
-              const zoomFactor = (zoomProgress - 0.10) / 0.65;
-              const pixelScale = 1.0 + 24.0 * Math.pow(zoomFactor, 2.0);
-
-              subpixelRef.current.style.opacity = pixelOpacity.toString();
-              subpixelRef.current.style.transform = `scale(${pixelScale})`;
-            } else {
-              subpixelRef.current.style.opacity = "0";
-            }
-          }
-
-          // Broadcast matrix-progress during deep zoom in dark space
-          if (zoomProgress > 0.55) {
-            const matrixP = ((zoomProgress - 0.55) / 0.45) * 0.5;
-            window.dispatchEvent(
-              new CustomEvent("matrix-progress", { detail: matrixP })
-            );
-          } else {
-            window.dispatchEvent(
-              new CustomEvent("matrix-progress", { detail: 0 })
-            );
-          }
-
-          if (blackoutRef.current) {
-            let blackoutOpacity = 0;
-            if (zoomProgress > 0.80) {
-              blackoutOpacity = (zoomProgress - 0.80) / 0.20;
-            }
-            blackoutRef.current.style.opacity = blackoutOpacity.toString();
-          }
-        } else {
-          if (subpixelRef.current) subpixelRef.current.style.opacity = "0";
-          if (blackoutRef.current) blackoutRef.current.style.opacity = "0";
-          window.dispatchEvent(
-            new CustomEvent("matrix-progress", { detail: 0 })
-          );
-        }
+        window.dispatchEvent(
+          new CustomEvent("shader-progress", {
+            detail: { zoom: shaderZoomP, matrix: shaderMatrixP },
+          })
+        );
+        window.dispatchEvent(
+          new CustomEvent("matrix-progress", { detail: shaderMatrixP })
+        );
       }
 
       animId = requestAnimationFrame(update);
@@ -1446,56 +1413,8 @@ const PhoneHTML = () => {
               />
             </div>
 
-            {/* OLED Subpixel Grid Overlay */}
-            <div
-              ref={subpixelRef}
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                pointerEvents: "none",
-                zIndex: 97,
-                backgroundColor: "#000000",
-                backgroundImage: `
-                  linear-gradient(0deg, 
-                    #000000 0px, #000000 2.5px, 
-                    transparent 2.5px, transparent 15.5px, 
-                    #000000 15.5px, #000000 18px
-                  ),
-                  linear-gradient(90deg, 
-                    #000000 0px, #000000 1px,
-                    rgba(255, 45, 85, 0.95) 1px, rgba(255, 45, 85, 0.95) 4.5px,
-                    #000000 4.5px, #000000 5.5px,
-                    rgba(48, 209, 88, 0.95) 5.5px, rgba(48, 209, 88, 0.95) 9px,
-                    #000000 9px, #000000 10px,
-                    rgba(10, 132, 255, 0.95) 10px, rgba(10, 132, 255, 0.95) 13.5px,
-                    #000000 13.5px, #000000 18px
-                  )
-                `,
-                backgroundSize: "18px 18px",
-                opacity: 0,
-                transform: "scale(0)",
-                transformOrigin: "center center",
-                willChange: "transform, opacity",
-              }}
-            />
-
-            {/* Blackout Overlay */}
-            <div
-              ref={blackoutRef}
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                pointerEvents: "none",
-                zIndex: 99,
-                backgroundColor: "#000000",
-                opacity: 0,
-                transition: "opacity 0.05s linear",
-              }}
-            />
+            {/* OLED Subpixel Grid & Binary 0101 WebGL Shader Overlay */}
+            <ScreenShaderOverlay zoomProgress={0} matrixProgress={0} />
 
             {/* Status Bar */}
             <div
@@ -1537,7 +1456,7 @@ const PhoneHTML = () => {
                   transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "home" ? 1 : 0,
                   transform: activeApp === "home" ? "scale(1)" : "scale(0.92)",
-                  filter: activeApp === "home" ? "none" : "blur(10px)",
+                  visibility: activeApp === "home" ? "visible" : "hidden",
                   pointerEvents: activeApp === "home" ? "auto" : "none",
                   background:
                     "radial-gradient(circle at 50% -20%, #1e1b4b 0%, #03000a 80%)",
@@ -2284,7 +2203,7 @@ const PhoneHTML = () => {
                   opacity: activeApp === "aether" ? 1 : 0,
                   transform: activeApp === "aether" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "20% 30%",
-                  filter: activeApp === "aether" ? "none" : "blur(15px)",
+                  visibility: activeApp === "aether" ? "visible" : "hidden",
                   pointerEvents: activeApp === "aether" ? "auto" : "none",
                   borderRadius: "32px",
                   overflow: "hidden",
@@ -2302,7 +2221,7 @@ const PhoneHTML = () => {
                   opacity: activeApp === "neural" ? 1 : 0,
                   transform: activeApp === "neural" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "45% 30%",
-                  filter: activeApp === "neural" ? "none" : "blur(15px)",
+                  visibility: activeApp === "neural" ? "visible" : "hidden",
                   pointerEvents: activeApp === "neural" ? "auto" : "none",
                   borderRadius: "32px",
                   overflow: "hidden",
@@ -2320,7 +2239,7 @@ const PhoneHTML = () => {
                   opacity: activeApp === "vortex" ? 1 : 0,
                   transform: activeApp === "vortex" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "70% 30%",
-                  filter: activeApp === "vortex" ? "none" : "blur(15px)",
+                  visibility: activeApp === "vortex" ? "visible" : "hidden",
                   pointerEvents: activeApp === "vortex" ? "auto" : "none",
                   borderRadius: "32px",
                   overflow: "hidden",
@@ -2421,12 +2340,25 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
     velocity.current = THREE.MathUtils.lerp(velocity.current, diff, 0.08);
     lastScrollY.current = scrollY;
 
-    // Get actual bounding rect of the HTML card representing the website image
-    const rect = cardEl.getBoundingClientRect();
     const windowWidth =
       typeof window !== "undefined" ? window.innerWidth : 1000;
     const windowHeight =
       typeof window !== "undefined" ? window.innerHeight : 800;
+
+    // Get actual bounding rect of the HTML card representing the website image
+    const rect = cardEl.getBoundingClientRect();
+
+    // Early exit & cull GPU mesh when offscreen to eliminate layout thrashing & GPU overhead
+    if (
+      rect.bottom < -300 ||
+      rect.top > windowHeight + 300 ||
+      rect.right < -300 ||
+      rect.left > windowWidth + 300
+    ) {
+      meshRef.current.visible = false;
+      return;
+    }
+    meshRef.current.visible = true;
 
     // Convert screen center delta to 3D world coordinates
     const dx = rect.left + rect.width / 2 - windowWidth / 2;
