@@ -42,6 +42,18 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   };
 };
 
+// Global Flyweight Cache for Intrinsic Shared Glyph Sprites
+const flyweightCache = new Map<number, GlyphFlyweights>();
+
+const getGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
+  if (flyweightCache.has(fontSize)) {
+    return flyweightCache.get(fontSize)!;
+  }
+  const flyweights = createGlyphFlyweights(fontSize);
+  flyweightCache.set(fontSize, flyweights);
+  return flyweights;
+};
+
 // Extrinsic State: Individual Grid Cell Instance with Active Binary Scramble
 interface GridCell {
   x: number;
@@ -85,8 +97,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const cellW = isMobile ? 10 : 12;
       const cellH = isMobile ? 12 : 14;
 
-      // 1. Create Flyweight Shared Glyphs
-      flyweightsRef.current = createGlyphFlyweights(fontSize);
+      // 1. Retrieve Flyweight Shared Glyphs from Singleton Cache
+      flyweightsRef.current = getGlyphFlyweights(fontSize);
 
       // 2. Build ALGORITHMS Mask Canvas with explicit letter-by-letter tracking gaps
       const maskCanvas = document.createElement("canvas");

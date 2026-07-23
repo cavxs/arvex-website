@@ -942,13 +942,22 @@ const PhoneHTML = () => {
         currentRotYRef.current = lerp(currentRotYRef.current, rotY, lerpRate);
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
 
-        wrapperRef.current!.style.transform = `
-          translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), 0px)
-          scale(${targetScale})
-          rotateX(${currentRotXRef.current}deg)
-          rotateY(${currentRotYRef.current}deg)
-          rotateZ(${currentRotZRef.current}deg)
-        `;
+        if (wrapperRef.current) {
+          wrapperRef.current.style.willChange = zoomProgress > 0 ? "transform" : "auto";
+          wrapperRef.current.style.transform = `
+            translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), 0px)
+            scale(${targetScale.toFixed(3)})
+            rotateX(${currentRotXRef.current.toFixed(2)}deg)
+            rotateY(${currentRotYRef.current.toFixed(2)}deg)
+            rotateZ(${currentRotZRef.current.toFixed(2)}deg)
+          `;
+
+          if (zoomProgress > 0.55) {
+            wrapperRef.current.style.display = "none";
+          } else {
+            wrapperRef.current.style.display = "flex";
+          }
+        }
 
         // Calculate face-on factor (1.0 when facing direct, 0.0 when rotated/entry)
         const absY = Math.abs(currentRotYRef.current);
@@ -957,19 +966,9 @@ const PhoneHTML = () => {
         // Phone housing remains 100% solid & fully opaque during zoom (NO FADING!)
         const housingOpacity = 1.0;
 
-        // The DOM Assassination: Kill the 40,000px DOM element completely when shader covers it!
-        // Defer hiding the HTML phone until 0.55 so the subpixel shader is fully 100% opaque (finishes fading at 0.50)!
-        if (wrapperRef.current) {
-          if (zoomProgress > 0.55) {
-            wrapperRef.current.style.display = "none";
-          } else {
-            wrapperRef.current.style.display = "flex";
-          }
-        }
-
         if (bezelRef.current) {
-          // The Shadow Drop: Free 8 layers of heavy blur math when phone is already off-screen!
-          if (zoomProgress > 0.15) {
+          // The Shadow Drop: Free 8 layers of heavy blur math when phone is zooming or off-screen!
+          if (zoomProgress > 0.05) {
             bezelRef.current.style.boxShadow = "none";
           } else {
             const x1 = (-1 * (1 - faceFactor)).toFixed(2);
@@ -1526,9 +1525,8 @@ const PhoneHTML = () => {
                   {/* Time & System Status Widget (Glassmorphic) */}
                   <div
                     style={{
-                      background: "rgba(255, 255, 255, 0.03)",
+                      background: "rgba(255, 255, 255, 0.05)",
                       border: "1px solid rgba(255, 255, 255, 0.08)",
-                      backdropFilter: "blur(20px)",
                       borderRadius: "20px",
                       padding: "14px 18px",
                       display: "flex",
@@ -2101,9 +2099,8 @@ const PhoneHTML = () => {
                 {/* Dock (Bottom) */}
                 <div
                   style={{
-                    background: "rgba(255, 255, 255, 0.08)",
+                    background: "rgba(255, 255, 255, 0.12)",
                     border: "1px solid rgba(255, 255, 255, 0.15)",
-                    backdropFilter: "blur(30px)",
                     borderRadius: "24px",
                     padding: "10px 14px",
                     display: "flex",
