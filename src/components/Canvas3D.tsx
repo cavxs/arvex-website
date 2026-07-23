@@ -843,12 +843,15 @@ const PhoneHTML = () => {
       appsProgressRef.current = p;
 
       let nextApp: "home" | "aether" | "neural" | "vortex" = "home";
-      if (p >= 0.10 && p < 0.35) {
+      if (p >= 0.10 && p < 0.28) {
         nextApp = "aether";
-      } else if (p >= 0.35 && p < 0.60) {
+      } else if (p >= 0.28 && p < 0.46) {
         nextApp = "neural";
-      } else if (p >= 0.60 && p < 0.80) {
+      } else if (p >= 0.46 && p < 0.62) {
         nextApp = "vortex";
+      } else {
+        // Clean Home screen settled before zoom begins
+        nextApp = "home";
       }
 
       if (nextApp !== activeApp) {
@@ -873,7 +876,7 @@ const PhoneHTML = () => {
   useEffect(() => {
     let animId: number;
     const lerp = (start: number, end: number, amt: number) =>
-      (1 - amt) * start + amt * end;
+      start + (end - start) * amt;
 
     const update = () => {
       const progress = appsProgressRef.current;
@@ -891,36 +894,41 @@ const PhoneHTML = () => {
         const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
 
         // 1. Entry Phase
+        // Delay phone entrance during darkProgress until websites clear off-screen (~0.22)
+        const phoneDarkEntry = Math.min(
+          1.0,
+          Math.max(0.0, (darkProgress - 0.22) / 0.78),
+        );
         const entryProgress = Math.min(
           1.0,
-          Math.max(darkProgress, progress / 0.12),
+          Math.max(phoneDarkEntry, progress / 0.12),
         );
         const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-        // 2. Zoom Phase
-        const zoomProgress = progress > 0.80 ? (progress - 0.80) / 0.20 : 0.0;
-        const smoothedZoom = Math.pow(zoomProgress, 3);
+        // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.70)
+        const zoomProgress = progress > 0.70 ? (progress - 0.70) / 0.30 : 0.0;
+        const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
         // Translation
         const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom);
         const targetY = lerp(idleY, 0, smoothedZoom);
 
-        // Scale (Zoom in much deeper to 100.0)
+        // Scale (Zoom in ALL THE WAY into Home Screen glass to 110.0 - 0 fade)
         const baseScale = 0.65 + 0.35 * smoothedEntry;
-        const targetScale = lerp(baseScale, 100.0, smoothedZoom);
+        const targetScale = lerp(baseScale, 110.0, smoothedZoom);
 
-        // Rotation
+        // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
         const isHome = activeApp === "home";
-        // Do not rotate to 27 degrees or add idle wobble when in the zoom phase (progress > 0.80)
-        const targetYDest = (isHome && progress <= 0.80) ? 27 : 0;
-        const targetXDest = (isHome && progress <= 0.80) ? 3 : 0;
+        const isAppDisplayPhase = progress < 0.62;
+        const targetYDest = (isHome && isAppDisplayPhase) ? 27 : 0;
+        const targetXDest = (isHome && isAppDisplayPhase) ? 3 : 0;
         const targetZDest = 0;
 
         let baseTargetRotY = lerp(216, targetYDest, smoothedEntry);
         let baseTargetRotX = lerp(-23, targetXDest, smoothedEntry);
         let baseTargetRotZ = lerp(-17, targetZDest, smoothedEntry);
 
-        if (isHome && progress <= 0.80) {
+        if (isHome && isAppDisplayPhase) {
           baseTargetRotY += Math.sin(time * 0.5) * 4;
           baseTargetRotX += Math.cos(time * 0.5) * 2;
         }
@@ -929,7 +937,7 @@ const PhoneHTML = () => {
         const rotX = lerp(baseTargetRotX, 0, smoothedZoom);
         const rotZ = lerp(baseTargetRotZ, 0, smoothedZoom);
 
-        const lerpRate = zoomProgress > 0 ? 0.25 : 0.18;
+        const lerpRate = zoomProgress > 0 ? 0.35 : 0.18;
         currentRotXRef.current = lerp(currentRotXRef.current, rotX, lerpRate);
         currentRotYRef.current = lerp(currentRotYRef.current, rotY, lerpRate);
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
@@ -946,50 +954,69 @@ const PhoneHTML = () => {
         const absY = Math.abs(currentRotYRef.current);
         const faceFactor = Math.max(0, Math.min(1, 1 - absY / 30));
 
-        if (bezelRef.current && zoomProgress === 0) {
-          const x1 = (-1 * (1 - faceFactor)).toFixed(2);
-          const x2 = (-2 * (1 - faceFactor)).toFixed(2);
-          const x3 = (-3 * (1 - faceFactor)).toFixed(2);
-          const x4 = (-4 * (1 - faceFactor)).toFixed(2);
-          const x5 = (-5 * (1 - faceFactor)).toFixed(2);
-          const x6 = (-6 * (1 - faceFactor)).toFixed(2);
+        // Phone housing remains 100% solid & fully opaque during zoom (NO FADING!)
+        const housingOpacity = 1.0;
 
-          const shadowX = (-12 * (1 - faceFactor)).toFixed(2);
-          const shadowY = (25 - 10 * faceFactor).toFixed(2);
-          const shadowBlur = (50 - 20 * faceFactor).toFixed(2);
+        // The DOM Assassination: Kill the 40,000px DOM element completely when shader covers it!
+        // Defer hiding the HTML phone until 0.55 so the subpixel shader is fully 100% opaque (finishes fading at 0.50)!
+        if (wrapperRef.current) {
+          if (zoomProgress > 0.55) {
+            wrapperRef.current.style.display = "none";
+          } else {
+            wrapperRef.current.style.display = "flex";
+          }
+        }
 
-          bezelRef.current.style.boxShadow = `
-            ${x1}px 0px 0px #cbd5e1,
-            ${x2}px 0px 0px #b8c4d0,
-            ${x3}px 0px 0px #a1b0c0,
-            ${x4}px 0px 0px #8a9cb0,
-            ${x5}px 0px 0px #708498,
-            ${x6}px 0px 1px rgba(0,0,0,0.65),
-            ${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0,0,0,0.85),
-            inset 0 0 4px rgba(255,255,255,0.6)
-          `;
+        if (bezelRef.current) {
+          // The Shadow Drop: Free 8 layers of heavy blur math when phone is already off-screen!
+          if (zoomProgress > 0.15) {
+            bezelRef.current.style.boxShadow = "none";
+          } else {
+            const x1 = (-1 * (1 - faceFactor)).toFixed(2);
+            const x2 = (-2 * (1 - faceFactor)).toFixed(2);
+            const x3 = (-3 * (1 - faceFactor)).toFixed(2);
+            const x4 = (-4 * (1 - faceFactor)).toFixed(2);
+            const x5 = (-5 * (1 - faceFactor)).toFixed(2);
+            const x6 = (-6 * (1 - faceFactor)).toFixed(2);
+
+            const shadowX = (-12 * (1 - faceFactor)).toFixed(2);
+            const shadowY = (25 - 10 * faceFactor).toFixed(2);
+            const shadowBlur = (50 - 20 * faceFactor).toFixed(2);
+
+            bezelRef.current.style.boxShadow = `
+              ${x1}px 0px 0px #cbd5e1,
+              ${x2}px 0px 0px #b8c4d0,
+              ${x3}px 0px 0px #a1b0c0,
+              ${x4}px 0px 0px #8a9cb0,
+              ${x5}px 0px 0px #708498,
+              ${x6}px 0px 1px rgba(0,0,0,0.65),
+              ${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0,0,0,0.85),
+              inset 0 0 4px rgba(255,255,255,0.6)
+            `;
+          }
         }
 
         if (bezelHighlightRef.current) {
-          bezelHighlightRef.current.style.opacity = faceFactor.toFixed(2);
+          bezelHighlightRef.current.style.opacity = (faceFactor * housingOpacity).toFixed(2);
         }
 
         if (glareRef.current) {
-          const glareOpacity = 0.12 - 0.04 * faceFactor;
+          const glareOpacity = (0.12 - 0.04 * faceFactor) * housingOpacity;
           const glareShift = (-40 * faceFactor).toFixed(1);
           glareRef.current.style.opacity = glareOpacity.toFixed(2);
           glareRef.current.style.transform = `skewX(${20 - 30 * faceFactor}deg) translateX(${glareShift}px)`;
         }
 
         if (leftControlsRef.current) {
+          leftControlsRef.current.style.opacity = housingOpacity.toFixed(2);
           leftControlsRef.current.style.transform = `translateX(${(-6 * (1 - faceFactor)).toFixed(2)}px)`;
         }
 
         // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
-        const shaderZoomP = progress > 0.80 ? zoomProgress : 0.0;
+        const shaderZoomP = progress > 0.70 ? zoomProgress : 0.0;
         const shaderMatrixP =
-          progress > 0.80 && zoomProgress > 0.55
-            ? ((zoomProgress - 0.55) / 0.45) * 0.5
+          progress > 0.70 && zoomProgress > 0.90
+            ? (zoomProgress - 0.90) / 0.10
             : 0.0;
 
         window.dispatchEvent(
@@ -1412,9 +1439,6 @@ const PhoneHTML = () => {
                 }}
               />
             </div>
-
-            {/* OLED Subpixel Grid & Binary 0101 WebGL Shader Overlay */}
-            <ScreenShaderOverlay zoomProgress={0} matrixProgress={0} />
 
             {/* Status Bar */}
             <div
@@ -2852,12 +2876,15 @@ export default function Canvas3D({
           left: 0,
           width: "100vw",
           height: "100vh",
-          zIndex: 0,
+          zIndex: 5,
           pointerEvents: "none",
         }}
       >
         <PhoneHTML />
       </div>
+
+      {/* Fixed Full-Screen WebGL Subpixel & Matrix Shader Overlay */}
+      <ScreenShaderOverlay zoomProgress={0} matrixProgress={0} />
     </>
   );
 }

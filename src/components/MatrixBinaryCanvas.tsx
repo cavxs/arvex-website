@@ -197,15 +197,6 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const bgCells = bgCellsRef.current;
       const algoCells = algoCellsRef.current;
 
-      for (let i = 0; i < bgCells.length; i++) {
-        const cell = bgCells[i];
-        cell.timer++;
-        if (cell.timer >= cell.flipSpeed) {
-          cell.currentChar = Math.random() > 0.5 ? "1" : "0";
-          cell.timer = 0;
-        }
-      }
-
       for (let i = 0; i < algoCells.length; i++) {
         const cell = algoCells[i];
         cell.timer++;
@@ -215,43 +206,12 @@ export const MatrixBinaryCanvas: React.FC = () => {
         }
       }
 
-      // 100% Scroll-driven transition:
-      // As progress moves from 0.0 to 0.15: Canvas overall opacity fades in
-      // As progress moves from 0.15 to 0.85 (on scroll scrub):
-      // - Background binary grid vanishes (bgOpacity: 1.0 -> 0.0)
-      // - ALGORITHMS letter block digits illuminate (algoOpacity: 0.15 -> 1.0)
-      let bgOpacity = 1.0;
-      let algoOpacity = 0.0;
-
-      if (progress <= 0.15) {
-        bgOpacity = 1.0;
-        algoOpacity = 0.15;
-      } else if (progress <= 0.85) {
-        const standoutP = (progress - 0.15) / 0.70;
-        const smoothT = standoutP * standoutP * (3 - 2 * standoutP);
-        bgOpacity = 1.0 - smoothT;
-        algoOpacity = 0.15 + 0.85 * smoothT;
-      } else {
-        bgOpacity = 0.0;
-        algoOpacity = 1.0;
-      }
-
-      const fadeP = Math.min(1.0, progress / 0.15);
+      // Render ONLY the ALGORITHMS Numberified (01) Text Typography
+      const algoOpacity = Math.min(1.0, progress * 2.5);
       const halfSize = flyweights.size / 2;
 
-      // 1. Render Background Actively Alternating Matrix Grid (Fades out smoothly on scroll scrub)
-      if (bgOpacity > 0.005) {
-        ctx.globalAlpha = bgOpacity * fadeP;
-        for (let i = 0; i < bgCells.length; i++) {
-          const cell = bgCells[i];
-          const sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
-          ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
-        }
-      }
-
-      // 2. Render ALGORITHMS Binary Block Typography (1:1 matching screenshot with letter gaps)
       if (algoOpacity > 0.005) {
-        ctx.globalAlpha = algoOpacity * fadeP;
+        ctx.globalAlpha = algoOpacity;
         for (let i = 0; i < algoCells.length; i++) {
           const cell = algoCells[i];
           const sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
@@ -279,7 +239,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
         width: "100vw",
         height: "100vh",
         pointerEvents: "none",
-        zIndex: 4,
+        zIndex: 7,
       }}
     />
   );

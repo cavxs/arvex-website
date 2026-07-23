@@ -476,7 +476,7 @@ export const Works = ({
         onUpdate: () => {
           window.dispatchEvent(new CustomEvent("dark-progress", { detail: darkThemeObj.progress }));
           
-          if (darkThemeObj.progress > 0.5) {
+          if (darkThemeObj.progress > 0.22) {
             document.documentElement.classList.add("dark-theme");
           } else {
             document.documentElement.classList.remove("dark-theme");
@@ -515,30 +515,30 @@ export const Works = ({
 
       // Slide-out phase: From 1.0 to 1.5 in the timeline
       
-      // 0. Fade out the category/description text container
+      // 0. Fade out the category/description text container fast
       if (descContainerRef.current) {
         tl.to(descContainerRef.current, {
           opacity: 0,
-          ease: "power2.inOut",
-          duration: slideOutDuration,
+          ease: "power2.out",
+          duration: 0.2,
         }, slideOutStart);
       }
 
-      // 1. Slide the website window (horizontalRef) to the left completely off-screen
+      // 1. Slide the website window (horizontalRef) to the left completely off-screen with acceleration
       tl.to(horizontalRef.current, {
         x: () => {
           if (!horizontalRef.current) return 0;
           return -(horizontalRef.current.scrollWidth + window.innerWidth);
         },
-        ease: "power2.inOut",
+        ease: "power2.in",
         duration: slideOutDuration,
       }, slideOutStart);
 
-      // 3. Slide the website watermark (bgWebsiteRef) to the left without fading
+      // 3. Slide the website watermark (bgWebsiteRef) to the left with acceleration
       if (bgWebsiteRef.current) {
         tl.to(bgWebsiteRef.current, {
           x: "-100vw",
-          ease: "power2.inOut",
+          ease: "power2.in",
           duration: slideOutDuration,
         }, slideOutStart);
       }
@@ -1032,7 +1032,7 @@ export const Apps = ({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: "+=500%",
+          end: "+=1800%",
           scrub: true,
           pin: true,
           onToggle: (self) => {
@@ -1053,10 +1053,10 @@ export const Apps = ({
             const p = self.progress;
             progressRef.current = p; // Store active scroll progress
             
-            // 1. Fade out copy text container as we scroll from 0.75 to 0.85
+            // 1. Fade out copy text container as we transition to Home screen (0.62 to 0.70)
             if (textRef.current) {
-              if (p >= 0.75) {
-                const fadeP = Math.min(1.0, (p - 0.75) / 0.10);
+              if (p >= 0.62) {
+                const fadeP = Math.min(1.0, (p - 0.62) / 0.08);
                 textRef.current.style.opacity = (1 - fadeP).toString();
                 textRef.current.style.transform = `translateY(calc(-50% - ${fadeP * 30}px))`;
               } else {
@@ -1064,10 +1064,10 @@ export const Apps = ({
                 textRef.current.style.transform = "translateY(-50%)";
               }
             }
-            // 2. Hide bgAppsRef watermark text purely without scaling/zooming
+            // 2. Hide bgAppsRef watermark text
             if (bgAppsRef.current) {
-              if (p >= 0.75) {
-                const fadeP = Math.min(1.0, (p - 0.75) / 0.10);
+              if (p >= 0.62) {
+                const fadeP = Math.min(1.0, (p - 0.62) / 0.08);
                 bgAppsRef.current.style.opacity = (0.85 * (1 - fadeP)).toString();
               } else {
                 bgAppsRef.current.style.opacity = "0.85";

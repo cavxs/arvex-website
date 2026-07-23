@@ -52,74 +52,39 @@ const FRAGMENT_SHADER_SOURCE = `
     vec2 st = gl_FragCoord.xy / u_resolution.xy;
     vec4 finalColor = vec4(0.0, 0.0, 0.0, 0.0);
 
-    // ─── 1. OLED SUBPIXEL GRID LAYER ───
-    if (u_zoomProgress > 0.05 && u_zoomProgress < 0.85) {
-      float pixelOpacity = 0.0;
-      if (u_zoomProgress <= 0.35) {
-        pixelOpacity = (u_zoomProgress - 0.05) / 0.30;
-      } else if (u_zoomProgress <= 0.55) {
-        pixelOpacity = 1.0;
-      } else {
-        pixelOpacity = 1.0 - (u_zoomProgress - 0.55) / 0.30;
+    // Subpixels & camera plunge ONLY activate when u_zoomProgress >= 0.40
+    // (AFTER the 3D phone screen glass has zoomed in all the way to fill 100% of the viewport!)
+    if (u_zoomProgress >= 0.40) {
+      // Fade in the subpixel grid from 0.40 to 0.50
+      float subpixelFadeIn = clamp((u_zoomProgress - 0.40) / 0.10, 0.0, 1.0);
+
+      // Deep camera plunge: Start zooming ONLY AFTER they are fully visible (0.50 to 1.0)
+      float pFactor = clamp((u_zoomProgress - 0.50) / 0.50, 0.0, 1.0);
+      // Optical Exponential Curve: perceptually linear zooming speed, mirrors real physics
+      float cameraZoom = exp(pFactor * 7.09);
+
+      // Centered camera zoom UV
+      vec2 zoomedUv = (vUv - vec2(0.5)) / cameraZoom + vec2(0.5);
+
+      // Fine, dense subpixel grid across viewport as a whole (140 x 80 subpixel clusters)
+      vec2 gridPos = zoomedUv * vec2(140.0, 80.0);
+      vec2 gridCell = fract(gridPos);
+
+      // Subpixel RGB Channel columns (Red, Green, Blue subpixels)
+      vec3 rgb = vec3(0.0);
+      if (gridCell.x >= 0.08 && gridCell.x < 0.30) {
+        rgb.r = 0.95; // Red subpixel stripe
+      } else if (gridCell.x >= 0.38 && gridCell.x < 0.60) {
+        rgb.g = 0.95; // Green subpixel stripe
+      } else if (gridCell.x >= 0.68 && gridCell.x < 0.90) {
+        rgb.b = 0.95; // Blue subpixel stripe
       }
-      pixelOpacity = clamp(pixelOpacity, 0.0, 1.0);
 
-      if (pixelOpacity > 0.001) {
-        float zoomFactor = clamp((u_zoomProgress - 0.10) / 0.65, 0.0, 1.0);
-        float scaleMultiplier = 1.0 + 24.0 * pow(zoomFactor, 2.0);
+      // Vertical and horizontal gap lines separating subpixels
+      float gapY = step(0.10, gridCell.y) * step(gridCell.y, 0.90);
+      vec3 subpixelRgb = rgb * gapY;
 
-        // Subpixel grid cell frequency
-        vec2 subUv = (vUv - 0.5) / scaleMultiplier + 0.5;
-        vec2 gridCell = fract(subUv * 60.0 * scaleMultiplier);
-
-        // RGB Channel columns
-        vec3 rgb = vec3(0.0);
-        if (gridCell.x < 0.30) {
-          rgb.r = 0.95; // Red subpixel
-        } else if (gridCell.x >= 0.35 && gridCell.x < 0.65) {
-          rgb.g = 0.95; // Green subpixel
-        } else if (gridCell.x >= 0.70 && gridCell.x < 0.95) {
-          rgb.b = 0.95; // Blue subpixel
-        }
-
-        // Vertical and horizontal gap lines
-        float gapX = step(0.05, gridCell.x) * step(gridCell.x, 0.95);
-        float gapY = step(0.08, gridCell.y) * step(gridCell.y, 0.92);
-        float pattern = gapX * gapY;
-
-        finalColor = vec4(rgb * pattern, pixelOpacity * 0.9);
-      }
-    }
-
-    // ─── 2. BINARY 0101 MATRIX SCRAMBLE LAYER ───
-    float effMatrixP = max(
-      u_matrixProgress,
-      u_zoomProgress > 0.15 ? clamp((u_zoomProgress - 0.15) / 0.70, 0.0, 1.0) : 0.0
-    );
-    if (effMatrixP > 0.01) {
-      vec2 matrixUv = vUv * vec2(28.0, 48.0);
-      vec2 cellId = floor(matrixUv);
-      vec2 cellUv = fract(matrixUv);
-
-      // Random scramble timing per cell
-      float randomSeed = hash(cellId);
-      float charChoice = step(0.5, hash(cellId + floor(u_time * 8.0 + randomSeed * 100.0)));
-
-      // Calculate character distance
-      float charDist = (charChoice > 0.5) ? sdfOne(cellUv) : sdfZero(cellUv);
-      float charAlpha = clamp(1.0 - charDist * 25.0, 0.0, 1.0);
-
-      // Glowing green matrix tone
-      vec3 matrixColor = mix(vec3(0.06, 0.85, 0.55), vec3(0.85, 1.0, 0.92), charChoice);
-      float matrixOpacity = effMatrixP * charAlpha * 0.95;
-
-      finalColor = mix(finalColor, vec4(matrixColor, matrixOpacity), matrixOpacity);
-    }
-
-    // ─── 3. DEEP ZOOM BLACKOUT FADE ───
-    if (u_zoomProgress > 0.80) {
-      float blackoutOpacity = clamp((u_zoomProgress - 0.80) / 0.20, 0.0, 1.0);
-      finalColor = mix(finalColor, vec4(0.0, 0.0, 0.0, 1.0), blackoutOpacity);
+      finalColor = vec4(mix(vec3(0.0), subpixelRgb, subpixelFadeIn), 1.0);
     }
 
     gl_FragColor = finalColor;
@@ -153,8 +118,8 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
   const matrixRef = useRef(matrixProgress);
 
   useEffect(() => {
-    zoomRef.current = zoomProgress;
-    matrixRef.current = matrixProgress;
+    if (zoomProgress > 0) zoomRef.current = zoomProgress;
+    if (matrixProgress > 0) matrixRef.current = matrixProgress;
   }, [zoomProgress, matrixProgress]);
 
   useEffect(() => {
@@ -276,12 +241,13 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     <canvas
       ref={canvasRef}
       style={{
-        position: "absolute",
-        inset: 0,
-        width: "100%",
-        height: "100%",
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "100vw",
+        height: "100vh",
         pointerEvents: "none",
-        zIndex: 98,
+        zIndex: 6,
       }}
     />
   );
