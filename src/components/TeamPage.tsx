@@ -115,9 +115,7 @@ export default function TeamSection() {
         onLeave: () => {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
-            setTimeout(() => {
-              canvasContainer.style.zIndex = "-1";
-            }, 800);
+            canvasContainer.style.zIndex = "-1";
           }
 
           window.dispatchEvent(
@@ -129,9 +127,7 @@ export default function TeamSection() {
         onLeaveBack: () => {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
-            setTimeout(() => {
-              canvasContainer.style.zIndex = "-1";
-            }, 800);
+            canvasContainer.style.zIndex = "-1";
           }
 
           window.dispatchEvent(

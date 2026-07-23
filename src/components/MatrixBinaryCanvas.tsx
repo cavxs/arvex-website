@@ -103,11 +103,22 @@ export const MatrixBinaryCanvas: React.FC = () => {
       stageProgressRef.current = stageProgress ?? 0;
     };
 
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const vh = window.innerHeight;
+      if (scrollY >= docHeight - vh - 800) {
+        matrixProgressRef.current = 0;
+      }
+    };
+
     window.addEventListener("matrix-progress", handleMatrixProgress);
     window.addEventListener("matrix-stage-change", handleStageChange);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("matrix-progress", handleMatrixProgress);
       window.removeEventListener("matrix-stage-change", handleStageChange);
+      window.removeEventListener("scroll", handleScroll);
     };
   }, []);
 
@@ -249,7 +260,12 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const currentStage = Math.max(0, Math.min(3, stageRef.current));
       const stageProgress = stageProgressRef.current;
 
-      if (progress <= 0.01) {
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const vh = window.innerHeight;
+      const isNearFooter = scrollY >= docHeight - vh - 800;
+
+      if (progress <= 0.01 || isNearFooter) {
         if (wasActive) {
           ctx.clearRect(0, 0, width, height);
           wasActive = false;

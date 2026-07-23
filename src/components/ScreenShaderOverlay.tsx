@@ -118,8 +118,8 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
   const matrixRef = useRef(matrixProgress);
 
   useEffect(() => {
-    if (zoomProgress > 0) zoomRef.current = zoomProgress;
-    if (matrixProgress > 0) matrixRef.current = matrixProgress;
+    zoomRef.current = zoomProgress;
+    matrixRef.current = matrixProgress;
   }, [zoomProgress, matrixProgress]);
 
   useEffect(() => {
@@ -131,9 +131,21 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
       }
     };
 
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const vh = window.innerHeight;
+      if (scrollY >= docHeight - vh - 800) {
+        zoomRef.current = 0;
+        matrixRef.current = 0;
+      }
+    };
+
     window.addEventListener("shader-progress", handleShaderProgress);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("shader-progress", handleShaderProgress);
+      window.removeEventListener("scroll", handleScroll);
     };
   }, []);
 
@@ -211,6 +223,13 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
 
     const render = () => {
       if (!gl || !programRef.current) return;
+
+      if (zoomRef.current < 0.01 && matrixRef.current < 0.01) {
+        canvas.style.display = "none";
+        animFrameRef.current = requestAnimationFrame(render);
+        return;
+      }
+      canvas.style.display = "block";
 
       resize();
 
