@@ -87,6 +87,14 @@ const ParticleText = ({
   const [teamActiveShape, setTeamActiveShape] = useState<string>("arvex");
   const [teamOpacity, setTeamOpacity] = useState(0.0);
 
+  const teamYOffsetRef = useRef(0.0);
+  const teamYRef = useRef(-5.0);
+  const teamXRef = useRef(0.0);
+  const teamOpacityTargetRef = useRef(0.0);
+  const teamOpacityRef = useRef(0.0);
+  const teamScatterTargetRef = useRef(0.0);
+  const teamScatterRef = useRef(0.0);
+
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
       darkProgressRef.current = (e as CustomEvent).detail;
@@ -97,9 +105,21 @@ const ParticleText = ({
     const handleTeamParticles = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail) {
+        if (!isTeamMode && detail.active) {
+          teamScatterRef.current = detail.scatterProgress !== undefined ? detail.scatterProgress : 0.0;
+        }
         setIsTeamMode(detail.active);
         if (detail.shape) setTeamActiveShape(detail.shape);
-        if (detail.opacity !== undefined) setTeamOpacity(detail.opacity);
+        if (detail.opacity !== undefined) {
+          setTeamOpacity(detail.opacity);
+          teamOpacityTargetRef.current = detail.opacity;
+        }
+        if (detail.yOffset !== undefined) {
+          teamYOffsetRef.current = detail.yOffset;
+        }
+        if (detail.scatterProgress !== undefined) {
+          teamScatterTargetRef.current = detail.scatterProgress;
+        }
       }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
@@ -204,33 +224,6 @@ const ParticleText = ({
             },
             team2: {
               type: "svg",
-              svgPath:
-                "M 50,15 C 68,15 78,30 78,50 C 78,70 65,85 50,85 C 35,85 22,70 22,50 C 22,30 32,15 50,15 Z M 35,45 C 40,40 45,45 45,45 M 65,45 C 60,40 55,45 55,45 M 40,65 C 45,70 55,70 60,65",
-              scale: 0.075,
-              offsetX: -50,
-              offsetY: -50,
-              rasterize: rasterize,
-            },
-            team3: {
-              type: "svg",
-              svgPath:
-                "M 25,20 L 75,20 L 75,70 L 65,70 L 65,85 L 35,85 L 35,70 L 25,70 Z M 35,45 L 45,45 M 55,45 L 65,45 M 35,60 L 65,60",
-              scale: 0.075,
-              offsetX: -50,
-              offsetY: -50,
-              rasterize: rasterize,
-            },
-            team4: {
-              type: "svg",
-              svgPath:
-                "M 50,20 A 30,30 0 1,1 50,80 A 30,30 0 1,1 50,10 M 50,10 A 40,40 0 1,1 50,90 A 40,40 0 1,1 50,10 M 35,50 L 45,50 M 55,50 L 65,50",
-              scale: 0.075,
-              offsetX: -50,
-              offsetY: -50,
-              rasterize: rasterize,
-            },
-            team5: {
-              type: "svg",
               svgPath: ABDULLAH_FACE_SVG,
               scale: 0.035,
               offsetX: -62.545,
@@ -312,27 +305,46 @@ const ParticleText = ({
 
     const darkProgress = darkProgressRef.current;
 
-    if (groupRef.current) {
-      // Animate group transform attributes
-      groupRef.current.position.y = isTeamMode ? 0 : currentY;
-      // Parallax slide-out to the left as transition to dark/APPS state occurs
-      groupRef.current.position.x = isTeamMode ? 0 : -darkProgress * 6.0;
-      groupRef.current.scale.setScalar(isTeamMode ? 1.2 : currentScale);
+    // Smooth lerping of team mode transforms
+    const targetY = isTeamMode ? teamYOffsetRef.current : 0;
+    const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+    const targetX = isTeamMode ? (isMobile ? 0 : -1.6) : -darkProgress * 6.0;
+    const targetOpacity = isTeamMode ? teamOpacityTargetRef.current : 0;
+    const targetScatter = isTeamMode ? teamScatterTargetRef.current : 0;
 
-      // Transition material properties
-      const pointsMesh = groupRef.current.children[0] as THREE.Points;
-      if (pointsMesh) {
-        const material = pointsMesh.material as THREE.PointsMaterial;
-        if (isTeamMode) {
+    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, 0.08);
+    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, 0.08);
+    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, 0.08);
+    teamScatterRef.current = THREE.MathUtils.lerp(teamScatterRef.current, targetScatter, 0.1);
+
+    if (groupRef.current) {
+      if (isTeamMode || teamOpacityRef.current > 0.005) {
+        groupRef.current.position.y = teamYRef.current;
+        groupRef.current.position.x = teamXRef.current;
+        groupRef.current.scale.setScalar(1.2);
+
+        const pointsMesh = groupRef.current.children[0] as THREE.Points;
+        if (pointsMesh) {
+          const material = pointsMesh.material as THREE.PointsMaterial;
           material.color.setRGB(1.0, 1.0, 1.0);
-          material.opacity = teamOpacity;
-        } else if (particlesHiddenRef.current) {
-          material.opacity = 0;
-        } else {
-          material.color.r = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
-          material.color.g = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
-          material.color.b = THREE.MathUtils.lerp(0.047, 1.0, darkProgress);
-          material.opacity = 0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
+          material.opacity = teamOpacityRef.current;
+        }
+      } else {
+        groupRef.current.position.y = currentY;
+        groupRef.current.position.x = -darkProgress * 6.0;
+        groupRef.current.scale.setScalar(currentScale);
+
+        const pointsMesh = groupRef.current.children[0] as THREE.Points;
+        if (pointsMesh) {
+          const material = pointsMesh.material as THREE.PointsMaterial;
+          if (particlesHiddenRef.current) {
+            material.opacity = 0;
+          } else {
+            material.color.r = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
+            material.color.g = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
+            material.color.b = THREE.MathUtils.lerp(0.047, 1.0, darkProgress);
+            material.opacity = 0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
+          }
         }
       }
     }
@@ -346,6 +358,7 @@ const ParticleText = ({
         primaryShapeKey="arvex"
         getSegment={getSegment}
         activeShape={isTeamMode ? teamActiveShape : undefined}
+        scatterProgress={isTeamMode ? teamScatterRef.current : 0}
         loading={loading}
         particleSize={particleSize}
         particleColor={particleColor}

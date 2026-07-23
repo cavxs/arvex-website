@@ -71,6 +71,11 @@ export interface ShapeMorpherProps {
 
   // Custom Texture Map
   textureMap?: THREE.Texture;
+
+  /**
+   * Controlled dispersion / assemble / disassemble progress (0.0 = fully assembled, 1.0 = fully scattered).
+   */
+  scatterProgress?: number;
 }
 
 // ─── FLYWEIGHT PATTERN IMPLEMENTATION FOR PARTICLE TEXTURE ─────────────────
@@ -119,6 +124,7 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     springGrowth = 0.05,
     damping = 0.82,
     textureMap,
+    scatterProgress = 0.0,
   } = props;
 
   const pointsRef = useRef<THREE.Points>(null);
@@ -396,6 +402,18 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
         tz = fz + (toArr[idx + 2] - fz) * sp;
       }
 
+      // Apply assemble/disassemble scatter offsets
+      if (scatterProgress > 0.001) {
+        const scatterDist = curveAmplitudes[i] * 4.0 * scatterProgress;
+        const scatterX = Math.cos(curveAngles[i]) * scatterDist;
+        const scatterY = Math.sin(curveAngles[i]) * scatterDist;
+        const scatterZ = (i % 2 === 0 ? 1 : -1) * (curveAmplitudes[i] * 1.8 * scatterProgress);
+
+        tx += scatterX;
+        ty += scatterY;
+        tz += scatterZ;
+      }
+
       // 2. Optimized Single Sine Wave Offset Calculations
       const phase = time * idleSpeed + phaseOffsets[i];
       const sinVal = Math.sin(phase);
@@ -408,7 +426,7 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       const distMouseSq = dxMouse * dxMouse + dyMouse * dyMouse;
 
       // 3. Physics Sleep (Skips calculations when particle is settled, keeps waves running)
-      if (tProgress > 0.99 && morphProgress.current.value > 0.99) {
+      if (tProgress > 0.99 && morphProgress.current.value > 0.99 && scatterProgress <= 0.001) {
         const isSettled = Math.abs(tx - x) < 0.01 && Math.abs(ty - y) < 0.01 && Math.abs(tz - z) < 0.01;
         const isStill = Math.abs(velocitiesX[i]) < 0.005 && Math.abs(velocitiesY[i]) < 0.005;
 

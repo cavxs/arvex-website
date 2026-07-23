@@ -152,51 +152,6 @@ export default function Home() {
   const textRef = useRef<SVGTextElement>(null);
 
   useEffect(() => {
-    const updateDebug = () => {
-      const scrollEl = document.getElementById("debug-scroll");
-      const footerEl = document.getElementById("debug-footer");
-      const footerDom = document.querySelector("footer");
-      
-      if (scrollEl) {
-        scrollEl.innerText = `Scroll: ${Math.round(window.scrollY)} / ${Math.round(document.documentElement.scrollHeight - window.innerHeight)} | Height: ${document.documentElement.scrollHeight}`;
-      }
-      if (footerEl && footerDom) {
-        const rect = footerDom.getBoundingClientRect();
-        const comp = window.getComputedStyle(footerDom);
-        
-        // Find what is actually covering the center of the screen
-        const topEl = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
-        const topElInfo = topEl ? `${topEl.tagName}#${topEl.id}.${Array.from(topEl.classList).join('.')}` : 'None';
-        
-        // Check the team section pin state
-        const teamSection = document.getElementById('team');
-        let teamInfo = 'N/A';
-        if (teamSection) {
-          const tc = window.getComputedStyle(teamSection);
-          teamInfo = `pos:${tc.position}, z:${tc.zIndex}, top:${Math.round(teamSection.getBoundingClientRect().top)}`;
-        }
-
-        footerEl.innerText = `Footer: top=${Math.round(rect.top)}, bot=${Math.round(rect.bottom)}
-Cover: ${topElInfo}
-Team: ${teamInfo}`;
-      } else if (footerEl) {
-        footerEl.innerText = "Footer NOT IN DOM!";
-      }
-    };
-
-    window.addEventListener("scroll", updateDebug);
-    window.addEventListener("resize", updateDebug);
-    const interval = setInterval(updateDebug, 1000);
-    updateDebug();
-
-    return () => {
-      window.removeEventListener("scroll", updateDebug);
-      window.removeEventListener("resize", updateDebug);
-      clearInterval(interval);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!loading) {
       gsap.fromTo(
         ".header-nav",
@@ -347,7 +302,7 @@ Team: ${teamInfo}`;
         )}
 
         {/* Page Sections */}
-        <div style={{ position: "relative", zIndex: 1 }}>
+        <div style={{ position: "relative" }}>
           <Hero bgWebsiteRef={bgWebsiteRef} />
           <Works bgWebsiteRef={bgWebsiteRef} />
           <Apps bgAppsRef={bgAppsRef} />
@@ -361,24 +316,6 @@ Team: ${teamInfo}`;
           <Footer />
           {/* Scroll Buffer */}
           <div style={{ height: "10vh", width: "100%", backgroundColor: "var(--footer-bg)", pointerEvents: "none" }} />
-        </div>
-
-        {/* --- GLOBAL DEBUG PANEL --- */}
-        <div style={{
-          position: 'fixed',
-          bottom: '10px',
-          left: '10px',
-          background: 'rgba(0,0,0,0.8)',
-          color: '#0f0',
-          padding: '10px',
-          zIndex: 9999,
-          fontFamily: 'monospace',
-          fontSize: '12px',
-          pointerEvents: 'none',
-        }}>
-          <div>DEBUG INFO:</div>
-          <div id="debug-scroll">Scroll: 0 / 0</div>
-          <div id="debug-footer">Footer Rect: ?</div>
         </div>
       </SmoothScroll>
     </>

@@ -17,38 +17,17 @@ interface TeamMember {
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: "Ibrahim",
-    role: "founder & CEO",
-    tagline: "creative tech & interactive design",
+    role: "Founder & CEO",
+    tagline: "Creative Tech & Interactive Architecture",
     description: "Architecting interactive visual platforms, real-time vector animations, and creative canvas systems.",
     shapeKey: "team1",
   },
   {
-    name: "Elena Rostova",
-    role: "lead AI architect",
-    tagline: "neural network visualization",
-    description: "Sculpting browser-based machine learning clusters and data-vector outlines.",
-    shapeKey: "team2",
-  },
-  {
-    name: "Marcus Chen",
-    role: "lead systems engineer",
-    tagline: "high-throughput data sync",
-    description: "Optimizing canvas synchronizers for high-density rendering loops.",
-    shapeKey: "team3",
-  },
-  {
-    name: "Sofia Velez",
-    role: "head of design",
-    tagline: "interactive canvas aesthetics",
-    description: "Crafting fluid vector shaders, micro-motions, and interactive spaces.",
-    shapeKey: "team4",
-  },
-  {
     name: "Abdullah",
-    role: "creative engineer",
-    tagline: "interactive particles & dynamics",
+    role: "Co-Founder & Creative Engineer",
+    tagline: "Interactive Particles & Vector Dynamics",
     description: "Optimizing real-time interactive vectors, particle mechanics, and high-performance layout shaders.",
-    shapeKey: "team5",
+    shapeKey: "team2",
   },
 ];
 
@@ -59,6 +38,7 @@ export default function TeamSection() {
   const activeIdxRef = useRef<number>(0);
   const sectionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const stInstanceRef = useRef<ScrollTrigger | null>(null);
 
   const handleToggleMode = () => {
@@ -72,32 +52,13 @@ export default function TeamSection() {
     activeIdxRef.current = index;
     setActiveIdx(index);
 
-    // Smooth detail text cross-fade
     if (detailsRef.current) {
       gsap.fromTo(
         detailsRef.current,
-        { opacity: 0.3, y: 10 },
-        { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }
+        { opacity: 0.3, y: 12 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }
       );
     }
-
-    // Morph 3D particles to the target team member SVG shape outline
-    const member = TEAM_MEMBERS[index];
-    if (member) {
-      window.dispatchEvent(
-        new CustomEvent("team-particles", {
-          detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
-        })
-      );
-    }
-  }, []);
-
-  useEffect(() => {
-    // Dynamically inject Outfit Font
-    const link = document.createElement("link");
-    link.href = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&display=swap";
-    link.rel = "stylesheet";
-    document.head.appendChild(link);
   }, []);
 
   // Pinned ScrollTrigger Setup
@@ -105,25 +66,33 @@ export default function TeamSection() {
     const section = sectionRef.current;
     if (!section) return;
 
+    // Refresh ScrollTrigger to recalculate exact offsets after all preceding pinned sections mount
+    const timer = setTimeout(() => {
+      ScrollTrigger.refresh();
+    }, 500);
+
     const ctx = gsap.context(() => {
       const st = ScrollTrigger.create({
         trigger: section,
         start: "top top",
-        end: "+=400%",
+        end: "+=600%",
         pin: true,
+        anticipatePin: 1,
         scrub: true,
         onEnter: () => {
+          // Bring 3D Canvas face dots container to top layer
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
             canvasContainer.style.zIndex = "10";
           }
+
           window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
+              detail: { active: true, shape: member.shapeKey, opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
             })
           );
         },
@@ -132,41 +101,42 @@ export default function TeamSection() {
           if (canvasContainer) {
             canvasContainer.style.zIndex = "10";
           }
+
           window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
+              detail: { active: true, shape: member.shapeKey, opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
             })
           );
         },
         onLeave: () => {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
-            // Delay zIndex drop to allow particles to fade out smoothly over Footer
             setTimeout(() => {
               canvasContainer.style.zIndex = "-1";
-            }, 1000);
+            }, 800);
           }
+
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: false, shape: "arvex", opacity: 0 },
+              detail: { active: false, shape: "arvex", opacity: 0, scatterProgress: 1.0, yOffset: 0 },
             })
           );
         },
         onLeaveBack: () => {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
-            // Delay zIndex drop to allow particles to fade out smoothly over Algorithms
             setTimeout(() => {
               canvasContainer.style.zIndex = "-1";
-            }, 1000);
+            }, 800);
           }
+
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: false, shape: "arvex", opacity: 0 },
+              detail: { active: false, shape: "arvex", opacity: 0, scatterProgress: 1.0, yOffset: 0 },
             })
           );
         },
@@ -175,13 +145,55 @@ export default function TeamSection() {
           const totalMembers = TEAM_MEMBERS.length;
           const idx = Math.min(totalMembers - 1, Math.floor(p * totalMembers));
           updateActiveMember(idx);
+
+          let scatterProgress = 0.0;
+          let opacity = 0.95;
+          let contentOpacity = 1.0;
+          let contentY = 0;
+
+          const ENTER_PORTION = 0.10;
+          const EXIT_PORTION = 0.12;
+
+          if (p < ENTER_PORTION) {
+            const enterProgress = p / ENTER_PORTION;
+            scatterProgress = 0.2 * (1.0 - enterProgress);
+            opacity = 0.95;
+            contentOpacity = enterProgress;
+            contentY = (1.0 - enterProgress) * 25;
+          } else if (p > (1.0 - EXIT_PORTION)) {
+            const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
+            scatterProgress = Math.pow(exitProgress, 1.4);
+            opacity = 0.95;
+            contentOpacity = 1.0 - exitProgress;
+            contentY = -exitProgress * 20;
+          }
+
+          if (detailsRef.current) {
+            detailsRef.current.style.opacity = `${contentOpacity}`;
+            detailsRef.current.style.transform = `translateY(calc(-50% + ${contentY}px))`;
+          }
+
+          if (headerRef.current) {
+            headerRef.current.style.opacity = `${contentOpacity}`;
+            headerRef.current.style.transform = `translateY(${contentY * 0.5}px)`;
+          }
+
+          const member = TEAM_MEMBERS[idx];
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: { active: true, shape: member.shapeKey, opacity, scatterProgress, yOffset: 0 },
+            })
+          );
         },
       });
 
       stInstanceRef.current = st;
     }, sectionRef);
 
-    return () => ctx.revert();
+    return () => {
+      clearTimeout(timer);
+      ctx.revert();
+    };
   }, [updateActiveMember]);
 
   const handleSelectMember = (index: number) => {
@@ -204,19 +216,17 @@ export default function TeamSection() {
 
   return (
     <>
-      {/* Self-contained animations */}
       <style>{`
-        @keyframes float-slow {
-          0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-15px) rotate(15deg); }
-        }
-        @keyframes float-medium {
-          0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-10px) rotate(-15deg); }
-        }
-        @keyframes pulse-slow {
-          0%, 100% { opacity: 0.15; }
-          50% { opacity: 0.45; }
+        @media (max-width: 900px) {
+          .founders-right-panel {
+            right: 50% !important;
+            top: auto !important;
+            bottom: 4rem !important;
+            transform: translateX(50%) !important;
+            max-width: 90vw !important;
+            align-items: center !important;
+            text-align: center !important;
+          }
         }
       `}</style>
 
@@ -228,126 +238,21 @@ export default function TeamSection() {
           height: "100vh",
           width: "100%",
           overflow: "hidden",
-          backgroundColor: "#030306",
-          fontFamily: "'Outfit', sans-serif",
+          backgroundColor: "transparent",
+          fontFamily: "var(--font-sans, system-ui, sans-serif)",
           color: "#ffffff",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           alignItems: "center",
-          padding: "3.5rem 2rem",
+          padding: "3.5rem 2.5rem",
           boxSizing: "border-box",
-          zIndex: 5,
+          zIndex: 20,
         }}
       >
-        {/* Backdrop abstract floating vector shapes */}
+        {/* Clean Top Header (Initially opacity: 0 until pinned scroll enters) */}
         <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "radial-gradient(circle at center, rgba(14, 14, 22, 0.6) 0%, rgba(3, 3, 5, 0.95) 100%)",
-            zIndex: 0,
-            pointerEvents: "none",
-            overflow: "hidden",
-          }}
-        >
-          {/* Glowing 4-point Vector Star (Top Left) */}
-          <svg
-            style={{
-              position: "absolute",
-              top: "14%",
-              left: "12%",
-              width: "30px",
-              height: "30px",
-              animation: "float-slow 8s ease-in-out infinite, pulse-slow 4s ease-in-out infinite",
-              fill: "rgba(255,255,255,0.25)",
-              filter: "drop-shadow(0 0 8px rgba(255,255,255,0.15))",
-            }}
-            viewBox="0 0 24 24"
-          >
-            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z" />
-          </svg>
-
-          {/* Coordinate Asterisk (Top Right) */}
-          <svg
-            style={{
-              position: "absolute",
-              top: "18%",
-              right: "15%",
-              width: "16px",
-              height: "16px",
-              animation: "float-medium 6s ease-in-out infinite, pulse-slow 3s ease-in-out infinite",
-              stroke: "rgba(255,255,255,0.3)",
-              strokeWidth: "1.5",
-            }}
-            viewBox="0 0 24 24"
-          >
-            <line x1="12" y1="2" x2="12" y2="22" />
-            <line x1="2" y1="12" x2="22" y2="12" />
-            <line x1="5" y1="5" x2="19" y2="19" />
-            <line x1="5" y1="19" x2="19" y2="5" />
-          </svg>
-
-          {/* Thin orbital ring (Bottom Left) */}
-          <div
-            style={{
-              position: "absolute",
-              bottom: "22%",
-              left: "8%",
-              width: "80px",
-              height: "80px",
-              border: "1px solid rgba(255,255,255,0.06)",
-              borderRadius: "50%",
-              animation: "float-slow 12s ease-in-out infinite",
-            }}
-          >
-            <div
-              style={{
-                position: "absolute",
-                top: "10%",
-                left: "10%",
-                width: "6px",
-                height: "6px",
-                background: "rgba(255,255,255,0.2)",
-                borderRadius: "50%",
-              }}
-            />
-          </div>
-
-          {/* Tiny glowing star (Bottom Right) */}
-          <svg
-            style={{
-              position: "absolute",
-              bottom: "16%",
-              right: "10%",
-              width: "20px",
-              height: "20px",
-              animation: "float-medium 10s ease-in-out infinite, pulse-slow 5s ease-in-out infinite",
-              fill: "rgba(255,255,255,0.2)",
-            }}
-            viewBox="0 0 24 24"
-          >
-            <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" />
-          </svg>
-
-          {/* Large subtle orbital circle in center */}
-          <div
-            style={{
-              position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: "550px",
-              height: "550px",
-              border: "1px dashed rgba(255,255,255,0.03)",
-              borderRadius: "50%",
-              pointerEvents: "none",
-            }}
-          />
-        </div>
-
-        {/* Top Header */}
-        <div
+          ref={headerRef}
           style={{
             display: "flex",
             justifyContent: "space-between",
@@ -356,222 +261,160 @@ export default function TeamSection() {
             maxWidth: "1200px",
             zIndex: 10,
             pointerEvents: "auto",
+            opacity: 0,
           }}
         >
           <span
             style={{
               fontSize: "0.85rem",
-              fontWeight: 300,
-              letterSpacing: "0.08em",
-              color: "rgba(255,255,255,0.45)",
-              textTransform: "lowercase",
+              fontWeight: 400,
+              letterSpacing: "0.1em",
+              color: "rgba(255, 255, 255, 0.45)",
+              textTransform: "uppercase",
             }}
           >
-            meet our team // arvex
-          </span>
-
-          <span
-            style={{
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              letterSpacing: "0.15em",
-              color: "#34d399",
-              background: "rgba(16, 185, 129, 0.08)",
-              border: "1px solid rgba(16, 185, 129, 0.2)",
-              padding: "0.3rem 0.8rem",
-              borderRadius: "20px",
-              fontFamily: "monospace",
-            }}
-          >
-            0{activeIdx + 1} / 0{TEAM_MEMBERS.length}
+            The Founders
           </span>
         </div>
 
-        {/* Center-Bottom Active Member Details */}
+        {/* Ultra-Clean Right Panel (Initially opacity: 0 until pinned scroll enters) */}
         <div
           ref={detailsRef}
+          className="founders-right-panel"
           style={{
-            textAlign: "center",
+            position: "absolute",
+            right: "8vw",
+            top: "50%",
+            transform: "translateY(-50%)",
+            width: "calc(100% - 16vw)",
+            maxWidth: "460px",
+            textAlign: "left",
             display: "flex",
             flexDirection: "column",
-            alignItems: "center",
-            gap: "0.2rem",
-            maxWidth: "520px",
-            margin: "auto 0",
+            alignItems: "flex-start",
+            gap: "0.3rem",
             zIndex: 10,
             userSelect: "none",
-            transform: "translateY(16vh)",
+            pointerEvents: "auto",
+            opacity: 0,
           }}
         >
+          {/* Role Tag */}
           <span
             style={{
-              fontSize: "0.75rem",
-              fontWeight: 400,
-              color: "rgba(255,255,255,0.45)",
-              letterSpacing: "0.12em",
-              textTransform: "lowercase",
+              fontSize: "0.8rem",
+              fontWeight: 500,
+              color: "#34d399",
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              marginBottom: "0.2rem",
             }}
           >
             {activeMember.role}
           </span>
+
+          {/* Founder Name */}
           <h2
             style={{
-              fontSize: "clamp(1.8rem, 4.5vw, 2.8rem)",
+              fontSize: "clamp(3rem, 6vw, 4.5rem)",
               fontWeight: 700,
               letterSpacing: "-0.02em",
-              textTransform: "lowercase",
-              margin: "0.1rem 0",
-              background: "linear-gradient(to right, #ffffff 30%, rgba(255,255,255,0.4) 100%)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
+              margin: "0 0 0.4rem 0",
+              color: "#ffffff",
+              lineHeight: 1.05,
             }}
           >
             {activeMember.name}
           </h2>
+
+          {/* Tagline */}
           <span
             style={{
-              fontSize: "0.8rem",
-              fontWeight: 300,
-              color: "rgba(255,255,255,0.35)",
-              letterSpacing: "0.04em",
-              textTransform: "lowercase",
-              marginBottom: "0.8rem",
+              fontSize: "0.95rem",
+              fontWeight: 400,
+              color: "rgba(255, 255, 255, 0.7)",
+              marginBottom: "1.2rem",
             }}
           >
-            // {activeMember.tagline}
+            {activeMember.tagline}
           </span>
+
+          {/* Bio Description */}
           <p
             style={{
-              fontSize: "0.95rem",
-              color: "#9ca3af",
-              lineHeight: "1.6",
-              margin: 0,
+              fontSize: "1.05rem",
+              color: "rgba(255, 255, 255, 0.55)",
+              lineHeight: "1.7",
+              margin: "0 0 2rem 0",
               fontWeight: 400,
             }}
           >
             {activeMember.description}
           </p>
 
-          <button
-            onClick={handleToggleMode}
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.08)",
-              borderRadius: "20px",
-              color: "rgba(255,255,255,0.6)",
-              padding: "0.4rem 1rem",
-              fontSize: "0.75rem",
-              fontWeight: 500,
-              cursor: "pointer",
-              transition: "all 0.3s ease",
-              marginTop: "1.5rem",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              pointerEvents: "auto",
-              fontFamily: "inherit",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.08)";
-              e.currentTarget.style.color = "#ffffff";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "rgba(255,255,255,0.04)";
-              e.currentTarget.style.color = "rgba(255,255,255,0.6)";
-            }}
-          >
-            <span
-              style={{
-                width: "6px",
-                height: "6px",
-                borderRadius: "50%",
-                background: isFilledMode ? "#10b981" : "#6b7280",
-                boxShadow: isFilledMode ? "0 0 8px #10b981" : "none",
-                transition: "all 0.3s ease",
-              }}
-            />
-            {isFilledMode ? "mode: filled" : "mode: outline"}
-          </button>
-        </div>
-
-        {/* Bottom Horizontal Member Selector Dock */}
-        <div
-          style={{
-            width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "0.4rem",
-            zIndex: 10,
-            pointerEvents: "auto",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "2.5rem",
-              padding: "0.8rem 2rem",
-            }}
-          >
+          {/* Elegant Pill Buttons */}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.8rem", flexWrap: "wrap" }}>
             {TEAM_MEMBERS.map((member, index) => {
               const isActive = activeIdx === index;
-              const nameLabel = member.name.split(" ")[0].toLowerCase();
-
               return (
-                <div
+                <button
                   key={index}
+                  onClick={() => handleSelectMember(index)}
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    position: "relative",
+                    background: isActive ? "rgba(255, 255, 255, 0.12)" : "transparent",
+                    border: isActive ? "1px solid rgba(255, 255, 255, 0.4)" : "1px solid rgba(255, 255, 255, 0.15)",
+                    borderRadius: "30px",
+                    color: isActive ? "#ffffff" : "rgba(255, 255, 255, 0.5)",
+                    padding: "0.55rem 1.4rem",
+                    fontSize: "0.85rem",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    transition: "all 0.3s ease",
+                    fontFamily: "inherit",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isActive) {
+                      e.currentTarget.style.color = "#ffffff";
+                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.3)";
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isActive) {
+                      e.currentTarget.style.color = "rgba(255, 255, 255, 0.5)";
+                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.15)";
+                    }
                   }}
                 >
-                  <button
-                    onClick={() => handleSelectMember(index)}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "#ffffff",
-                      opacity: isActive ? 1.0 : 0.35,
-                      padding: "0.5rem 0",
-                      fontSize: "0.95rem",
-                      fontWeight: isActive ? 500 : 400,
-                      letterSpacing: "0.05em",
-                      cursor: "pointer",
-                      fontFamily: "inherit",
-                      transition: "opacity 0.4s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isActive) {
-                        e.currentTarget.style.opacity = "0.75";
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isActive) {
-                        e.currentTarget.style.opacity = "0.35";
-                      }
-                    }}
-                  >
-                    {nameLabel}
-                  </button>
-
-                  {/* Active underline bar */}
-                  <div
-                    style={{
-                      position: "absolute",
-                      bottom: 0,
-                      width: isActive ? "16px" : "0px",
-                      height: "1px",
-                      backgroundColor: "#ffffff",
-                      boxShadow: "0 0 6px rgba(255,255,255,0.8)",
-                      transition: "width 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
-                    }}
-                  />
-                </div>
+                  {member.name}
+                </button>
               );
             })}
+
+            <button
+              onClick={handleToggleMode}
+              style={{
+                background: "transparent",
+                border: "1px solid rgba(255, 255, 255, 0.15)",
+                borderRadius: "30px",
+                color: "rgba(255, 255, 255, 0.5)",
+                padding: "0.55rem 1.2rem",
+                fontSize: "0.85rem",
+                fontWeight: 400,
+                cursor: "pointer",
+                transition: "all 0.3s ease",
+                fontFamily: "inherit",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = "#ffffff";
+                e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.3)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "rgba(255, 255, 255, 0.5)";
+                e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.15)";
+              }}
+            >
+              {isFilledMode ? "Filled" : "Outline"}
+            </button>
           </div>
         </div>
       </section>
