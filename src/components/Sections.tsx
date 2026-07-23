@@ -467,16 +467,16 @@ export const Works = ({
       // 1.5 Transition to Dark Theme only when sliding out to Apps
       // This ensures the website section remains white/light, and only fades to dark when transitioning to Apps
       const slideOutStart = 1.0;
-      const slideOutDuration = 0.5;
+      const slideOutDuration = 0.35;
       const darkThemeObj = { progress: 0 };
       tl.to(darkThemeObj, {
         progress: 1,
-        ease: "power2.inOut",
+        ease: "power1.inOut",
         duration: slideOutDuration,
         onUpdate: () => {
           window.dispatchEvent(new CustomEvent("dark-progress", { detail: darkThemeObj.progress }));
           
-          if (darkThemeObj.progress > 0.22) {
+          if (darkThemeObj.progress > 0.2) {
             document.documentElement.classList.add("dark-theme");
           } else {
             document.documentElement.classList.remove("dark-theme");
@@ -491,8 +491,8 @@ export const Works = ({
         tl.fromTo(
           watermarkChars,
           { yPercent: 100 },
-          { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.05 },
-          slideOutStart + 0.25
+          { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.04 },
+          slideOutStart + 0.15
         );
       }
 
@@ -513,9 +513,9 @@ export const Works = ({
         }, 0.25);
       }
 
-      // Slide-out phase: From 1.0 to 1.5 in the timeline
+      // Slide-out phase: From 1.0 to 1.35 in the timeline
       
-      // 0. Fade out the category/description text container fast
+      // 0. Fade out the category/description text container smoothly
       if (descContainerRef.current) {
         tl.to(descContainerRef.current, {
           opacity: 0,
@@ -524,21 +524,21 @@ export const Works = ({
         }, slideOutStart);
       }
 
-      // 1. Slide the website window (horizontalRef) to the left completely off-screen with acceleration
+      // 1. Slide the website window (horizontalRef) to the left completely off-screen with smooth speed
       tl.to(horizontalRef.current, {
         x: () => {
           if (!horizontalRef.current) return 0;
           return -(horizontalRef.current.scrollWidth + window.innerWidth);
         },
-        ease: "power2.in",
+        ease: "power1.inOut",
         duration: slideOutDuration,
       }, slideOutStart);
 
-      // 3. Slide the website watermark (bgWebsiteRef) to the left with acceleration
+      // 3. Slide the website watermark (bgWebsiteRef) to the left with smooth speed
       if (bgWebsiteRef.current) {
         tl.to(bgWebsiteRef.current, {
           x: "-100vw",
-          ease: "power2.in",
+          ease: "power1.inOut",
           duration: slideOutDuration,
         }, slideOutStart);
       }
@@ -1053,25 +1053,107 @@ export const Apps = ({
             const p = self.progress;
             progressRef.current = p; // Store active scroll progress
             
-            // 1. Fade out copy text container as we transition to Home screen (0.62 to 0.70)
-            if (textRef.current) {
-              if (p >= 0.62) {
-                const fadeP = Math.min(1.0, (p - 0.62) / 0.08);
-                textRef.current.style.opacity = (1 - fadeP).toString();
-                textRef.current.style.transform = `translateY(calc(-50% - ${fadeP * 30}px))`;
-              } else {
+            const zoomStart = 0.62;
+            if (p >= zoomStart) {
+              // exitP goes 0 -> 1 smoothly between 0.62 and 0.85 (in parallel with phone zoom)
+              const exitP = Math.min(1.0, (p - zoomStart) / 0.23);
+
+              // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
+              const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+              watermarkChars.forEach((el, idx) => {
+                const charDelay = idx * 0.08;
+                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              });
+
+              // Maintain full container opacity (no container flat fade out!)
+              if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
+              if (textRef.current) {
                 textRef.current.style.opacity = "1";
                 textRef.current.style.transform = "translateY(-50%)";
               }
-            }
-            // 2. Hide bgAppsRef watermark text
-            if (bgAppsRef.current) {
-              if (p >= 0.62) {
-                const fadeP = Math.min(1.0, (p - 0.62) / 0.08);
-                bgAppsRef.current.style.opacity = (0.85 * (1 - fadeP)).toString();
-              } else {
-                bgAppsRef.current.style.opacity = "0.85";
+
+              // 2. Subheader & heading chars slide down yPercent 0 -> 100
+              const activeAppKey = renderedAppRef.current;
+              const subHeaderChars = document.querySelectorAll(`.subheader-${activeAppKey} .char-inner`);
+              subHeaderChars.forEach((el, idx) => {
+                const charDelay = idx * 0.015;
+                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              });
+
+              const headingChars = document.querySelectorAll(`.heading-${activeAppKey} .char-inner`);
+              headingChars.forEach((el, idx) => {
+                const charDelay = 0.04 + idx * 0.015;
+                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              });
+
+              // 3. Paragraph glitch chars: opacity 1 -> 0 with staggered glitch timing
+              const paragraphChars = document.querySelectorAll(`.paragraph-${activeAppKey} .char-glitch`);
+              paragraphChars.forEach((el, idx) => {
+                const staggerOffset = (((idx * 7) % 20) / 20) * 0.25;
+                const charP = Math.max(0, Math.min(1, (exitP - staggerOffset) / (1 - staggerOffset)));
+                (el as HTMLElement).style.opacity = (1 - charP).toString();
+              });
+
+              // 4. App card title & desc chars slide down yPercent 0 -> 100, cards fade
+              const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+              cardTitles?.forEach((el, idx) => {
+                const charDelay = 0.08 + idx * 0.01;
+                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              });
+
+              const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+              cardDescs?.forEach((el, idx) => {
+                const charDelay = 0.10 + idx * 0.008;
+                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              });
+
+              const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+              appCards?.forEach((el) => {
+                const cardP = Math.max(0, Math.min(1, exitP / 0.8));
+                (el as HTMLElement).style.opacity = (1 - cardP).toString();
+              });
+            } else {
+              // Reset all transforms when scrolling back before zoom phase (< 0.62)
+              const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+              watermarkChars.forEach((el) => {
+                (el as HTMLElement).style.transform = "translateY(0%)";
+              });
+              if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
+              if (textRef.current) {
+                textRef.current.style.opacity = "1";
+                textRef.current.style.transform = "translateY(-50%)";
               }
+
+              const activeAppKey = renderedAppRef.current;
+              const subHeaderChars = document.querySelectorAll(`.subheader-${activeAppKey} .char-inner`);
+              subHeaderChars.forEach((el) => {
+                (el as HTMLElement).style.transform = "translateY(0%)";
+              });
+              const headingChars = document.querySelectorAll(`.heading-${activeAppKey} .char-inner`);
+              headingChars.forEach((el) => {
+                (el as HTMLElement).style.transform = "translateY(0%)";
+              });
+              const paragraphChars = document.querySelectorAll(`.paragraph-${activeAppKey} .char-glitch`);
+              paragraphChars.forEach((el) => {
+                (el as HTMLElement).style.opacity = "1";
+              });
+              const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
+              cardTitles?.forEach((el) => {
+                (el as HTMLElement).style.transform = "translateY(0%)";
+              });
+              const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+              cardDescs?.forEach((el) => {
+                (el as HTMLElement).style.transform = "translateY(0%)";
+              });
+              const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
+              appCards?.forEach((el) => {
+                (el as HTMLElement).style.opacity = "1";
+              });
             }
           }
         },

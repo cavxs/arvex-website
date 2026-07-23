@@ -8,24 +8,26 @@ interface GlyphFlyweights {
   bgOne: HTMLCanvasElement;
   algoZero: HTMLCanvasElement;
   algoOne: HTMLCanvasElement;
+  algoZeroAccent: HTMLCanvasElement;
+  algoOneAccent: HTMLCanvasElement;
   size: number;
 }
 
 const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   const size = Math.ceil(fontSize * 1.8);
 
-  const makeSprite = (char: string, color: string, glow: boolean): HTMLCanvasElement => {
+  const makeSprite = (char: string, color: string, glowColor?: string, blur = 0): HTMLCanvasElement => {
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      ctx.font = `900 ${fontSize}px monospace`;
+      ctx.font = `900 ${fontSize}px monospace, 'Courier New', monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      if (glow) {
-        ctx.shadowColor = "#10b981";
-        ctx.shadowBlur = 6;
+      if (glowColor && blur > 0) {
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = blur;
       }
       ctx.fillStyle = color;
       ctx.fillText(char, size / 2, size / 2);
@@ -34,10 +36,12 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   };
 
   return {
-    bgZero: makeSprite("0", "rgba(16, 185, 129, 0.35)", false),
-    bgOne: makeSprite("1", "rgba(16, 185, 129, 0.35)", false),
-    algoZero: makeSprite("0", "#e2e8f0", true),
-    algoOne: makeSprite("1", "#e2e8f0", true),
+    bgZero: makeSprite("0", "rgba(16, 185, 129, 0.2)", undefined, 0),
+    bgOne: makeSprite("1", "rgba(16, 185, 129, 0.2)", undefined, 0),
+    algoZero: makeSprite("0", "#ffffff", "rgba(16, 185, 129, 0.35)", 1.5),
+    algoOne: makeSprite("1", "#ffffff", "rgba(16, 185, 129, 0.35)", 1.5),
+    algoZeroAccent: makeSprite("0", "#e2e8f0", "rgba(52, 211, 153, 0.4)", 2),
+    algoOneAccent: makeSprite("1", "#e2e8f0", "rgba(52, 211, 153, 0.4)", 2),
     size,
   };
 };
@@ -47,6 +51,7 @@ interface GridCell {
   x: number;
   y: number;
   currentChar: "0" | "1";
+  isAccent: boolean;
   flipSpeed: number;
   timer: number;
 }
@@ -81,41 +86,38 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     const initGrid = () => {
       const isMobile = width < 768;
-      const fontSize = isMobile ? 9 : 11;
-      const cellW = isMobile ? 10 : 12;
-      const cellH = isMobile ? 12 : 14;
+      const fontSize = isMobile ? 8 : 10;
+      const cellW = isMobile ? 7 : 9;
+      const cellH = isMobile ? 9 : 11;
 
       // 1. Create Flyweight Shared Glyphs
       flyweightsRef.current = createGlyphFlyweights(fontSize);
 
-      // 2. Build ALGORITHMS Mask Canvas with explicit letter-by-letter tracking gaps
+      // 2. Build ALGORITHMS Mask Canvas for crisp typography
       const maskCanvas = document.createElement("canvas");
       maskCanvas.width = width;
       maskCanvas.height = height;
       const maskCtx = maskCanvas.getContext("2d");
 
       if (maskCtx) {
-        const algoFontSize = isMobile ? Math.floor(width * 0.08) : Math.floor(width * 0.055);
-        maskCtx.font = `900 ${algoFontSize}px 'Impact', 'Arial Black', 'Trebuchet MS', sans-serif`;
-        maskCtx.textAlign = "center";
-        maskCtx.textBaseline = "middle";
         maskCtx.fillStyle = "#ffffff";
+        maskCtx.textBaseline = "middle";
+        maskCtx.textAlign = "center";
 
-        const letters = ["A", "L", "G", "O", "R", "I", "T", "H", "M", "S"];
-        const letterWidths = letters.map((l) => maskCtx.measureText(l).width);
-        const totalLettersWidth = letterWidths.reduce((a, b) => a + b, 0);
-        const gap = algoFontSize * 0.32; // Crisp separation between individual letter blocks
-        const totalWidth = totalLettersWidth + gap * (letters.length - 1);
+        let algoFontSize = isMobile ? Math.floor(width * 0.12) : Math.floor(width * 0.095);
+        const fontStack = `'Inter', 'Outfit', 'Montserrat', 'Arial Black', system-ui, sans-serif`;
+        maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
 
-        let currentX = (width - totalWidth) / 2;
-        const centerY = height / 2;
-
-        for (let i = 0; i < letters.length; i++) {
-          const char = letters[i];
-          const w = letterWidths[i];
-          maskCtx.fillText(char, currentX + w / 2, centerY);
-          currentX += w + gap;
+        // Scale font to fill ~84% of container width smoothly
+        const targetWidth = width * (isMobile ? 0.88 : 0.84);
+        const measured = maskCtx.measureText("ALGORITHMS").width;
+        if (measured > 0) {
+          const scaleFactor = targetWidth / measured;
+          algoFontSize = Math.floor(algoFontSize * scaleFactor);
+          maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
         }
+
+        maskCtx.fillText("ALGORITHMS", width / 2, height / 2);
       }
 
       const maskData = maskCtx ? maskCtx.getImageData(0, 0, width, height).data : null;
@@ -143,6 +145,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             x: cx,
             y: cy,
             currentChar: Math.random() > 0.5 ? "1" : "0",
+            isAccent: Math.random() < 0.15,
             flipSpeed: Math.floor(Math.random() * 4) + 2,
             timer: Math.floor(Math.random() * 4),
           };
@@ -150,7 +153,10 @@ export const MatrixBinaryCanvas: React.FC = () => {
           if (isAlgo) {
             algoCells.push(cell);
           } else {
-            bgCells.push(cell);
+            // Keep a subset of background cells for subtle matrix ambiance
+            if (Math.random() < 0.35) {
+              bgCells.push(cell);
+            }
           }
         }
       }
@@ -171,7 +177,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     let wasActive = false;
 
-    // Render loop powered by Flyweight GPU sprite blitting & 100% scroll-driven transition
+    // Render loop powered by Flyweight GPU sprite blitting
     const render = () => {
       const progress = matrixProgressRef.current;
 
@@ -193,7 +199,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
         return;
       }
 
-      // Active hacking flip update for EVERY SINGLE NUMBER on the screen
+      // Active hacking flip update
       const bgCells = bgCellsRef.current;
       const algoCells = algoCellsRef.current;
 
@@ -206,15 +212,37 @@ export const MatrixBinaryCanvas: React.FC = () => {
         }
       }
 
-      // Render ONLY the ALGORITHMS Numberified (01) Text Typography
+      for (let i = 0; i < bgCells.length; i++) {
+        const cell = bgCells[i];
+        cell.timer++;
+        if (cell.timer >= cell.flipSpeed * 2) {
+          cell.currentChar = Math.random() > 0.5 ? "1" : "0";
+          cell.timer = 0;
+        }
+      }
+
       const algoOpacity = Math.min(1.0, progress * 2.5);
       const halfSize = flyweights.size / 2;
 
       if (algoOpacity > 0.005) {
+        // 1. Draw subtle background matrix ambiance
+        ctx.globalAlpha = algoOpacity * 0.25;
+        for (let i = 0; i < bgCells.length; i++) {
+          const cell = bgCells[i];
+          const sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
+          ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
+        }
+
+        // 2. Draw prominent glowing ALGORITHMS text matrix
         ctx.globalAlpha = algoOpacity;
         for (let i = 0; i < algoCells.length; i++) {
           const cell = algoCells[i];
-          const sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
+          let sprite: HTMLCanvasElement;
+          if (cell.isAccent) {
+            sprite = cell.currentChar === "0" ? flyweights.algoZeroAccent : flyweights.algoOneAccent;
+          } else {
+            sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
+          }
           ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
         }
       }

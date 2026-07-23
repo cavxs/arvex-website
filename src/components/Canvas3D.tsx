@@ -894,10 +894,10 @@ const PhoneHTML = () => {
         const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
 
         // 1. Entry Phase
-        // Delay phone entrance during darkProgress until websites clear off-screen (~0.22)
+        // Smooth phone entrance starting right as websites slide past (~0.12)
         const phoneDarkEntry = Math.min(
           1.0,
-          Math.max(0.0, (darkProgress - 0.22) / 0.78),
+          Math.max(0.0, (darkProgress - 0.12) / 0.88),
         );
         const entryProgress = Math.min(
           1.0,
@@ -905,8 +905,8 @@ const PhoneHTML = () => {
         );
         const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-        // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.70)
-        const zoomProgress = progress > 0.70 ? (progress - 0.70) / 0.30 : 0.0;
+        // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
+        const zoomProgress = progress > 0.62 ? (progress - 0.62) / 0.38 : 0.0;
         const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
         // Translation
@@ -1013,9 +1013,9 @@ const PhoneHTML = () => {
         }
 
         // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
-        const shaderZoomP = progress > 0.70 ? zoomProgress : 0.0;
+        const shaderZoomP = progress > 0.62 ? zoomProgress : 0.0;
         const shaderMatrixP =
-          progress > 0.70 && zoomProgress > 0.90
+          progress > 0.62 && zoomProgress > 0.90
             ? (zoomProgress - 0.90) / 0.10
             : 0.0;
 
