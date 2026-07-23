@@ -1,87 +1,129 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 
-export default function Loader({ ready, onComplete }: { ready: boolean; onComplete: () => void }) {
+export default function Loader({
+  ready,
+  onComplete,
+}: {
+  ready: boolean;
+  onComplete: () => void;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const logoWrapperRef = useRef<HTMLDivElement>(null);
-  const logoRef = useRef<HTMLHeadingElement>(null);
+  const logoGrayRef = useRef<HTMLHeadingElement>(null);
+  const logoWhiteRef = useRef<HTMLHeadingElement>(null);
+  const percentRef = useRef<HTMLDivElement>(null);
 
+  const [progress, setProgress] = useState(0);
+  const progressValRef = useRef(0);
+  const targetProgressRef = useRef(15);
   const readyRef = useRef(ready);
-  const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const splashStartedRef = useRef(false);
 
   useEffect(() => {
     readyRef.current = ready;
-    if (ready && tlRef.current && tlRef.current.paused()) {
-      tlRef.current.play();
+    if (ready) {
+      targetProgressRef.current = 100;
     }
   }, [ready]);
 
   useEffect(() => {
-    // Disable scrolling during intro
+    const handleLoadingProgress = (e: Event) => {
+      const p = (e as CustomEvent).detail;
+      if (typeof p === "number") {
+        targetProgressRef.current = Math.max(targetProgressRef.current, p);
+      }
+    };
+    window.addEventListener("loading-progress", handleLoadingProgress);
+    return () => {
+      window.removeEventListener("loading-progress", handleLoadingProgress);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Disable scrolling during intro loading
     document.body.style.overflow = "hidden";
 
-    // 1. Initialize positions with GSAP
-    gsap.set(logoWrapperRef.current, {
-      left: "50%",
-      top: "50%",
-      xPercent: -50,
-      yPercent: -50,
-      overflow: "hidden",
-    });
-    gsap.set(logoRef.current, {
-      yPercent: 110, // Shift down completely hidden
-    });
-
-    const tl = gsap.timeline();
-    tlRef.current = tl;
-
-    // Phase 1: Wait 0.6 seconds on a completely blank black screen, then slide up the logo
-    tl.to(
-      logoRef.current,
-      {
-        yPercent: 0,
-        duration: 0.8,
-        ease: "expo.out",
-      },
-      "+=0.6",
-    ); // cinematic starting delay
-
-    // Disable overflow clipping immediately after reveal so font scaling won't clip
-    tl.set(logoWrapperRef.current, { overflow: "visible" });
-
-    // Phase 2: Logo shifts to its final top-center display position
-    tl.to(
-      logoWrapperRef.current,
-      {
-        left: "50vw",
-        top: "30vh",
+    // Set initial center layout
+    if (logoWrapperRef.current) {
+      gsap.set(logoWrapperRef.current, {
+        left: "50%",
+        top: "50%",
         xPercent: -50,
         yPercent: -50,
-        duration: 0.95,
-        ease: "expo.inOut",
-      },
-      "+=0.4", // delay before shifting
-    );
+      });
+    }
+
+    let animId: number;
+
+    const updateProgress = () => {
+      const target = targetProgressRef.current;
+      const current = progressValRef.current;
+
+      if (current < target) {
+        // Continuous smooth interpolation matching real loading progress
+        const diff = target - current;
+        const step = Math.max(0.4, diff * 0.08);
+        progressValRef.current = Math.min(target, current + step);
+        setProgress(Math.floor(progressValRef.current));
+      }
+
+      // ONLY start splash sequence when progress reaches 100% AND canvas is ready
+      if (
+        progressValRef.current >= 99.5 &&
+        readyRef.current &&
+        !splashStartedRef.current
+      ) {
+        progressValRef.current = 100;
+        setProgress(100);
+        splashStartedRef.current = true;
+        triggerSplashSequence();
+      } else {
+        animId = requestAnimationFrame(updateProgress);
+      }
+    };
+
+    animId = requestAnimationFrame(updateProgress);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  const triggerSplashSequence = () => {
+    const tl = gsap.timeline();
+
+    // 1. Fade out percentage text softly
+    tl.to(percentRef.current, {
+      opacity: 0,
+      y: 10,
+      duration: 0.35,
+      ease: "power2.out",
+    });
+
+    // 2. Expand & shift logo to final splash position
+    tl.to(logoWrapperRef.current, {
+      left: "50vw",
+      top: "30vh",
+      xPercent: -50,
+      yPercent: -50,
+      duration: 0.95,
+      ease: "expo.inOut",
+    });
 
     tl.to(
-      logoRef.current,
+      [logoGrayRef.current, logoWhiteRef.current],
       {
         fontSize: "24vw",
         duration: 0.95,
         ease: "expo.inOut",
       },
-      "<", // run simultaneously with shift
+      "<"
     );
 
-    // Pause checkpoint: Wait until the canvas dispatches the canvas-ready event
-    tl.add(() => {
-      if (!readyRef.current) {
-        tl.pause();
-      }
-    });
-
-    // Phase 3: Curtain slides up (reveals bottom first)
+    // 3. Slide up dark curtain
     tl.to(
       containerRef.current,
       {
@@ -93,13 +135,9 @@ export default function Loader({ ready, onComplete }: { ready: boolean; onComple
           onComplete();
         },
       },
-      "-=0.25", // overlaps with end of shift
+      "-=0.25"
     );
-
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [onComplete]);
+  };
 
   return (
     <div
@@ -119,30 +157,83 @@ export default function Loader({ ready, onComplete }: { ready: boolean; onComple
         ref={logoWrapperRef}
         style={{
           position: "fixed",
-          padding: "0.3em 0.15em", // prevents edge clipping
+          left: "50%",
+          top: "50%",
+          transform: "translate(-50%, -50%)",
+          padding: "0.3em 0.15em",
           whiteSpace: "nowrap",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          pointerEvents: "none",
         }}
       >
-        <h1
-          ref={logoRef}
+        <div style={{ position: "relative", display: "inline-block" }}>
+          {/* Base Grayed-Out Text */}
+          <h1
+            ref={logoGrayRef}
+            style={{
+              margin: 0,
+              padding: 0,
+              color: "rgba(255, 255, 255, 0.18)",
+              fontFamily: "'Inter Custom', sans-serif",
+              fontWeight: 900,
+              fontSize: "10vw",
+              letterSpacing: "0.05em",
+              textTransform: "uppercase",
+              lineHeight: 1.1,
+              whiteSpace: "nowrap",
+              fontOpticalSizing: "auto",
+              display: "block",
+              userSelect: "none",
+            }}
+          >
+            ARVEX
+          </h1>
+
+          {/* Overlaid White Text (Fills from bottom to top) */}
+          <h1
+            ref={logoWhiteRef}
+            style={{
+              position: "absolute",
+              inset: 0,
+              margin: 0,
+              padding: 0,
+              color: "#ffffff",
+              fontFamily: "'Inter Custom', sans-serif",
+              fontWeight: 900,
+              fontSize: "10vw",
+              letterSpacing: "0.05em",
+              textTransform: "uppercase",
+              lineHeight: 1.1,
+              whiteSpace: "nowrap",
+              fontOpticalSizing: "auto",
+              display: "block",
+              userSelect: "none",
+              clipPath: `inset(${Math.max(0, 100 - progress)}% 0% 0% 0%)`,
+              transition: "clip-path 0.05s linear",
+            }}
+          >
+            ARVEX
+          </h1>
+        </div>
+
+        {/* Live Percentage Counter */}
+        <div
+          ref={percentRef}
           style={{
-            margin: 0,
-            padding: 0,
-            color: "#ffffff",
+            marginTop: "1.5rem",
+            fontSize: "1.1rem",
+            fontWeight: 600,
             fontFamily: "'Inter Custom', sans-serif",
-            fontWeight: 900,
-            fontSize: "10vw",
-            letterSpacing: "0.05em",
-            textTransform: "uppercase",
-            lineHeight: 1.1,
-            pointerEvents: "none",
-            whiteSpace: "nowrap",
-            fontOpticalSizing: "auto",
-            display: "block",
+            letterSpacing: "0.25em",
+            color: "rgba(255, 255, 255, 0.7)",
+            fontVariantNumeric: "tabular-nums",
+            textAlign: "center",
           }}
         >
-          ARVEX
-        </h1>
+          {progress}%
+        </div>
       </div>
     </div>
   );
