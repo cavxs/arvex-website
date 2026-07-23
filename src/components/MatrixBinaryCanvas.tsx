@@ -14,7 +14,7 @@ interface GlyphFlyweights {
 }
 
 const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
-  const size = Math.ceil(fontSize * 1.8);
+  const size = Math.ceil(fontSize * 3.0);
 
   const makeSprite = (char: string, color: string, glowColor?: string, blur = 0): HTMLCanvasElement => {
     const canvas = document.createElement("canvas");
@@ -28,7 +28,11 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
       if (glowColor && blur > 0) {
         ctx.shadowColor = glowColor;
         ctx.shadowBlur = blur;
+        ctx.fillStyle = glowColor;
+        ctx.fillText(char, size / 2, size / 2);
+        ctx.fillText(char, size / 2, size / 2);
       }
+      ctx.shadowBlur = 0;
       ctx.fillStyle = color;
       ctx.fillText(char, size / 2, size / 2);
     }
@@ -36,17 +40,16 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   };
 
   return {
-    bgZero: makeSprite("0", "rgba(16, 185, 129, 0.2)", undefined, 0),
-    bgOne: makeSprite("1", "rgba(16, 185, 129, 0.2)", undefined, 0),
-    algoZero: makeSprite("0", "#ffffff", "rgba(16, 185, 129, 0.35)", 1.5),
-    algoOne: makeSprite("1", "#ffffff", "rgba(16, 185, 129, 0.35)", 1.5),
-    algoZeroAccent: makeSprite("0", "#e2e8f0", "rgba(52, 211, 153, 0.4)", 2),
-    algoOneAccent: makeSprite("1", "#e2e8f0", "rgba(52, 211, 153, 0.4)", 2),
+    bgZero: makeSprite("0", "rgba(52, 211, 153, 0.45)", undefined, 0),
+    bgOne: makeSprite("1", "rgba(52, 211, 153, 0.45)", undefined, 0),
+    algoZero: makeSprite("0", "#ffffff", "#10b981", 12),
+    algoOne: makeSprite("1", "#ffffff", "#10b981", 12),
+    algoZeroAccent: makeSprite("0", "#f0fdf4", "#34d399", 16),
+    algoOneAccent: makeSprite("1", "#e0f2fe", "#38bdf8", 16),
     size,
   };
 };
 
-// Global Flyweight Cache for Intrinsic Shared Glyph Sprites
 const flyweightCache = new Map<number, GlyphFlyweights>();
 
 const getGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
@@ -58,11 +61,21 @@ const getGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   return flyweights;
 };
 
-// Extrinsic State: Individual Grid Cell Instance with Active Binary Scramble
+const STAGES_DATA = [
+  { title: "ALGORITHMS", subtitle: "[ CONSTRAINT SATISFACTION & OPTIMIZATION ]" },
+  { title: "EMPLOYEE SCHEDULING", subtitle: "[ ROSTER SHIFT & LABOUR OPTIMIZER ]" },
+  { title: "FLIGHT & TRIP PLANNING", subtitle: "[ DYNAMIC ROUTE & LOGISTICS SOLVER ]" },
+  { title: "MARKET ANALYZER", subtitle: "[ REAL-TIME PREDICTIVE QUANT ENGINE ]" },
+];
+
+// Extrinsic State: Individual Grid Cell Instance with Multi-Target Masking
 interface GridCell {
   x: number;
   y: number;
   currentChar: "0" | "1";
+  threshold: number;
+  morphThreshold: number;
+  isTargetMasks: boolean[];
   isAccent: boolean;
   flipSpeed: number;
   timer: number;
@@ -71,6 +84,8 @@ interface GridCell {
 export const MatrixBinaryCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const matrixProgressRef = useRef(0);
+  const stageRef = useRef(0);
+  const stageProgressRef = useRef(0);
   const animFrameRef = useRef<number | null>(null);
   const flyweightsRef = useRef<GlyphFlyweights | null>(null);
   const bgCellsRef = useRef<GridCell[]>([]);
@@ -82,8 +97,18 @@ export const MatrixBinaryCanvas: React.FC = () => {
       matrixProgressRef.current = Math.max(0, Math.min(1, p));
     };
 
+    const handleStageChange = (e: Event) => {
+      const { stage, stageProgress } = (e as CustomEvent).detail;
+      stageRef.current = stage;
+      stageProgressRef.current = stageProgress ?? 0;
+    };
+
     window.addEventListener("matrix-progress", handleMatrixProgress);
-    return () => window.removeEventListener("matrix-progress", handleMatrixProgress);
+    window.addEventListener("matrix-stage-change", handleStageChange);
+    return () => {
+      window.removeEventListener("matrix-progress", handleMatrixProgress);
+      window.removeEventListener("matrix-stage-change", handleStageChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -102,42 +127,51 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const cellW = isMobile ? 7 : 9;
       const cellH = isMobile ? 9 : 11;
 
-      // 1. Retrieve Flyweight Shared Glyphs from Singleton Cache
       flyweightsRef.current = getGlyphFlyweights(fontSize);
 
-      // 2. Build ALGORITHMS Mask Canvas for crisp typography
-      const maskCanvas = document.createElement("canvas");
-      maskCanvas.width = width;
-      maskCanvas.height = height;
-      const maskCtx = maskCanvas.getContext("2d");
+      // Build 4 Dual-Layer Mask Canvases (Main Title + Subtitle Descriptor)
+      const maskDatas: (Uint8ClampedArray | null)[] = STAGES_DATA.map((item) => {
+        const maskCanvas = document.createElement("canvas");
+        maskCanvas.width = width;
+        maskCanvas.height = height;
+        const maskCtx = maskCanvas.getContext("2d");
+        if (!maskCtx) return null;
 
-      if (maskCtx) {
         maskCtx.fillStyle = "#ffffff";
         maskCtx.textBaseline = "middle";
         maskCtx.textAlign = "center";
 
-        let algoFontSize = isMobile ? Math.floor(width * 0.12) : Math.floor(width * 0.095);
         const fontStack = `'Inter', 'Outfit', 'Montserrat', 'Arial Black', system-ui, sans-serif`;
+
+        // 1. Main Title
+        let algoFontSize = isMobile ? Math.floor(width * 0.11) : Math.floor(width * 0.085);
         maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
 
-        // Scale font to fill ~84% of container width smoothly
-        const targetWidth = width * (isMobile ? 0.88 : 0.84);
-        const measured = maskCtx.measureText("ALGORITHMS").width;
+        const targetWidth = width * (isMobile ? 0.88 : 0.82);
+        const measured = maskCtx.measureText(item.title).width;
         if (measured > 0) {
           const scaleFactor = targetWidth / measured;
-          algoFontSize = Math.floor(algoFontSize * scaleFactor);
+          algoFontSize = Math.min(algoFontSize, Math.floor(algoFontSize * scaleFactor));
           maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
         }
 
-        maskCtx.fillText("ALGORITHMS", width / 2, height / 2);
-      }
+        const titleY = height / 2 - (isMobile ? 14 : 22);
+        maskCtx.fillText(item.title, width / 2, titleY);
 
-      const maskData = maskCtx ? maskCtx.getImageData(0, 0, width, height).data : null;
+        // 2. Subtitle Descriptor in binary monospace
+        const subFontSize = Math.max(isMobile ? 11 : 14, Math.floor(algoFontSize * 0.22));
+        maskCtx.font = `800 ${subFontSize}px monospace, 'Courier New', monospace`;
+        const subY = titleY + algoFontSize * 0.68 + (isMobile ? 14 : 22);
+        maskCtx.fillText(item.subtitle, width / 2, subY);
 
-      const checkMask = (x: number, y: number): boolean => {
-        if (!maskData || x < 0 || x >= width || y < 0 || y >= height) return false;
+        return maskCtx.getImageData(0, 0, width, height).data;
+      });
+
+      const checkMask = (maskIdx: number, x: number, y: number): boolean => {
+        const data = maskDatas[maskIdx];
+        if (!data || x < 0 || x >= width || y < 0 || y >= height) return false;
         const idx = (Math.floor(y) * width + Math.floor(x)) * 4;
-        return maskData[idx + 3] > 110;
+        return data[idx + 3] > 110;
       };
 
       const cols = Math.ceil(width / cellW);
@@ -146,28 +180,48 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const bgCells: GridCell[] = [];
       const algoCells: GridCell[] = [];
 
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const maxDist = Math.max(width * 0.45, 360);
+
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const cx = Math.floor(c * cellW + cellW / 2);
           const cy = Math.floor(r * cellH + cellH / 2);
 
-          const isAlgo = checkMask(cx, cy);
+          const isTargetMasks = STAGES_DATA.map((_, i) => checkMask(i, cx, cy));
+          const isAnyAlgo = isTargetMasks.some(Boolean);
 
-          const cell: GridCell = {
-            x: cx,
-            y: cy,
-            currentChar: Math.random() > 0.5 ? "1" : "0",
-            isAccent: Math.random() < 0.15,
-            flipSpeed: Math.floor(Math.random() * 4) + 2,
-            timer: Math.floor(Math.random() * 4),
-          };
-
-          if (isAlgo) {
-            algoCells.push(cell);
+          if (isAnyAlgo) {
+            const threshold = 0.05 + Math.random() * 0.8;
+            algoCells.push({
+              x: cx,
+              y: cy,
+              currentChar: Math.random() > 0.5 ? "1" : "0",
+              threshold,
+              morphThreshold: Math.random(),
+              isTargetMasks,
+              isAccent: Math.random() < 0.15,
+              flipSpeed: Math.floor(Math.random() * 3) + 2,
+              timer: Math.floor(Math.random() * 4),
+            });
           } else {
-            // Keep a subset of background cells for subtle matrix ambiance
-            if (Math.random() < 0.35) {
-              bgCells.push(cell);
+            if (Math.random() < 0.55) {
+              const dist = Math.hypot(cx - centerX, cy - centerY);
+              const distFactor = Math.min(1.0, dist / maxDist);
+              const bgThreshold = 0.35 + distFactor * 0.45;
+
+              bgCells.push({
+                x: cx,
+                y: cy,
+                currentChar: Math.random() > 0.5 ? "1" : "0",
+                threshold: bgThreshold,
+                morphThreshold: Math.random(),
+                isTargetMasks: [false, false, false, false],
+                isAccent: Math.random() < 0.15,
+                flipSpeed: Math.floor(Math.random() * 3) + 2,
+                timer: Math.floor(Math.random() * 4),
+              });
             }
           }
         }
@@ -189,9 +243,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     let wasActive = false;
 
-    // Render loop powered by Flyweight GPU sprite blitting
+    // Render loop powered by Flyweight GPU sprite blitting & text stage morphing
     const render = () => {
       const progress = matrixProgressRef.current;
+      const currentStage = Math.max(0, Math.min(3, stageRef.current));
+      const stageProgress = stageProgressRef.current;
 
       if (progress <= 0.01) {
         if (wasActive) {
@@ -211,51 +267,80 @@ export const MatrixBinaryCanvas: React.FC = () => {
         return;
       }
 
-      // Active hacking flip update
+      const halfSize = flyweights.size / 2;
       const bgCells = bgCellsRef.current;
       const algoCells = algoCellsRef.current;
 
-      for (let i = 0; i < algoCells.length; i++) {
-        const cell = algoCells[i];
-        cell.timer++;
-        if (cell.timer >= cell.flipSpeed) {
-          cell.currentChar = Math.random() > 0.5 ? "1" : "0";
-          cell.timer = 0;
-        }
-      }
+      const isMobile = width < 768;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const algoFontSize = isMobile ? Math.floor(width * 0.12) : Math.floor(width * 0.095);
+      const halfTextW = (width * (isMobile ? 0.88 : 0.84)) / 2;
+      const halfTextH = algoFontSize / 2;
+      const maxTextDist = Math.max(height * 0.45, 260);
 
+      // 1. Draw background matrix cells
       for (let i = 0; i < bgCells.length; i++) {
         const cell = bgCells[i];
-        cell.timer++;
-        if (cell.timer >= cell.flipSpeed * 2) {
-          cell.currentChar = Math.random() > 0.5 ? "1" : "0";
-          cell.timer = 0;
+        if (progress >= cell.threshold) {
+          cell.timer++;
+          if (cell.timer >= cell.flipSpeed * 2) {
+            cell.currentChar = Math.random() > 0.5 ? "1" : "0";
+            cell.timer = 0;
+          }
+
+          const dx = Math.max(0, Math.abs(cell.x - centerX) - halfTextW * 0.95);
+          const dy = Math.max(0, Math.abs(cell.y - centerY) - halfTextH * 1.2);
+          const distToText = Math.hypot(dx, dy);
+
+          const falloff = Math.max(0.15, 1.0 - distToText / maxTextDist);
+
+          const bgAlpha = Math.min(0.55, (progress - cell.threshold) * 3.0) * falloff;
+          if (bgAlpha > 0.01) {
+            ctx.globalAlpha = bgAlpha;
+            const sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
+            ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
+          }
         }
       }
 
-      const algoOpacity = Math.min(1.0, progress * 2.5);
-      const halfSize = flyweights.size / 2;
+      // 2. Active Stage Text Matrix Cells with Smooth Digital Scramble Morphing
+      for (let i = 0; i < algoCells.length; i++) {
+        const cell = algoCells[i];
+        const isActive = cell.isTargetMasks[currentStage];
 
-      if (algoOpacity > 0.005) {
-        // 1. Draw subtle background matrix ambiance
-        ctx.globalAlpha = algoOpacity * 0.25;
-        for (let i = 0; i < bgCells.length; i++) {
-          const cell = bgCells[i];
-          const sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
-          ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
-        }
+        if (isActive) {
+          if (progress >= cell.threshold) {
+            cell.timer++;
+            if (cell.timer >= cell.flipSpeed) {
+              cell.currentChar = Math.random() > 0.5 ? "1" : "0";
+              cell.timer = 0;
+            }
 
-        // 2. Draw prominent glowing ALGORITHMS text matrix
-        ctx.globalAlpha = algoOpacity;
-        for (let i = 0; i < algoCells.length; i++) {
-          const cell = algoCells[i];
-          let sprite: HTMLCanvasElement;
-          if (cell.isAccent) {
-            sprite = cell.currentChar === "0" ? flyweights.algoZeroAccent : flyweights.algoOneAccent;
-          } else {
-            sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
+            const entranceAlpha = Math.min(1.0, (progress - cell.threshold) / 0.05);
+            const morphAlpha = Math.min(1.0, (stageProgress + 0.1) / (0.15 + cell.morphThreshold * 0.25));
+            ctx.globalAlpha = entranceAlpha * morphAlpha;
+
+            let sprite: HTMLCanvasElement;
+            if (cell.isAccent) {
+              sprite = cell.currentChar === "0" ? flyweights.algoZeroAccent : flyweights.algoOneAccent;
+            } else {
+              sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
+            }
+            ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
           }
-          ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
+        } else {
+          const wasActiveInOther = cell.isTargetMasks.some((m, idx) => idx !== currentStage && m);
+          if (wasActiveInOther && progress >= cell.threshold * 0.8) {
+            cell.timer++;
+            if (cell.timer >= cell.flipSpeed * 2) {
+              cell.currentChar = Math.random() > 0.5 ? "1" : "0";
+              cell.timer = 0;
+            }
+            ctx.globalAlpha = 0.12;
+            const sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
+            ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
+          }
         }
       }
 
@@ -280,6 +365,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
         height: "100vh",
         pointerEvents: "none",
         zIndex: 7,
+        filter: "drop-shadow(0 0 8px #10b981) drop-shadow(0 0 22px rgba(16, 185, 129, 0.65))",
       }}
     />
   );

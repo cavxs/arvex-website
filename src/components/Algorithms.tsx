@@ -590,8 +590,9 @@ export const Algorithms = ({
           const p = self.progress;
           const tP = Math.min(1.0, p / 0.6);
 
-          // Broadcast matrix-progress for binary formation into ALGORITHMS text
-          const matrixP = 0.5 + tP * 0.5;
+          // Broadcast matrix-progress for binary formation into ALGORITHMS text (with black waiting scroll delay)
+          const delay = 0.60;
+          const matrixP = p > delay ? Math.min(1.0, (p - delay) / (1.0 - delay)) : 0.0;
           if (Math.abs(matrixP - lastMatrixP) > 0.01) {
             window.dispatchEvent(new CustomEvent("matrix-progress", { detail: matrixP }));
             lastMatrixP = matrixP;
@@ -633,6 +634,29 @@ export const Algorithms = ({
           const p = self.progress;
           updateCardTransforms(p);
 
+          // Compute current text stage (0: ALGORITHMS, 1: EMPLOYEE SCHEDULING, 2: FLIGHT & TRIP PLANNING, 3: MARKET ANALYZER)
+          let stage = 0;
+          let stageP = 0;
+          if (p < 0.22) {
+            stage = 0;
+            stageP = p / 0.22;
+          } else if (p < 0.48) {
+            stage = 1;
+            stageP = (p - 0.22) / 0.26;
+          } else if (p < 0.74) {
+            stage = 2;
+            stageP = (p - 0.48) / 0.26;
+          } else {
+            stage = 3;
+            stageP = (p - 0.74) / 0.26;
+          }
+
+          window.dispatchEvent(
+            new CustomEvent("matrix-stage-change", {
+              detail: { stage, stageProgress: stageP, totalProgress: p }
+            })
+          );
+
           // Keep matrix progress at 1.0 while pinned in ALGORITHMS
           if (lastMatrixP !== 1.0) {
             window.dispatchEvent(new CustomEvent("matrix-progress", { detail: 1.0 }));
@@ -644,13 +668,6 @@ export const Algorithms = ({
           if (lastMatrixMode !== !isOverloading) {
             window.dispatchEvent(new CustomEvent("matrix-mode", { detail: !isOverloading }));
             lastMatrixMode = !isOverloading;
-          }
-
-          // Set heading text directly to ALGORITHMS (no scroll scramble)
-          if (headingRef.current && p < 0.85) {
-            headingRef.current.textContent = "ALGORITHMS";
-            currentTextRef.current = "ALGORITHMS";
-            headingRef.current.style.opacity = "1";
           }
 
           // Trigger power overload collapse sequence at top-end scroll progress

@@ -1023,9 +1023,6 @@ const PhoneHTML = () => {
             detail: { zoom: shaderZoomP, matrix: shaderMatrixP },
           })
         );
-        window.dispatchEvent(
-          new CustomEvent("matrix-progress", { detail: shaderMatrixP })
-        );
       }
 
       animId = requestAnimationFrame(update);
