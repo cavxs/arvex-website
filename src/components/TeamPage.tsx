@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import gsap from "gsap";
+import ScrollTrigger from "gsap/dist/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface TeamMember {
   name: string;
@@ -49,24 +52,45 @@ const TEAM_MEMBERS: TeamMember[] = [
   },
 ];
 
-export default function TeamPage() {
-  const [isVisible, setIsVisible] = useState(false);
+export default function TeamSection() {
   const [activeIdx, setActiveIdx] = useState<number>(0);
   const [isFilledMode, setIsFilledMode] = useState(false);
+
+  const activeIdxRef = useRef<number>(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const stInstanceRef = useRef<ScrollTrigger | null>(null);
 
   const handleToggleMode = () => {
     const nextMode = !isFilledMode;
     setIsFilledMode(nextMode);
     window.dispatchEvent(new CustomEvent("toggle-rasterizer", { detail: nextMode }));
   };
-  
-  const bgRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLDivElement>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  const dockRef = useRef<HTMLDivElement>(null);
 
-  const touchStartY = useRef(0);
+  const updateActiveMember = useCallback((index: number) => {
+    if (activeIdxRef.current === index) return;
+    activeIdxRef.current = index;
+    setActiveIdx(index);
+
+    // Smooth detail text cross-fade
+    if (detailsRef.current) {
+      gsap.fromTo(
+        detailsRef.current,
+        { opacity: 0.3, y: 10 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }
+      );
+    }
+
+    // Morph 3D particles to the target team member SVG shape outline
+    const member = TEAM_MEMBERS[index];
+    if (member) {
+      window.dispatchEvent(
+        new CustomEvent("team-particles", {
+          detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
+        })
+      );
+    }
+  }, []);
 
   useEffect(() => {
     // Dynamically inject Outfit Font
@@ -74,189 +98,113 @@ export default function TeamPage() {
     link.href = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&display=swap";
     link.rel = "stylesheet";
     document.head.appendChild(link);
-
-    // Initialize layout positions
-    if (bgRef.current) gsap.set(bgRef.current, { opacity: 0 });
-    if (containerRef.current) gsap.set(containerRef.current, { opacity: 0 });
-    if (headerRef.current) gsap.set(headerRef.current, { y: -15, opacity: 0 });
-    if (detailsRef.current) gsap.set(detailsRef.current, { y: 15, opacity: 0 });
-    if (dockRef.current) gsap.set(dockRef.current, { y: 20, opacity: 0 });
-
-    const handleShowTeam = () => {
-      setIsVisible(true);
-      
-      const canvasContainer = document.getElementById("canvas-container");
-      if (canvasContainer) {
-        canvasContainer.style.zIndex = "90";
-      }
-
-      // Lock body scroll, start Lenis for local scroll events
-      if (typeof window !== "undefined") {
-        document.body.style.overflow = "hidden";
-        if ((window as any).lenis) {
-          (window as any).lenis.start();
-        }
-      }
-
-      // Fade in background (behind canvas)
-      gsap.killTweensOf(bgRef.current);
-      gsap.to(bgRef.current, { opacity: 1, duration: 1.0, ease: "power2.out" });
-
-      // Fade in content overlay (in front of canvas)
-      gsap.killTweensOf(containerRef.current);
-      gsap.to(containerRef.current, { opacity: 1, duration: 0.6 });
-
-      // Stagger elements entrance
-      gsap.fromTo(
-        headerRef.current,
-        { y: -15, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8, ease: "power3.out", delay: 0.2 }
-      );
-      gsap.fromTo(
-        detailsRef.current,
-        { y: 15, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8, ease: "power3.out", delay: 0.4 }
-      );
-      gsap.fromTo(
-        dockRef.current,
-        { y: 20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8, ease: "power3.out", delay: 0.5 }
-      );
-    };
-
-    window.addEventListener("show-team-page", handleShowTeam);
-    return () => {
-      window.removeEventListener("show-team-page", handleShowTeam);
-      if (typeof window !== "undefined") {
-        document.body.style.overflow = "";
-      }
-    };
   }, []);
 
-  const handleResetSystem = () => {
-    // Restore scroll of background page (back to Algorithms section)
-    if (typeof window !== "undefined") {
-      document.body.style.overflow = "";
-      if ((window as any).lenis) {
-        (window as any).lenis.start();
-      }
-    }
-
-    const canvasContainer = document.getElementById("canvas-container");
-    if (canvasContainer) {
-      canvasContainer.style.zIndex = "-1";
-    }
-
-    // Dispatch reset algorithms to return Algorithms back to white motherboard state
-    window.dispatchEvent(new CustomEvent("reset-algorithms"));
-
-    // Slide down overlays
-    gsap.killTweensOf(bgRef.current);
-    gsap.to(bgRef.current, { opacity: 0, duration: 0.8, ease: "power2.out" });
-
-    gsap.killTweensOf(containerRef.current);
-    gsap.to(containerRef.current, {
-      opacity: 0,
-      duration: 0.8,
-      onComplete: () => {
-        setIsVisible(false);
-      }
-    });
-  };
-
-  const handleScrollDownEscape = () => {
-    // Restore scroll of background page and scroll smoothly to Footer
-    if (typeof window !== "undefined") {
-      document.body.style.overflow = "";
-      if ((window as any).lenis) {
-        (window as any).lenis.start();
-        (window as any).lenis.scrollTo("footer", { duration: 1.5 });
-      } else {
-        window.scrollTo({
-          top: document.body.scrollHeight,
-          behavior: "smooth"
-        });
-      }
-    }
-
-    const canvasContainer = document.getElementById("canvas-container");
-    if (canvasContainer) {
-      canvasContainer.style.zIndex = "-1";
-    }
-
-    // Slide down overlays
-    gsap.killTweensOf(bgRef.current);
-    gsap.to(bgRef.current, { opacity: 0, duration: 0.8, ease: "power2.out" });
-
-    gsap.killTweensOf(containerRef.current);
-    gsap.to(containerRef.current, {
-      opacity: 0,
-      duration: 0.8,
-      onComplete: () => {
-        setIsVisible(false);
-      }
-    });
-  };
-
-  // Scroll/gesture escape handlers
+  // Pinned ScrollTrigger Setup
   useEffect(() => {
-    if (!isVisible) return;
+    const section = sectionRef.current;
+    if (!section) return;
 
-    const handleWheel = (e: WheelEvent) => {
-      if (e.deltaY < -12) {
-        handleResetSystem();
-      } else if (e.deltaY > 12) {
-        handleScrollDownEscape();
+    const ctx = gsap.context(() => {
+      const st = ScrollTrigger.create({
+        trigger: section,
+        start: "top top",
+        end: "+=400%",
+        pin: true,
+        scrub: true,
+        onEnter: () => {
+          const canvasContainer = document.getElementById("canvas-container");
+          if (canvasContainer) {
+            canvasContainer.style.zIndex = "10";
+          }
+          window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          document.documentElement.classList.add("dark-theme");
+
+          const member = TEAM_MEMBERS[activeIdxRef.current];
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
+            })
+          );
+        },
+        onEnterBack: () => {
+          const canvasContainer = document.getElementById("canvas-container");
+          if (canvasContainer) {
+            canvasContainer.style.zIndex = "10";
+          }
+          window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          document.documentElement.classList.add("dark-theme");
+
+          const member = TEAM_MEMBERS[activeIdxRef.current];
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: { active: true, shape: member.shapeKey, opacity: 0.95 },
+            })
+          );
+        },
+        onLeave: () => {
+          const canvasContainer = document.getElementById("canvas-container");
+          if (canvasContainer) {
+            // Delay zIndex drop to allow particles to fade out smoothly over Footer
+            setTimeout(() => {
+              canvasContainer.style.zIndex = "-1";
+            }, 1000);
+          }
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: { active: false, shape: "arvex", opacity: 0 },
+            })
+          );
+        },
+        onLeaveBack: () => {
+          const canvasContainer = document.getElementById("canvas-container");
+          if (canvasContainer) {
+            // Delay zIndex drop to allow particles to fade out smoothly over Algorithms
+            setTimeout(() => {
+              canvasContainer.style.zIndex = "-1";
+            }, 1000);
+          }
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: { active: false, shape: "arvex", opacity: 0 },
+            })
+          );
+        },
+        onUpdate: (self) => {
+          const p = self.progress;
+          const totalMembers = TEAM_MEMBERS.length;
+          const idx = Math.min(totalMembers - 1, Math.floor(p * totalMembers));
+          updateActiveMember(idx);
+        },
+      });
+
+      stInstanceRef.current = st;
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [updateActiveMember]);
+
+  const handleSelectMember = (index: number) => {
+    updateActiveMember(index);
+
+    const st = stInstanceRef.current;
+    if (st) {
+      const step = (st.end - st.start) / TEAM_MEMBERS.length;
+      const targetScroll = st.start + step * index + step * 0.5;
+
+      if (typeof window !== "undefined" && (window as any).lenis) {
+        (window as any).lenis.scrollTo(targetScroll, { duration: 1.0 });
+      } else {
+        window.scrollTo({ top: targetScroll, behavior: "smooth" });
       }
-    };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      touchStartY.current = e.touches[0]?.clientY || 0;
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      const touchY = e.touches[0]?.clientY || 0;
-      const diff = touchY - touchStartY.current;
-      if (diff > 60) {
-        handleResetSystem();
-      } else if (diff < -60) {
-        handleScrollDownEscape();
-      }
-    };
-
-    window.addEventListener("wheel", handleWheel);
-    window.addEventListener("touchstart", handleTouchStart);
-    window.addEventListener("touchmove", handleTouchMove);
-    return () => {
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
-    };
-  }, [isVisible]);
-
-  const handleSelectMember = (index: number, shapeKey: string) => {
-    setActiveIdx(index);
-    
-    // Smooth detail text fade
-    gsap.fromTo(
-      detailsRef.current,
-      { opacity: 0.35, y: 5 },
-      { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }
-    );
-
-    // Morph particles to the team member's SVG outline
-    window.dispatchEvent(
-      new CustomEvent("team-particles", {
-        detail: { active: true, shape: shapeKey, opacity: 0.95 },
-      })
-    );
+    }
   };
 
   const activeMember = TEAM_MEMBERS[activeIdx];
 
   return (
     <>
-      {/* Self-contained premium animations */}
+      {/* Self-contained animations */}
       <style>{`
         @keyframes float-slow {
           0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -272,143 +220,141 @@ export default function TeamPage() {
         }
       `}</style>
 
-      {/* 1. Backdrop overlay with floating abstract vector shapes (Placed at Z:80 behind 3D Canvas) */}
-      <div
-        ref={bgRef}
+      <section
+        id="team"
+        ref={sectionRef}
         style={{
-          position: "fixed",
-          inset: 0,
-          background: "radial-gradient(circle at center, #0e0e16 0%, #030305 100%)",
-          zIndex: 80,
-          pointerEvents: "none",
-          display: isVisible ? "block" : "none",
+          position: "relative",
+          height: "100vh",
+          width: "100%",
           overflow: "hidden",
-        }}
-      >
-        {/* Floating Abstract Element 1: Glowing 4-point Vector Star (Top Left) */}
-        <svg
-          style={{
-            position: "absolute",
-            top: "14%",
-            left: "12%",
-            width: "30px",
-            height: "30px",
-            animation: "float-slow 8s ease-in-out infinite, pulse-slow 4s ease-in-out infinite",
-            fill: "rgba(255,255,255,0.25)",
-            filter: "drop-shadow(0 0 8px rgba(255,255,255,0.15))",
-          }}
-          viewBox="0 0 24 24"
-        >
-          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z" />
-        </svg>
-
-        {/* Floating Abstract Element 2: Small Coordinate Asterisk (Top Right) */}
-        <svg
-          style={{
-            position: "absolute",
-            top: "18%",
-            right: "15%",
-            width: "16px",
-            height: "16px",
-            animation: "float-medium 6s ease-in-out infinite, pulse-slow 3s ease-in-out infinite",
-            stroke: "rgba(255,255,255,0.3)",
-            strokeWidth: "1.5",
-          }}
-          viewBox="0 0 24 24"
-        >
-          <line x1="12" y1="2" x2="12" y2="22" />
-          <line x1="2" y1="12" x2="22" y2="12" />
-          <line x1="5" y1="5" x2="19" y2="19" />
-          <line x1="5" y1="19" x2="19" y2="5" />
-        </svg>
-
-        {/* Floating Abstract Element 3: Thin orbital ring (Bottom Left) */}
-        <div
-          style={{
-            position: "absolute",
-            bottom: "22%",
-            left: "8%",
-            width: "80px",
-            height: "80px",
-            border: "1px solid rgba(255,255,255,0.06)",
-            borderRadius: "50%",
-            animation: "float-slow 12s ease-in-out infinite",
-          }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              top: "10%",
-              left: "10%",
-              width: "6px",
-              height: "6px",
-              background: "rgba(255,255,255,0.2)",
-              borderRadius: "50%",
-            }}
-          />
-        </div>
-
-        {/* Floating Abstract Element 4: Tiny glowing 4-point star (Bottom Right) */}
-        <svg
-          style={{
-            position: "absolute",
-            bottom: "16%",
-            right: "10%",
-            width: "20px",
-            height: "20px",
-            animation: "float-medium 10s ease-in-out infinite, pulse-slow 5s ease-in-out infinite",
-            fill: "rgba(255,255,255,0.2)",
-          }}
-          viewBox="0 0 24 24"
-        >
-          <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" />
-        </svg>
-
-        {/* Floating Abstract Element 5: Large, subtle coordinate ring in the center */}
-        <div
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            width: "550px",
-            height: "550px",
-            border: "1px dashed rgba(255,255,255,0.03)",
-            borderRadius: "50%",
-            pointerEvents: "none",
-          }}
-        />
-      </div>
-
-      {/* 2. Interactive text overlay (Placed at Z:100 in front of 3D Canvas) */}
-      <div
-        ref={containerRef}
-        data-lenis-prevent
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 100,
-          display: isVisible ? "flex" : "none",
+          backgroundColor: "#030306",
+          fontFamily: "'Outfit', sans-serif",
+          color: "#ffffff",
+          display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           alignItems: "center",
           padding: "3.5rem 2rem",
-          color: "#ffffff",
-          pointerEvents: "none", // Allows cursor interaction to pass through to canvas repulsion
-          fontFamily: "'Outfit', sans-serif",
           boxSizing: "border-box",
+          zIndex: 5,
         }}
       >
+        {/* Backdrop abstract floating vector shapes */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "radial-gradient(circle at center, rgba(14, 14, 22, 0.6) 0%, rgba(3, 3, 5, 0.95) 100%)",
+            zIndex: 0,
+            pointerEvents: "none",
+            overflow: "hidden",
+          }}
+        >
+          {/* Glowing 4-point Vector Star (Top Left) */}
+          <svg
+            style={{
+              position: "absolute",
+              top: "14%",
+              left: "12%",
+              width: "30px",
+              height: "30px",
+              animation: "float-slow 8s ease-in-out infinite, pulse-slow 4s ease-in-out infinite",
+              fill: "rgba(255,255,255,0.25)",
+              filter: "drop-shadow(0 0 8px rgba(255,255,255,0.15))",
+            }}
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z" />
+          </svg>
+
+          {/* Coordinate Asterisk (Top Right) */}
+          <svg
+            style={{
+              position: "absolute",
+              top: "18%",
+              right: "15%",
+              width: "16px",
+              height: "16px",
+              animation: "float-medium 6s ease-in-out infinite, pulse-slow 3s ease-in-out infinite",
+              stroke: "rgba(255,255,255,0.3)",
+              strokeWidth: "1.5",
+            }}
+            viewBox="0 0 24 24"
+          >
+            <line x1="12" y1="2" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <line x1="5" y1="5" x2="19" y2="19" />
+            <line x1="5" y1="19" x2="19" y2="5" />
+          </svg>
+
+          {/* Thin orbital ring (Bottom Left) */}
+          <div
+            style={{
+              position: "absolute",
+              bottom: "22%",
+              left: "8%",
+              width: "80px",
+              height: "80px",
+              border: "1px solid rgba(255,255,255,0.06)",
+              borderRadius: "50%",
+              animation: "float-slow 12s ease-in-out infinite",
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                top: "10%",
+                left: "10%",
+                width: "6px",
+                height: "6px",
+                background: "rgba(255,255,255,0.2)",
+                borderRadius: "50%",
+              }}
+            />
+          </div>
+
+          {/* Tiny glowing star (Bottom Right) */}
+          <svg
+            style={{
+              position: "absolute",
+              bottom: "16%",
+              right: "10%",
+              width: "20px",
+              height: "20px",
+              animation: "float-medium 10s ease-in-out infinite, pulse-slow 5s ease-in-out infinite",
+              fill: "rgba(255,255,255,0.2)",
+            }}
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" />
+          </svg>
+
+          {/* Large subtle orbital circle in center */}
+          <div
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              width: "550px",
+              height: "550px",
+              border: "1px dashed rgba(255,255,255,0.03)",
+              borderRadius: "50%",
+              pointerEvents: "none",
+            }}
+          />
+        </div>
+
         {/* Top Header */}
         <div
-          ref={headerRef}
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             width: "100%",
             maxWidth: "1200px",
-            opacity: 0,
+            zIndex: 10,
             pointerEvents: "auto",
           }}
         >
@@ -418,37 +364,30 @@ export default function TeamPage() {
               fontWeight: 300,
               letterSpacing: "0.08em",
               color: "rgba(255,255,255,0.45)",
+              textTransform: "lowercase",
             }}
           >
             meet our team // arvex
           </span>
-          
-          <button
-            onClick={handleResetSystem}
+
+          <span
             style={{
-              background: "none",
-              border: "none",
-              color: "rgba(255,255,255,0.4)",
-              fontSize: "0.85rem",
-              fontWeight: 400,
-              letterSpacing: "0.05em",
-              cursor: "pointer",
-              transition: "all 0.3s ease",
-              padding: "0.3rem 0.6rem",
-              fontFamily: "inherit",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = "#ffffff";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = "rgba(255,255,255,0.4)";
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              letterSpacing: "0.15em",
+              color: "#34d399",
+              background: "rgba(16, 185, 129, 0.08)",
+              border: "1px solid rgba(16, 185, 129, 0.2)",
+              padding: "0.3rem 0.8rem",
+              borderRadius: "20px",
+              fontFamily: "monospace",
             }}
           >
-            close
-          </button>
+            0{activeIdx + 1} / 0{TEAM_MEMBERS.length}
+          </span>
         </div>
 
-        {/* Center-Bottom Active Details Block */}
+        {/* Center-Bottom Active Member Details */}
         <div
           ref={detailsRef}
           style={{
@@ -459,9 +398,9 @@ export default function TeamPage() {
             gap: "0.2rem",
             maxWidth: "520px",
             margin: "auto 0",
-            opacity: 0,
+            zIndex: 10,
             userSelect: "none",
-            transform: "translateY(16vh)", // Positioned below centered particles
+            transform: "translateY(16vh)",
           }}
         >
           <span
@@ -541,28 +480,29 @@ export default function TeamPage() {
               e.currentTarget.style.color = "rgba(255,255,255,0.6)";
             }}
           >
-            <span style={{
-              width: "6px",
-              height: "6px",
-              borderRadius: "50%",
-              background: isFilledMode ? "#10b981" : "#6b7280",
-              boxShadow: isFilledMode ? "0 0 8px #10b981" : "none",
-              transition: "all 0.3s ease",
-            }} />
+            <span
+              style={{
+                width: "6px",
+                height: "6px",
+                borderRadius: "50%",
+                background: isFilledMode ? "#10b981" : "#6b7280",
+                boxShadow: isFilledMode ? "0 0 8px #10b981" : "none",
+                transition: "all 0.3s ease",
+              }}
+            />
             {isFilledMode ? "mode: filled" : "mode: outline"}
           </button>
         </div>
 
-        {/* Bottom Minimalist Horizontal Selector */}
+        {/* Bottom Horizontal Member Selector Dock */}
         <div
-          ref={dockRef}
           style={{
             width: "100%",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             gap: "0.4rem",
-            opacity: 0,
+            zIndex: 10,
             pointerEvents: "auto",
           }}
         >
@@ -589,7 +529,7 @@ export default function TeamPage() {
                   }}
                 >
                   <button
-                    onClick={() => handleSelectMember(index, member.shapeKey)}
+                    onClick={() => handleSelectMember(index)}
                     style={{
                       background: "none",
                       border: "none",
@@ -604,7 +544,6 @@ export default function TeamPage() {
                       transition: "opacity 0.4s ease",
                     }}
                     onMouseEnter={(e) => {
-                      handleSelectMember(index, member.shapeKey);
                       if (!isActive) {
                         e.currentTarget.style.opacity = "0.75";
                       }
@@ -617,8 +556,8 @@ export default function TeamPage() {
                   >
                     {nameLabel}
                   </button>
-                  
-                  {/* Glowing active underline bar */}
+
+                  {/* Active underline bar */}
                   <div
                     style={{
                       position: "absolute",
@@ -635,7 +574,7 @@ export default function TeamPage() {
             })}
           </div>
         </div>
-      </div>
+      </section>
     </>
   );
 }

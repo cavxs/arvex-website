@@ -198,7 +198,7 @@ const AStarWidget = React.memo(() => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setStep((s) => (s + 1) % 12); // Cycle steps (9 path steps + 3 pause steps)
+      setStep((s) => (s + 1) % 12);
     }, 450);
     return () => clearInterval(timer);
   }, []);
@@ -299,165 +299,31 @@ export const Algorithms = ({
 
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const [, setIsSeqRunning] = useState(false);
-  const [, setHasOverloaded] = useState(false);
-
-  const runState = useRef({
-    isRunning: false,
-    hasRun: false,
-  });
-
-  const runTimelineRef = useRef<gsap.core.Timeline | null>(null);
-  const activeScrambleRef = useRef<gsap.core.Tween | null>(null);
   const currentTextRef = useRef("ALGORITHMS");
-
-  const scrambleToWord = useCallback((from: string, to: string, duration: number, onUpdate: (txt: string) => void) => {
-    if (activeScrambleRef.current) activeScrambleRef.current.kill();
-    const obj = { progress: 0 };
-    activeScrambleRef.current = gsap.to(obj, {
-      progress: 1,
-      duration: duration,
-      ease: "none",
-      onUpdate: () => {
-        const len = Math.max(from.length, to.length);
-        const revealed = Math.floor(obj.progress * len);
-        let current = "";
-        for (let i = 0; i < len; i++) {
-          if (i < revealed) {
-            current += to[i] || "";
-          } else {
-            current += GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
-          }
-        }
-        onUpdate(current);
-      }
-    });
-    return activeScrambleRef.current;
-  }, []);
-
-  const getScrambledText = useCallback((progress: number) => {
-    const target = "ALGORITHMS";
-    const len = target.length;
-    const revealedCount = Math.floor(progress * len);
-    let result = "";
-    for (let i = 0; i < len; i++) {
-      if (i < revealedCount) {
-        result += target[i];
-      } else {
-        result += GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
-      }
-    }
-    return result;
-  }, []);
-
-  const playBlackoutFlicker = useCallback(() => {
-    scrambleToWord(currentTextRef.current, "ARVEX", 0.5, (txt) => {
-      if (headingRef.current) headingRef.current.textContent = txt;
-      currentTextRef.current = txt;
-    });
-
-    const flickerTl = gsap.timeline({
-      onComplete: () => {
-        runState.current.isRunning = false;
-        runState.current.hasRun = true;
-        setHasOverloaded(true);
-
-        const isMobile = typeof window !== "undefined" ? window.innerWidth < 768 : false;
-        if (headingRef.current) {
-          gsap.set(headingRef.current, {
-            color: "#ffffff",
-            textShadow: "0 0 35px rgba(255, 255, 255, 0.8)",
-            left: "50%",
-            top: "50%",
-            xPercent: -50,
-            yPercent: -50,
-            scale: isMobile ? 3.5 : 4.5,
-            transformOrigin: "center center"
-          });
-          headingRef.current.style.opacity = "1";
-          headingRef.current.textContent = "ARVEX";
-          currentTextRef.current = "ARVEX";
-        }
-
-        gsap.delayedCall(1.5, () => {
-          if (headingRef.current) {
-            headingRef.current.style.opacity = "0";
-          }
-
-          gsap.delayedCall(1.0, () => {
-            window.dispatchEvent(new CustomEvent("show-team-page"));
-            window.dispatchEvent(new CustomEvent("team-particles", { detail: { active: true, shape: "team1", opacity: 0.95 } }));
-          });
-        });
-      }
-    });
-
-    // Flickering overlay sequence simulating power overload
-    flickerTl.add(() => window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1 })), 0.1);
-    flickerTl.add(() => window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0 })), 0.18);
-    flickerTl.add(() => window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1 })), 0.25);
-    flickerTl.add(() => window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0 })), 0.31);
-    flickerTl.add(() => window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1 })), 0.37);
-  }, [scrambleToWord, headingRef]);
-
-  const triggerBlackoutSequence = useCallback(() => {
-    if (runState.current.isRunning || runState.current.hasRun) return;
-    runState.current.isRunning = true;
-    setIsSeqRunning(true);
-
-    if (typeof window !== "undefined" && (window as any).lenis) {
-      (window as any).lenis.stop();
-    }
-
-    // Fade out widgets container rapidly
-    if (widgetsContainerRef.current) {
-      gsap.to(widgetsContainerRef.current, { opacity: 0, duration: 0.4 });
-    }
-
-    const blackoutTl = gsap.timeline({
-      onComplete: () => {
-        playBlackoutFlicker();
-      }
-    });
-    runTimelineRef.current = blackoutTl;
-
-    // Jitter sequence simulating system crash
-    const shakeWrapper = widgetsContainerRef.current;
-    if (shakeWrapper) {
-      const shakes = Array.from({ length: 12 }, () => ({
-        x: (Math.random() - 0.5) * 14,
-        y: (Math.random() - 0.5) * 14,
-        duration: 0.05
-      }));
-      blackoutTl.to(shakeWrapper, {
-        keyframes: shakes,
-        ease: "none"
-      });
-    }
-  }, [playBlackoutFlicker]);
 
   const updateCardTransforms = useCallback((p: number) => {
     let opacity = 0;
     let yOffset = 30;
 
-    if (p >= 0.15 && p <= 0.85) {
+    if (p >= 0.15 && p <= 0.80) {
       opacity = Math.min(1.0, (p - 0.15) / 0.15);
       yOffset = Math.max(0, 30 - opacity * 30);
-    } else if (p > 0.85) {
-      opacity = Math.max(0, 1.0 - (p - 0.85) / 0.1);
-      yOffset = (p - 0.85) * -120;
+    } else if (p > 0.80) {
+      // Smoothly dissolve cards as user scrolls into team section
+      opacity = Math.max(0, 1.0 - (p - 0.80) / 0.15);
+      yOffset = (p - 0.80) * -120;
     }
 
-    const isJittering = p >= 0.85 && p < 0.98 && opacity > 0;
-    const heat = isJittering ? (p - 0.85) / 0.13 : 0;
+    const isJittering = p >= 0.80 && p < 0.95 && opacity > 0;
+    const heat = isJittering ? (p - 0.80) / 0.15 : 0;
 
     cardRefs.current.forEach((cardEl) => {
       if (!cardEl) return;
       let jitterX = 0;
       let jitterY = 0;
       if (isJittering) {
-        jitterX = (Math.random() - 0.5) * heat * 16;
-        jitterY = (Math.random() - 0.5) * heat * 16;
+        jitterX = (Math.random() - 0.5) * heat * 12;
+        jitterY = (Math.random() - 0.5) * heat * 12;
       }
       cardEl.style.opacity = `${opacity}`;
       cardEl.style.transform = `translate3d(${jitterX}px, ${yOffset + jitterY}px, 0)`;
@@ -466,30 +332,11 @@ export const Algorithms = ({
   }, []);
 
   const resetAlgorithms = useCallback(() => {
-    if (typeof window !== "undefined" && (window as any).lenis) {
-      (window as any).lenis.start();
-    }
-
     window.dispatchEvent(new CustomEvent("team-particles", { detail: { active: false, shape: "arvex", opacity: 0 } }));
     window.dispatchEvent(new CustomEvent("matrix-mode", { detail: false }));
     window.dispatchEvent(new CustomEvent("matrix-progress", { detail: 0 }));
-    const canvasContainer = document.getElementById("canvas-container");
-    if (canvasContainer) canvasContainer.style.zIndex = "-1";
 
-    runState.current.isRunning = false;
-    runState.current.hasRun = false;
-    setHasOverloaded(false);
-    setIsSeqRunning(false);
     updateCardTransforms(0);
-
-    if (runTimelineRef.current) {
-      runTimelineRef.current.kill();
-      runTimelineRef.current = null;
-    }
-    if (activeScrambleRef.current) {
-      activeScrambleRef.current.kill();
-      activeScrambleRef.current = null;
-    }
 
     gsap.killTweensOf(headingRef.current);
 
@@ -532,11 +379,6 @@ export const Algorithms = ({
       gsap.set(widgetsContainerRef.current, { opacity: 1, x: 0, y: 0 });
     }
 
-    // NOTE: Do NOT dispatch dark-progress here. The Works section's scrubbed timeline
-    // naturally handles the dark→light transition when scrolling backwards. Dispatching
-    // dark-progress: 1 here would fight the Works scrub (going 1→0), causing the Apps
-    // entrance/exit animations to fire in a rapid ping-pong loop (hundreds of overlapping
-    // GSAP timelines on hundreds of DOM elements = catastrophic lag).
     document.documentElement.classList.add("dark-theme");
   }, [headingRef, bgAppsRef, updateCardTransforms]);
 
@@ -565,7 +407,7 @@ export const Algorithms = ({
     updateCardTransforms(0);
   }, [headingRef, updateCardTransforms]);
 
-  // Scroll triggers setups
+  // Scroll triggers setup
   useEffect(() => {
     let lastMatrixP = -1;
     let lastMatrixMode: boolean | null = null;
@@ -574,7 +416,7 @@ export const Algorithms = ({
       const section = containerRef.current;
       if (!section) return;
 
-      // 1. Transition from Apps to Algorithms (No white-bg overlay slide in)
+      // 1. Transition from Apps to Algorithms
       ScrollTrigger.create({
         trigger: section,
         start: "top bottom",
@@ -590,7 +432,6 @@ export const Algorithms = ({
           const p = self.progress;
           const tP = Math.min(1.0, p / 0.6);
 
-          // Broadcast matrix-progress for binary formation into ALGORITHMS text (with black waiting scroll delay)
           const delay = 0.60;
           const matrixP = p > delay ? Math.min(1.0, (p - delay) / (1.0 - delay)) : 0.0;
           if (Math.abs(matrixP - lastMatrixP) > 0.01) {
@@ -600,13 +441,11 @@ export const Algorithms = ({
 
           const whiteBg = document.getElementById("white-bg-window");
           if (whiteBg) {
-            // Enforce white window offscreen
             gsap.set(whiteBg, { x: "-100vw", y: 0 });
           }
 
           if (headingRef.current) {
             const scaleVal = 0.2 + 3.3 * tP;
-            // Opacity smoothly reveals as matrix particles assemble into text
             const headingOpacity = tP > 0.4 ? Math.min(1, (tP - 0.4) / 0.5) : 0;
             gsap.set(headingRef.current, {
               scale: scaleVal,
@@ -615,7 +454,6 @@ export const Algorithms = ({
             });
           }
 
-          // Maintain dark mode throughout transition (only when scrolling forward)
           if (self.direction === 1) {
             window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
           }
@@ -634,7 +472,7 @@ export const Algorithms = ({
           const p = self.progress;
           updateCardTransforms(p);
 
-          // Compute current text stage (0: ALGORITHMS, 1: EMPLOYEE SCHEDULING, 2: FLIGHT & TRIP PLANNING, 3: MARKET ANALYZER)
+          // Compute matrix text stage
           let stage = 0;
           let stageP = 0;
           if (p < 0.22) {
@@ -657,22 +495,17 @@ export const Algorithms = ({
             })
           );
 
-          // Keep matrix progress at 1.0 while pinned in ALGORITHMS
-          if (lastMatrixP !== 1.0) {
-            window.dispatchEvent(new CustomEvent("matrix-progress", { detail: 1.0 }));
-            lastMatrixP = 1.0;
+          // Matrix binary canvas progress smoothly hands off as scroll exits section
+          const targetMatrixP = p > 0.85 ? Math.max(0, 1.0 - (p - 0.85) / 0.15) : 1.0;
+          if (Math.abs(targetMatrixP - lastMatrixP) > 0.01) {
+            window.dispatchEvent(new CustomEvent("matrix-progress", { detail: targetMatrixP }));
+            lastMatrixP = targetMatrixP;
           }
 
-          // Digital fluid trails active throughout pinned state until team page overload
-          const isOverloading = p >= 0.98;
-          if (lastMatrixMode !== !isOverloading) {
-            window.dispatchEvent(new CustomEvent("matrix-mode", { detail: !isOverloading }));
-            lastMatrixMode = !isOverloading;
-          }
-
-          // Trigger power overload collapse sequence at top-end scroll progress
-          if (self.direction === 1 && p >= 0.99 && !runState.current.isRunning && !runState.current.hasRun) {
-            triggerBlackoutSequence();
+          const isMatrixActive = p < 0.95;
+          if (lastMatrixMode !== isMatrixActive) {
+            window.dispatchEvent(new CustomEvent("matrix-mode", { detail: isMatrixActive }));
+            lastMatrixMode = isMatrixActive;
           }
         },
         onToggle: (self) => {
@@ -689,7 +522,7 @@ export const Algorithms = ({
     }, containerRef);
 
     return () => ctx.revert();
-  }, [resetAlgorithms, headingRef, bgAppsRef, getScrambledText, triggerBlackoutSequence, updateCardTransforms]);
+  }, [resetAlgorithms, headingRef, bgAppsRef, updateCardTransforms]);
 
   return (
     <div
@@ -699,10 +532,10 @@ export const Algorithms = ({
         height: "100vh",
         width: "100%",
         overflow: "hidden",
-        backgroundColor: "#030306", // Dark logical space
+        backgroundColor: "#030306",
       }}
     >
-      {/* Examples Widgets container aligned right (2x2 grid) */}
+      {/* Examples Widgets container */}
       <div
         ref={widgetsContainerRef}
         style={{

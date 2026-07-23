@@ -1371,56 +1371,52 @@ export const About = () => {
 export const Footer = () => {
   const [activated, setActivated] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const footerRef = useRef<HTMLElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const taglineRef = useRef<HTMLDivElement>(null);
 
-  // Subtle entrance animation for the CTA area
+  // Removed entrance animation that was causing elements to be stuck at opacity: 0
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        [btnRef.current, taglineRef.current],
-        { y: 24, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1.0, stagger: 0.15, ease: "power3.out",
-          scrollTrigger: { trigger: btnRef.current, start: "top 90%" }
-        }
-      );
-    });
-    return () => ctx.revert();
+    // ScrollTrigger refresh to ensure footer layout is calculated correctly after pinning
+    ScrollTrigger.refresh();
   }, []);
 
   return (
-    <footer
-      style={{
-        position: "relative",
-        width: "100%",
-        minHeight: "100vh",
-        height: "100vh",
-        backgroundColor: "var(--footer-bg)",
-        borderTop: "1px solid var(--footer-border)",
-        color: "var(--footer-text)",
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
-      }}
-    >
-      {/* ── 3D Particle Canvas fills the entire footer ── */}
-      <div
+      <footer
+        ref={footerRef}
         style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
+          position: "relative",
           width: "100%",
-          height: "100%",
-          zIndex: 0,
-          // Allow the canvas to capture pointer events (hitboxes)
-          pointerEvents: "auto",
+          minHeight: "100vh",
+          height: "100vh",
+          backgroundColor: "var(--footer-bg)",
+          borderTop: "1px solid var(--footer-border)",
+          color: "var(--footer-text)",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          zIndex: 50,
+          transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
-        <FooterCanvas activated={activated} />
-      </div>
+
+        {/* ── 3D Particle Canvas fills the entire footer ── */}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: "100%",
+            height: "100%",
+            zIndex: 0,
+            // Allow the canvas to capture pointer events (hitboxes)
+            pointerEvents: "auto",
+          }}
+        >
+          <FooterCanvas activated={activated} />
+        </div>
 
       {/* ── Top bar: branding + social links ── */}
       <div

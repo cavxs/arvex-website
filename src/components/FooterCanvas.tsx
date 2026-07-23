@@ -278,7 +278,7 @@ function FooterScene({ activated }: { activated: boolean }) {
 
     const arvex = generateTextPoints(
       "ARVEX",
-      "'Inter Custom', sans-serif",
+      "sans-serif",
       "120px",
       1.5,
       0.015,
