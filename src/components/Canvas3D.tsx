@@ -164,90 +164,94 @@ const ParticleText = ({
 
   useEffect(() => {
     const generateAll = () => {
-      const allShapes = generateAndAlignShapes(
-        {
-          arvex: {
-            type: "text",
-            text: SITE_CONFIG.brandName,
-            fontSize: "120px",
-            font: "'Inter Custom', sans-serif",
-            spacing: densitySpacing,
-            scale: 0.015,
+      window.dispatchEvent(new CustomEvent("loading-progress", { detail: 20 }));
+
+      setTimeout(() => {
+        const allShapes = generateAndAlignShapes(
+          {
+            arvex: {
+              type: "text",
+              text: SITE_CONFIG.brandName,
+              fontSize: "120px",
+              font: "'Inter Custom', sans-serif",
+              spacing: densitySpacing,
+              scale: 0.015,
+            },
+            dispersed: {
+              type: "random-box",
+              sizeX: 4.0,
+              sizeY: 0.4,
+              sizeZ: 0.3,
+              centerX: 8.0,
+              centerY: SITE_CONFIG.three.cardCenterY3D,
+            },
+            line: {
+              type: "random-line",
+              rangeX: [-4.0, 4.0],
+              rangeY: [
+                SITE_CONFIG.three.cardCenterY3D - 0.2,
+                SITE_CONFIG.three.cardCenterY3D + 0.2,
+              ],
+              rangeZ: [-0.15, 0.15],
+            },
+            team1: {
+              type: "svg",
+              svgPath: IBRAHIM_FACE_SVG,
+              scale: 0.0135,
+              offsetX: -227.56,
+              offsetY: -272.95,
+              rasterize: rasterize,
+            },
+            team2: {
+              type: "svg",
+              svgPath:
+                "M 50,15 C 68,15 78,30 78,50 C 78,70 65,85 50,85 C 35,85 22,70 22,50 C 22,30 32,15 50,15 Z M 35,45 C 40,40 45,45 45,45 M 65,45 C 60,40 55,45 55,45 M 40,65 C 45,70 55,70 60,65",
+              scale: 0.075,
+              offsetX: -50,
+              offsetY: -50,
+              rasterize: rasterize,
+            },
+            team3: {
+              type: "svg",
+              svgPath:
+                "M 25,20 L 75,20 L 75,70 L 65,70 L 65,85 L 35,85 L 35,70 L 25,70 Z M 35,45 L 45,45 M 55,45 L 65,45 M 35,60 L 65,60",
+              scale: 0.075,
+              offsetX: -50,
+              offsetY: -50,
+              rasterize: rasterize,
+            },
+            team4: {
+              type: "svg",
+              svgPath:
+                "M 50,20 A 30,30 0 1,1 50,80 A 30,30 0 1,1 50,10 M 50,10 A 40,40 0 1,1 50,90 A 40,40 0 1,1 50,10 M 35,50 L 45,50 M 55,50 L 65,50",
+              scale: 0.075,
+              offsetX: -50,
+              offsetY: -50,
+              rasterize: rasterize,
+            },
+            team5: {
+              type: "svg",
+              svgPath: ABDULLAH_FACE_SVG,
+              scale: 0.035,
+              offsetX: -62.545,
+              offsetY: -104.97,
+              rasterize: rasterize,
+            },
           },
-          dispersed: {
-            type: "random-box",
-            sizeX: 4.0,
-            sizeY: 0.4,
-            sizeZ: 0.3,
-            centerX: 8.0,
-            centerY: SITE_CONFIG.three.cardCenterY3D,
-          },
-          line: {
-            type: "random-line",
-            rangeX: [-4.0, 4.0],
-            rangeY: [
-              SITE_CONFIG.three.cardCenterY3D - 0.2,
-              SITE_CONFIG.three.cardCenterY3D + 0.2,
-            ],
-            rangeZ: [-0.15, 0.15],
-          },
-          team1: {
-            type: "svg",
-            svgPath: IBRAHIM_FACE_SVG,
-            scale: 0.0135,
-            offsetX: -227.56,
-            offsetY: -272.95,
-            rasterize: rasterize,
-          },
-          team2: {
-            type: "svg",
-            svgPath:
-              "M 50,15 C 68,15 78,30 78,50 C 78,70 65,85 50,85 C 35,85 22,70 22,50 C 22,30 32,15 50,15 Z M 35,45 C 40,40 45,45 45,45 M 65,45 C 60,40 55,45 55,45 M 40,65 C 45,70 55,70 60,65",
-            scale: 0.075,
-            offsetX: -50,
-            offsetY: -50,
-            rasterize: rasterize,
-          },
-          team3: {
-            type: "svg",
-            svgPath:
-              "M 25,20 L 75,20 L 75,70 L 65,70 L 65,85 L 35,85 L 35,70 L 25,70 Z M 35,45 L 45,45 M 55,45 L 65,45 M 35,60 L 65,60",
-            scale: 0.075,
-            offsetX: -50,
-            offsetY: -50,
-            rasterize: rasterize,
-          },
-          team4: {
-            type: "svg",
-            svgPath:
-              "M 50,20 A 30,30 0 1,1 50,80 A 30,30 0 1,1 50,20 M 50,10 A 40,40 0 1,1 50,90 A 40,40 0 1,1 50,10 M 35,50 L 45,50 M 55,50 L 65,50",
-            scale: 0.075,
-            offsetX: -50,
-            offsetY: -50,
-            rasterize: rasterize,
-          },
-          team5: {
-            type: "svg",
-            svgPath: ABDULLAH_FACE_SVG,
-            scale: 0.035,
-            offsetX: -62.545,
-            offsetY: -104.97,
-            rasterize: rasterize,
-          },
-        },
-        "arvex"
-      );
-      setShapes(allShapes);
-      window.dispatchEvent(new CustomEvent("canvas-ready"));
+          "arvex"
+        );
+        window.dispatchEvent(new CustomEvent("loading-progress", { detail: 85 }));
+        setShapes(allShapes);
+
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent("loading-progress", { detail: 100 }));
+          window.dispatchEvent(new CustomEvent("canvas-ready"));
+        });
+      }, 50);
     };
 
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      const timer = setTimeout(generateAll, 1000);
-      return () => clearTimeout(timer);
-    } else {
-      generateAll();
-    }
+    window.dispatchEvent(new CustomEvent("loading-progress", { detail: 10 }));
+    generateAll();
   }, [densitySpacing, rasterize]);
 
   // Responsive scale factor for the logo
