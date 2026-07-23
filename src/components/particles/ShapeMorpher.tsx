@@ -73,6 +73,30 @@ export interface ShapeMorpherProps {
   textureMap?: THREE.Texture;
 }
 
+// ─── FLYWEIGHT PATTERN IMPLEMENTATION FOR PARTICLE TEXTURE ─────────────────
+// Shared singleton texture Flyweight across all particle component instances
+let globalParticleTextureFlyweight: THREE.CanvasTexture | null = null;
+
+const getParticleTextureFlyweight = (): THREE.CanvasTexture | null => {
+  if (typeof window === "undefined") return null;
+  if (!globalParticleTextureFlyweight) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
+      gradient.addColorStop(0.3, "rgba(255, 255, 255, 0.8)");
+      gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+    globalParticleTextureFlyweight = new THREE.CanvasTexture(canvas);
+  }
+  return globalParticleTextureFlyweight;
+};
+
 const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, ref) => {
   const {
     shapes,
@@ -115,25 +139,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
-  // Dynamically generate default soft round circle texture if none provided
-  const defaultTexture = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 32;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-      gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
-      gradient.addColorStop(0.3, "rgba(255, 255, 255, 0.8)");
-      gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 32, 32);
-    }
-    return new THREE.CanvasTexture(canvas);
-  }, []);
-
-  const activeTexture = textureMap || defaultTexture;
+  // Use Flyweight particle texture singleton
+  const activeTexture = textureMap || getParticleTextureFlyweight();
 
   // Track shape morph state
   const prevShapeKey = useRef<string>("");
@@ -288,6 +295,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
   // Frame update physics loop
   useFrame((state) => {
     if (!pointsRef.current || !pointsData) return;
+
+    // Execution Culling: Skip heavy CPU particle physics loop if particles are transparent / hidden
+    const mat = pointsRef.current.material as THREE.PointsMaterial;
+    if (mat && mat.opacity <= 0.001) return;
 
     const posAttr = pointsRef.current.geometry.attributes.position.array as Float32Array;
     
