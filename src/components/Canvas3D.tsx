@@ -94,6 +94,8 @@ const ParticleText = ({
   const teamOpacityRef = useRef(0.0);
   const teamScatterTargetRef = useRef(0.0);
   const teamScatterRef = useRef(0.0);
+  const teamMouseXRef = useRef(0.0);
+  const teamMouseYRef = useRef(0.0);
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
@@ -217,7 +219,7 @@ const ParticleText = ({
             team1: {
               type: "svg",
               svgPath: IBRAHIM_FACE_SVG,
-              scale: 0.0135,
+              scale: 0.01,
               offsetX: -227.56,
               offsetY: -272.95,
               rasterize: rasterize,
@@ -225,7 +227,7 @@ const ParticleText = ({
             team2: {
               type: "svg",
               svgPath: ABDULLAH_FACE_SVG,
-              scale: 0.035,
+              scale: 0.026,
               offsetX: -62.545,
               offsetY: -104.97,
               rasterize: rasterize,
@@ -286,7 +288,7 @@ const ParticleText = ({
     }
   }, [isTeamMode]);
 
-  useFrame(() => {
+  useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
@@ -306,11 +308,19 @@ const ParticleText = ({
     const darkProgress = darkProgressRef.current;
 
     // Smooth lerping of team mode transforms
-    const targetY = isTeamMode ? teamYOffsetRef.current : 0;
     const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+    const targetY = isTeamMode ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : 0) : 0;
     const targetX = isTeamMode ? (isMobile ? 0 : -1.6) : -darkProgress * 6.0;
     const targetOpacity = isTeamMode ? teamOpacityTargetRef.current : 0;
     const targetScatter = isTeamMode ? teamScatterTargetRef.current : 0;
+
+    const rawMx = state.pointer ? state.pointer.x : 0;
+    const rawMy = state.pointer ? state.pointer.y : 0;
+    teamMouseXRef.current = THREE.MathUtils.lerp(teamMouseXRef.current, isTeamMode ? rawMx : 0, 0.05);
+    teamMouseYRef.current = THREE.MathUtils.lerp(teamMouseYRef.current, isTeamMode ? rawMy : 0, 0.05);
+
+    const tmx = teamMouseXRef.current;
+    const tmy = teamMouseYRef.current;
 
     teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, 0.08);
     teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, 0.08);
@@ -319,9 +329,11 @@ const ParticleText = ({
 
     if (groupRef.current) {
       if (isTeamMode || teamOpacityRef.current > 0.005) {
-        groupRef.current.position.y = teamYRef.current;
-        groupRef.current.position.x = teamXRef.current;
-        groupRef.current.scale.setScalar(1.2);
+        groupRef.current.position.y = teamYRef.current + tmy * 0.35;
+        groupRef.current.position.x = teamXRef.current + tmx * 0.45;
+        groupRef.current.rotation.y = tmx * 0.28;
+        groupRef.current.rotation.x = -tmy * 0.18;
+        groupRef.current.scale.setScalar(0.70);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
         if (pointsMesh) {
@@ -330,6 +342,8 @@ const ParticleText = ({
           material.opacity = teamOpacityRef.current;
         }
       } else {
+        groupRef.current.rotation.x = 0;
+        groupRef.current.rotation.y = 0;
         groupRef.current.position.y = currentY;
         groupRef.current.position.x = -darkProgress * 6.0;
         groupRef.current.scale.setScalar(currentScale);
@@ -792,6 +806,8 @@ const PhoneHTML = () => {
   const bezelHighlightRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
   const leftControlsRef = useRef<HTMLDivElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const lensRef = useRef<HTMLDivElement>(null);
 
   const appsProgressRef = useRef(0);
   const darkProgressRef = useRef(0);
@@ -805,6 +821,47 @@ const PhoneHTML = () => {
   const currentRotXRef = useRef(-23);
   const currentRotYRef = useRef(216);
   const currentRotZRef = useRef(-17);
+  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
+  const isOverPhoneRef = useRef(false);
+  const hoverProximityRef = useRef(0);
+  const localMouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      if (wrapperRef.current) {
+        const rect = wrapperRef.current.getBoundingClientRect();
+        const isOver =
+          e.clientX >= rect.left - 20 &&
+          e.clientX <= rect.right + 20 &&
+          e.clientY >= rect.top - 20 &&
+          e.clientY <= rect.bottom + 20;
+
+        isOverPhoneRef.current = isOver;
+
+        if (isOver) {
+          const phoneCenterX = rect.left + rect.width / 2;
+          const phoneCenterY = rect.top + rect.height / 2;
+          localMouseRef.current.targetX = (e.clientX - phoneCenterX) / (rect.width / 2);
+          localMouseRef.current.targetY = -(e.clientY - phoneCenterY) / (rect.height / 2);
+        }
+      }
+
+      if (screenRef.current) {
+        const sRect = screenRef.current.getBoundingClientRect();
+        const px = e.clientX - sRect.left;
+        const py = e.clientY - sRect.top;
+
+        if (lensRef.current) {
+          lensRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0px) translate(-50%, -50%)`;
+        }
+      }
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
 
   useEffect(() => {
     const updateTime = () => {
@@ -910,6 +967,13 @@ const PhoneHTML = () => {
         const time = performance.now() / 1000;
         const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
 
+        // Smooth lerp mouse coordinates
+        mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.06);
+        mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.06);
+
+        const mx = mouseRef.current.x;
+        const my = mouseRef.current.y;
+
         // 1. Entry Phase
         // Smooth phone entrance starting right as websites slide past (~0.12)
         const phoneDarkEntry = Math.min(
@@ -926,12 +990,48 @@ const PhoneHTML = () => {
         const zoomProgress = progress > 0.62 ? (progress - 0.62) / 0.38 : 0.0;
         const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
+        // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone
+        const isZooming = zoomProgress > 0 || progress >= 0.62;
+        const mouseInfluence = isZooming ? 0 : Math.min(1.0, smoothedEntry);
+
+        // Spacetime distortion parameters on direct phone hover
+        const targetHover = (isOverPhoneRef.current && mouseInfluence > 0.01) ? 1.0 : 0.0;
+        hoverProximityRef.current = lerp(hoverProximityRef.current, targetHover, 0.1);
+        const hoverProximity = hoverProximityRef.current;
+
+        localMouseRef.current.x = lerp(localMouseRef.current.x, localMouseRef.current.targetX, 0.1);
+        localMouseRef.current.y = lerp(localMouseRef.current.y, localMouseRef.current.targetY, 0.1);
+        const lx = localMouseRef.current.x;
+        const ly = localMouseRef.current.y;
+        const localDist = Math.sqrt(lx * lx + ly * ly);
+
+        // 1. Soft depth indentation ("spacetime press into Z")
+        const targetZ = -12.0 * hoverProximity;
+
+        // 2. Liquid wave ripple
+        const waveRipple = Math.sin(time * 4.0 - localDist * 6.0) * 0.3 * hoverProximity;
+
+        // 3. Dynamic magnetic push & hover tilt
+        const pushX = lx * 1.5 * hoverProximity;
+        const pushY = ly * 1.5 * hoverProximity;
+
+        const hoverTiltY = lx * 16.0 * hoverProximity;
+        const hoverTiltX = -ly * 12.0 * hoverProximity;
+        const hoverTiltZ = -lx * 4.0 * hoverProximity;
+
+        // 3D dynamic mouse tilt & position parallax
+        const mouseTiltY = mx * 10.0 * mouseInfluence + hoverTiltY;
+        const mouseTiltX = -my * 8.0 * mouseInfluence + hoverTiltX;
+        const mouseTiltZ = -mx * 3.0 * mouseInfluence + hoverTiltZ;
+        const mouseParallaxX = mx * 2.0 * mouseInfluence;
+        const mouseParallaxY = -my * 2.0 * mouseInfluence;
+
         // Translation
-        const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom);
-        const targetY = lerp(idleY, 0, smoothedZoom);
+        const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX;
+        const targetY = lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in ALL THE WAY into Home Screen glass to 110.0 - 0 fade)
-        const baseScale = 0.65 + 0.35 * smoothedEntry;
+        const baseScale = (0.65 + 0.35 * smoothedEntry) * (1.0 + 0.03 * hoverProximity);
         const targetScale = lerp(baseScale, 110.0, smoothedZoom);
 
         // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
@@ -941,9 +1041,9 @@ const PhoneHTML = () => {
         const targetXDest = (isHome && isAppDisplayPhase) ? 3 : 0;
         const targetZDest = 0;
 
-        let baseTargetRotY = lerp(216, targetYDest, smoothedEntry);
-        let baseTargetRotX = lerp(-23, targetXDest, smoothedEntry);
-        let baseTargetRotZ = lerp(-17, targetZDest, smoothedEntry);
+        let baseTargetRotY = lerp(216, targetYDest, smoothedEntry) + mouseTiltY;
+        let baseTargetRotX = lerp(-23, targetXDest, smoothedEntry) + mouseTiltX;
+        let baseTargetRotZ = lerp(-17, targetZDest, smoothedEntry) + mouseTiltZ;
 
         if (isHome && isAppDisplayPhase) {
           baseTargetRotY += Math.sin(time * 0.5) * 4;
@@ -962,10 +1062,10 @@ const PhoneHTML = () => {
         if (wrapperRef.current) {
           wrapperRef.current.style.willChange = zoomProgress > 0 ? "transform" : "auto";
           wrapperRef.current.style.transform = `
-            translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), 0px)
+            translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), ${targetZ.toFixed(2)}px)
             scale(${targetScale.toFixed(3)})
-            rotateX(${currentRotXRef.current.toFixed(2)}deg)
-            rotateY(${currentRotYRef.current.toFixed(2)}deg)
+            rotateX(${(currentRotXRef.current + waveRipple * 0.5).toFixed(2)}deg)
+            rotateY(${(currentRotYRef.current + waveRipple * 0.5).toFixed(2)}deg)
             rotateZ(${currentRotZRef.current.toFixed(2)}deg)
           `;
 
@@ -995,9 +1095,9 @@ const PhoneHTML = () => {
             const x5 = (-5 * (1 - faceFactor)).toFixed(2);
             const x6 = (-6 * (1 - faceFactor)).toFixed(2);
 
-            const shadowX = (-12 * (1 - faceFactor)).toFixed(2);
-            const shadowY = (25 - 10 * faceFactor).toFixed(2);
-            const shadowBlur = (50 - 20 * faceFactor).toFixed(2);
+            const shadowX = (-12 * (1 - faceFactor) + pushX * 2).toFixed(2);
+            const shadowY = (25 - 10 * faceFactor + ly * 15 * hoverProximity).toFixed(2);
+            const shadowBlur = (50 - 20 * faceFactor + hoverProximity * 20).toFixed(2);
 
             bezelRef.current.style.boxShadow = `
               ${x1}px 0px 0px #cbd5e1,
@@ -1017,10 +1117,15 @@ const PhoneHTML = () => {
         }
 
         if (glareRef.current) {
-          const glareOpacity = (0.12 - 0.04 * faceFactor) * housingOpacity;
-          const glareShift = (-40 * faceFactor).toFixed(1);
+          const glareOpacity = (0.12 - 0.04 * faceFactor + hoverProximity * 0.16) * housingOpacity;
+          const glareShift = (-40 * faceFactor + lx * 70 * hoverProximity).toFixed(1);
           glareRef.current.style.opacity = glareOpacity.toFixed(2);
           glareRef.current.style.transform = `skewX(${20 - 30 * faceFactor}deg) translateX(${glareShift}px)`;
+        }
+
+        if (lensRef.current) {
+          const isOverScreen = isOverPhoneRef.current && mouseInfluence > 0.01;
+          lensRef.current.style.opacity = isOverScreen ? hoverProximity.toFixed(2) : "0";
         }
 
         if (leftControlsRef.current) {
@@ -1362,6 +1467,7 @@ const PhoneHTML = () => {
 
           {/* Screen area inside bezels */}
           <div
+            ref={screenRef}
             style={{
               width: "360px",
               height: "720px",
@@ -1377,6 +1483,47 @@ const PhoneHTML = () => {
               boxShadow: "inset 0 0 15px rgba(0,0,0,0.95)",
             }}
           >
+            {/* SVG Spacetime Distortion Filter for Localized App Screen Lens */}
+            <svg style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}>
+              <filter id="phone-app-spacetime" x="-50%" y="-50%" width="200%" height="200%">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.045 0.045"
+                  numOctaves="2"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="14"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </svg>
+
+            {/* Localized Seamless Spacetime Distortion Lens centered on cursor */}
+            <div
+              ref={lensRef}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "140px",
+                height: "140px",
+                borderRadius: "50%",
+                pointerEvents: "none",
+                zIndex: 100,
+                opacity: 0,
+                backdropFilter: "url(#phone-app-spacetime)",
+                WebkitBackdropFilter: "url(#phone-app-spacetime)",
+                maskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
+                WebkitMaskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
+                border: "none",
+                boxShadow: "none",
+                willChange: "transform, opacity",
+              }}
+            />
             {/* Glossy screen glass glare reflection overlay */}
             <div
               ref={glareRef}

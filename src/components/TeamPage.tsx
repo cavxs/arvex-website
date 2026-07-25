@@ -61,6 +61,50 @@ export default function TeamSection() {
     }
   }, []);
 
+  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
+  const contentYRef = useRef(0);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
+
+  useEffect(() => {
+    let animId: number;
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+    const animateMouse = () => {
+      mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.05);
+      mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.05);
+
+      const mx = mouseRef.current.x;
+      const my = mouseRef.current.y;
+      const cY = contentYRef.current;
+
+      const textRotY = mx * 8.0;
+      const textRotX = -my * 5.0;
+      const textTransX = mx * 12.0;
+      const textTransY = -my * 8.0;
+
+      if (detailsRef.current) {
+        detailsRef.current.style.transform = `translateY(calc(-50% + ${cY}px)) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+      }
+
+      if (headerRef.current) {
+        headerRef.current.style.transform = `translateY(${cY * 0.5}px) translate3d(${(textTransX * 0.4).toFixed(1)}px, ${(textTransY * 0.4).toFixed(1)}px, 0px)`;
+      }
+
+      animId = requestAnimationFrame(animateMouse);
+    };
+
+    animId = requestAnimationFrame(animateMouse);
+    return () => cancelAnimationFrame(animId);
+  }, []);
+
   // Pinned ScrollTrigger Setup
   useEffect(() => {
     const section = sectionRef.current;
@@ -168,14 +212,14 @@ export default function TeamSection() {
             contentY = -exitProgress * 20;
           }
 
+          contentYRef.current = contentY;
+
           if (detailsRef.current) {
             detailsRef.current.style.opacity = `${contentOpacity}`;
-            detailsRef.current.style.transform = `translateY(calc(-50% + ${contentY}px))`;
           }
 
           if (headerRef.current) {
             headerRef.current.style.opacity = `${contentOpacity}`;
-            headerRef.current.style.transform = `translateY(${contentY * 0.5}px)`;
           }
 
           const member = TEAM_MEMBERS[idx];
@@ -296,6 +340,8 @@ export default function TeamSection() {
             zIndex: 10,
             userSelect: "none",
             pointerEvents: "auto",
+            transformStyle: "preserve-3d",
+            perspective: "1000px",
             opacity: 0,
           }}
         >

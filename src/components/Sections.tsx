@@ -778,6 +778,67 @@ export const Apps = ({
     renderedAppRef.current = renderedApp;
   }, [renderedApp]);
 
+  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
+
+  useEffect(() => {
+    let animId: number;
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+    const animateTextMouse = () => {
+      mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.05);
+      mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.05);
+
+      const mx = mouseRef.current.x;
+      const my = mouseRef.current.y;
+      const p = progressRef.current;
+
+      // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone (p >= 0.62)
+      const isZooming = p >= 0.62;
+      const activeInfluence = (isPinnedRef.current && !isZooming) ? 1.0 : 0;
+
+      if (activeInfluence > 0.01) {
+        const textRotY = mx * 8.0 * activeInfluence;
+        const textRotX = -my * 5.0 * activeInfluence;
+        const textTransX = mx * 12.0 * activeInfluence;
+        const textTransY = -my * 8.0 * activeInfluence;
+
+        if (textRef.current) {
+          textRef.current.style.transform = `translateY(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+        }
+
+        if (bgAppsRef.current) {
+          const bgRotY = mx * 12.0 * activeInfluence;
+          const bgRotX = -my * 7.0 * activeInfluence;
+          const bgTransX = mx * -18.0 * activeInfluence;
+          const bgTransY = -my * -12.0 * activeInfluence;
+
+          bgAppsRef.current.style.transform = `translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
+        }
+      } else {
+        if (textRef.current) {
+          textRef.current.style.transform = "translateY(-50%)";
+        }
+        if (bgAppsRef.current) {
+          bgAppsRef.current.style.transform = "none";
+        }
+      }
+
+      animId = requestAnimationFrame(animateTextMouse);
+    };
+
+    animId = requestAnimationFrame(animateTextMouse);
+    return () => cancelAnimationFrame(animId);
+  }, [bgAppsRef]);
+
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
       // If we are past the Apps text visibility range (progressRef.current >= 0.75), ignore
