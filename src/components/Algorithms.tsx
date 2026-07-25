@@ -527,6 +527,7 @@ export const Algorithms = ({
   return (
     <div
       ref={containerRef}
+      id="algorithms"
       style={{
         position: "relative",
         height: "100vh",

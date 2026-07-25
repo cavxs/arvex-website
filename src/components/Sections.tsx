@@ -1444,6 +1444,7 @@ export const Footer = () => {
 
   return (
       <footer
+        id="footer"
         ref={footerRef}
         style={{
           position: "relative",

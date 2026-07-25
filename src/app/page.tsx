@@ -77,7 +77,30 @@ const ScrollIndicator = () => {
   );
 };
 
-const NavBarPlaceholder = () => {
+const ContactButton = () => {
+  const handleContactClick = () => {
+    // 1. Immediately hide main 3D canvas particles and drop canvas z-index
+    window.dispatchEvent(
+      new CustomEvent("team-particles", {
+        detail: { active: false, shape: "arvex", opacity: 0 },
+      })
+    );
+    window.dispatchEvent(new CustomEvent("particles-hidden", { detail: true }));
+
+    const canvasContainer = document.getElementById("canvas-container");
+    if (canvasContainer) {
+      canvasContainer.style.zIndex = "-1";
+    }
+
+    // 2. Scroll directly to the bottom of the page (Footer)
+    if (typeof window !== "undefined" && (window as any).lenis) {
+      (window as any).lenis.scrollTo("bottom", { duration: 1.2 });
+    } else {
+      const maxScroll = document.documentElement.scrollHeight;
+      window.scrollTo({ top: maxScroll, behavior: "smooth" });
+    }
+  };
+
   return (
     <div
       className="header-nav"
@@ -85,60 +108,49 @@ const NavBarPlaceholder = () => {
         position: "fixed",
         top: "2.5rem",
         right: "3vw",
-        display: "flex",
-        alignItems: "center",
-        gap: "2.5rem",
-        zIndex: 50,
+        zIndex: 100,
       }}
     >
-      {/* Skeletal lines representing navigation links */}
-      <div style={{ display: "flex", gap: "1.5rem" }}>
-        {[
-          { baseWidth: 40, hoverWidth: 50 },
-          { baseWidth: 65, hoverWidth: 75 },
-          { baseWidth: 50, hoverWidth: 60 }
-        ].map((item, idx) => (
-          <div
-            key={idx}
-            style={{
-              width: `${item.baseWidth}px`,
-              height: "2px",
-              backgroundColor: "var(--nav-color)",
-              opacity: 0.25,
-              transition: "opacity 0.3s ease, width 0.3s ease, background-color 0.3s ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.opacity = "0.7";
-              e.currentTarget.style.width = `${item.hoverWidth}px`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.opacity = "0.25";
-              e.currentTarget.style.width = `${item.baseWidth}px`;
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Modern thin hamburger icon lines */}
-      <div
+      <button
+        onClick={handleContactClick}
         style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "6px",
+          background: "rgba(10, 10, 15, 0.55)",
+          border: "1px solid rgba(255, 255, 255, 0.18)",
+          backdropFilter: "blur(16px)",
+          borderRadius: "30px",
+          padding: "10px 22px",
+          color: "var(--nav-color)",
+          fontSize: "0.75rem",
+          fontWeight: 800,
+          letterSpacing: "0.18em",
+          fontFamily: "'Inter Custom', sans-serif",
+          textTransform: "uppercase",
           cursor: "pointer",
-          opacity: 0.8,
-          transition: "opacity 0.3s ease",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+          transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+          outline: "none",
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.opacity = "1";
+          e.currentTarget.style.background = "rgba(255, 255, 255, 0.95)";
+          e.currentTarget.style.color = "#0a0a0c";
+          e.currentTarget.style.borderColor = "#ffffff";
+          e.currentTarget.style.transform = "translateY(-2px) scale(1.02)";
+          e.currentTarget.style.boxShadow = "0 14px 35px rgba(255, 255, 255, 0.25)";
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.opacity = "0.8";
+          e.currentTarget.style.background = "rgba(10, 10, 15, 0.55)";
+          e.currentTarget.style.color = "var(--nav-color)";
+          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.18)";
+          e.currentTarget.style.transform = "none";
+          e.currentTarget.style.boxShadow = "0 10px 30px rgba(0,0,0,0.35)";
         }}
       >
-        <div style={{ width: "24px", height: "2px", backgroundColor: "var(--nav-color)", transition: "background-color 0.3s ease" }} />
-        <div style={{ width: "16px", height: "2px", backgroundColor: "var(--nav-color)", alignSelf: "flex-end", transition: "background-color 0.3s ease" }} />
-      </div>
+        <span>CONTACT US</span>
+        <span style={{ fontSize: "0.85em", transition: "transform 0.2s ease" }}>→</span>
+      </button>
     </div>
   );
 };
@@ -297,7 +309,7 @@ export default function Home() {
         {!loading && (
           <>
             <ScrollIndicator />
-            <NavBarPlaceholder />
+            <ContactButton />
           </>
         )}
 

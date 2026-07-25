@@ -290,7 +290,30 @@ const ParticleText = ({
 
   useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    const docHeight = typeof window !== "undefined" ? document.documentElement.scrollHeight : 999999;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const maxScroll = docHeight - vh;
+
+    // Failsafe: Hide 3D canvas particles completely when scrolled near or at the footer
+    const canvasContainer = typeof document !== "undefined" ? document.getElementById("canvas-container") : null;
+    if (scrollY >= maxScroll - 800) {
+      if (canvasContainer) {
+        canvasContainer.style.display = "none";
+        canvasContainer.style.zIndex = "-1";
+      }
+      if (groupRef.current) {
+        const pointsMesh = groupRef.current.children[0] as THREE.Points;
+        if (pointsMesh) {
+          (pointsMesh.material as THREE.PointsMaterial).opacity = 0;
+        }
+      }
+      return;
+    } else {
+      if (canvasContainer && canvasContainer.style.display === "none") {
+        canvasContainer.style.display = "block";
+      }
+    }
+
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
 
@@ -388,6 +411,63 @@ const ParticleText = ({
   );
 };
 
+// ─── FLYWEIGHT PATTERN CACHE FOR STAR PARTICLES ───────────────────────────
+const starParticleFlyweightCache = new Map<string, { x: number; y: number; z: number }[]>();
+
+const getStarParticleFlyweightData = (density: number, scale: number, count: number) => {
+  const cacheKey = `${density}_${scale}_${count}`;
+  if (starParticleFlyweightCache.has(cacheKey)) {
+    return starParticleFlyweightCache.get(cacheKey)!;
+  }
+
+  const pathData =
+    "M62.43,122.88h-1.98c0-16.15-6.04-30.27-18.11-42.34C30.27,68.47,16.16,62.43,0,62.43v-1.98 c16.16,0,30.27-6.04,42.34-18.14C54.41,30.21,60.45,16.1,60.45,0h1.98c0,16.15,6.04,30.27,18.11,42.34 c12.07,12.07,26.18,18.11,42.34,18.11v1.98c-16.15,0-30.27,6.04-42.34,18.11C68.47,92.61,62.43,106.72,62.43,122.88L62.43,122.88z";
+
+  if (typeof document === "undefined") return [];
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 200;
+  canvas.height = 200;
+  const ctx = canvas.getContext("2d");
+
+  const svgPts: { x: number; y: number; z: number }[] = [];
+
+  if (ctx) {
+    ctx.fillStyle = "#000000";
+    ctx.translate(38.56, 38.56);
+    const path = new Path2D(pathData);
+    ctx.fill(path);
+
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imgData.data;
+    const width = imgData.width;
+    const height = imgData.height;
+
+    for (let y = 0; y < height; y += density) {
+      for (let x = 0; x < width; x += density) {
+        const idx = (Math.floor(y) * width + Math.floor(x)) * 4;
+        const alpha = data[idx + 3];
+        if (alpha > 128) {
+          svgPts.push({
+            x: (x - 100) * scale,
+            y: -(y - 100) * scale,
+            z: (Math.random() - 0.5) * 0.08,
+          });
+        }
+      }
+    }
+  }
+
+  if (svgPts.length === 0) {
+    for (let i = 0; i < count; i++) {
+      svgPts.push({ x: 0, y: 0, z: 0 });
+    }
+  }
+
+  starParticleFlyweightCache.set(cacheKey, svgPts);
+  return svgPts;
+};
+
 // 2. Star Particles
 const StarParticles = ({
   offsetX = 0,
@@ -431,71 +511,16 @@ const StarParticles = ({
   }, []);
 
   const pointsData = useMemo(() => {
-    const pathData =
-      "M62.43,122.88h-1.98c0-16.15-6.04-30.27-18.11-42.34C30.27,68.47,16.16,62.43,0,62.43v-1.98 c16.16,0,30.27-6.04,42.34-18.14C54.41,30.21,60.45,16.1,60.45,0h1.98c0,16.15,6.04,30.27,18.11,42.34 c12.07,12.07,26.18,18.11,42.34,18.11v1.98c-16.15,0-30.27,6.04-42.34,18.11C68.47,92.61,62.43,106.72,62.43,122.88L62.43,122.88z";
-
-    // Setup a 2D canvas to draw and fill the SVG path
-    const canvas = document.createElement("canvas");
-    canvas.width = 200;
-    canvas.height = 200;
-    const ctx = canvas.getContext("2d");
-
-    const svgPts: { x: number; y: number; z: number }[] = [];
-
-    if (ctx) {
-      ctx.fillStyle = "#000000";
-      // Translate the context to center the 122.88x122.88 star inside the 200x200 canvas buffer
-      // This prevents the top and left points (touching 0,0) from getting clipped
-      ctx.translate(38.56, 38.56);
-      const path = new Path2D(pathData);
-      ctx.fill(path);
-
-      // Read pixel data to find coordinates inside the filled shape
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imgData.data;
-      const width = imgData.width;
-      const height = imgData.height;
-
-      // Sample coordinates relative to the new center (100, 100)
-      for (let y = 0; y < height; y += density) {
-        for (let x = 0; x < width; x += density) {
-          const idx = (Math.floor(y) * width + Math.floor(x)) * 4;
-          const alpha = data[idx + 3];
-          if (alpha > 128) {
-            svgPts.push({
-              x: (x - 100) * scale, // center it at (0,0) and scale to be smaller
-              y: -(y - 100) * scale, // SVG coordinates are Y-down, Three.js is Y-up
-              z: (Math.random() - 0.5) * 0.08,
-            });
-          }
-        }
-      }
-    }
-
-    // fallback if canvas fails
-    if (svgPts.length === 0) {
-      console.warn("StarParticles: svgPts is empty!");
-      for (let i = 0; i < count; i++) {
-        svgPts.push({ x: 0, y: 0, z: 0 });
-      }
-    } else {
-      console.log(
-        "StarParticles: successfully sampled points, count =",
-        svgPts.length,
-      );
-    }
-
-    // Ensure we have exactly `count` points by repeating or slicing
+    const svgPts = getStarParticleFlyweightData(density, scale, count);
     const positions = new Float32Array(count * 3);
     const targetPositions = new Float32Array(count * 3);
     const velocitiesX = new Float32Array(count);
     const velocitiesY = new Float32Array(count);
     const velocitiesZ = new Float32Array(count);
 
+    const ptsLen = svgPts.length || 1;
     for (let i = 0; i < count; i++) {
-      // Uniformly sample from the entire svgPts array to prevent cutting off the bottom
-      const pt = svgPts[Math.floor((i / count) * svgPts.length)];
-
+      const pt = svgPts[Math.floor((i / count) * ptsLen)];
       const jitterX = (Math.random() - 0.5) * 0.015;
       const jitterY = (Math.random() - 0.5) * 0.015;
       const jitterZ = (Math.random() - 0.5) * 0.05;

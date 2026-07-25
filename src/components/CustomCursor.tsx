@@ -87,6 +87,10 @@ export default function CustomCursor() {
       mouseX = e.clientX;
       mouseY = e.clientY;
 
+      if (cursor) {
+        cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+      }
+
       if (isMatrixModeRef.current) {
         const dist = Math.hypot(e.clientX - lastSpawnX, e.clientY - lastSpawnY);
         // Spawn a green digit every 14 pixels of drag distance
@@ -140,22 +144,14 @@ export default function CustomCursor() {
       updateCursorStyle();
     };
 
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseover", onMouseOver);
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    window.addEventListener("mouseover", onMouseOver, { passive: true });
 
     // Initial paint of the cursor style
     updateCursorStyle();
 
     let animationFrameId: number;
     const updateLoop = () => {
-      // Lerp custom cursor coordinates
-      currentX += (mouseX - currentX) * 0.55;
-      currentY += (mouseY - currentY) * 0.55;
-
-      if (cursor) {
-        cursor.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%)`;
-      }
-
       // Draw binary matrix particles on the overlay canvas
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (particles.length > 0) {

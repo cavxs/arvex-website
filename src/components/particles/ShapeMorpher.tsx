@@ -308,16 +308,18 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
     const posAttr = pointsRef.current.geometry.attributes.position.array as Float32Array;
     
-    // Resolve group world offset coordinates for repulsion calculation
-    let groupX = 0, groupY = 0;
-    if (internalGroupRef.current) {
-      groupX = internalGroupRef.current.position.x;
-      groupY = internalGroupRef.current.position.y;
-    }
+    // Use R3F state.pointer for 100% accurate normalized pointer coordinates dead-centered on cursor
+    const pointerX = state.pointer ? state.pointer.x : mouse.current.x;
+    const pointerY = state.pointer ? state.pointer.y : mouse.current.y;
 
-    // Relative mouse position based on group center offsets
-    const mouseX = (mouse.current.x * state.viewport.width) / 2 - groupX;
-    const mouseY = (mouse.current.y * state.viewport.height) / 2 - groupY;
+    const tempMouseVec = new THREE.Vector3(
+      (pointerX * state.viewport.width) / 2,
+      (pointerY * state.viewport.height) / 2,
+      0
+    );
+    pointsRef.current.worldToLocal(tempMouseVec);
+    const mouseX = tempMouseVec.x;
+    const mouseY = tempMouseVec.y;
 
     const {
       particleCount,
