@@ -629,6 +629,7 @@ export default function FluidSimulation({
     <canvas
       ref={canvasRef}
       style={{
+        display: "block",
         position: "absolute",
         inset: 0,
         width: "100%",

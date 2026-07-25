@@ -74,8 +74,22 @@ export interface ShapeMorpherProps {
 
   /**
    * Controlled dispersion / assemble / disassemble progress (0.0 = fully assembled, 1.0 = fully scattered).
+   * Can be passed as a ref to avoid expensive re-renders when tracking scroll progress.
    */
-  scatterProgress?: number;
+  scatterProgress?: number | React.MutableRefObject<number>;
+
+  /**
+   * Whether to use the global window mouse coordinates instead of R3F's state.pointer.
+   * Useful when the canvas has pointerEvents: "none".
+   */
+  useGlobalMouse?: boolean;
+
+  /**
+   * Gravity & fluid simulation settings when activeShape is "idle"
+   */
+  fluidIdle?: boolean;
+  fluidFloorY?: number | null;
+  fluidGravity?: number;
 }
 
 // ─── FLYWEIGHT PATTERN IMPLEMENTATION FOR PARTICLE TEXTURE ─────────────────
@@ -125,6 +139,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     damping = 0.82,
     textureMap,
     scatterProgress = 0.0,
+    useGlobalMouse = false,
+    fluidIdle = false,
+    fluidFloorY = null,
+    fluidGravity = 0.004,
   } = props;
 
   const pointsRef = useRef<THREE.Points>(null);
@@ -136,13 +154,26 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
   // Normalize mouse coordinates internally for self-containment
   const mouse = useRef({ x: -999, y: -999 });
+  const prevMouseX = useRef(0);
+  const prevMouseY = useRef(0);
+  const tempPositionsRef = useRef<Float32Array | null>(null);
+  const mouseInfluence = useRef(0.0);
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
+    const handleMouseLeave = () => {
+      mouse.current.x = -999;
+      mouse.current.y = -999;
+    };
     window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseleave", handleMouseLeave);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseleave", handleMouseLeave);
+    };
   }, []);
 
   // Use Flyweight particle texture singleton
@@ -155,12 +186,23 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
   // Watch for activeShape changes to trigger morph animations
   useEffect(() => {
+    if (!activeShape) {
+      currentShapeKey.current = "";
+      return;
+    }
     if (activeShape && shapes[activeShape]) {
       if (currentShapeKey.current === "") {
-        // First initialization
+        // First initialization when activeShape becomes defined
+        prevShapeKey.current = primaryShapeKey || Object.keys(shapes)[0] || activeShape;
         currentShapeKey.current = activeShape;
-        prevShapeKey.current = activeShape;
-        morphProgress.current.value = 1.0;
+        morphProgress.current.value = 0.0;
+        
+        gsap.to(morphProgress.current, {
+          value: 1.0,
+          duration: morphDuration,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
       } else if (currentShapeKey.current !== activeShape) {
         prevShapeKey.current = currentShapeKey.current;
         currentShapeKey.current = activeShape;
@@ -174,7 +216,7 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
         });
       }
     }
-  }, [activeShape, shapes, morphDuration]);
+  }, [activeShape, shapes, morphDuration, primaryShapeKey]);
 
   // Pre-flatten shapes into Float32Array to avoid object lookups and allocations in useFrame
   const flatShapes = useMemo(() => {
@@ -205,6 +247,15 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     randomOffsets: Float32Array;
     phaseOffsets: Float32Array;
   } | null>(null);
+
+  // Pre-allocated spatial grid buffers for O(N) fluid particle-particle collisions
+  const spatialGrid = useMemo(() => {
+    if (!pointsData) return null;
+    return {
+      head: new Int16Array(100),
+      next: new Int16Array(pointsData.particleCount),
+    };
+  }, [pointsData]);
 
   // Initialize and rebuild coordinates on shapes updates
   useEffect(() => {
@@ -248,9 +299,16 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       phaseOffsets[i] = Math.random() * Math.PI * 2;
 
       // Start scattered/dispersed in 3D space
-      const rx = (Math.random() - 0.5) * 20;
-      const ry = (Math.random() - 0.5) * 15;
-      const rz = (Math.random() - 0.5) * 4 - 8;
+      let rx = (Math.random() - 0.5) * 20;
+      let ry = (Math.random() - 0.5) * 15;
+      let rz = (Math.random() - 0.5) * 4 - 8;
+
+      if (fluidIdle) {
+        // Start high up in the sky with a wide vertical spread, forming a stream waterfall!
+        rx = (Math.random() - 0.5) * 6.0;
+        ry = 4.0 + Math.random() * 15.0; // wide height spread for waterfall stream
+        rz = (Math.random() - 0.5) * 0.2;
+      }
 
       positions[i * 3] = rx;
       positions[i * 3 + 1] = ry;
@@ -308,18 +366,39 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
     const posAttr = pointsRef.current.geometry.attributes.position.array as Float32Array;
     
-    // Use R3F state.pointer for 100% accurate normalized pointer coordinates dead-centered on cursor
-    const pointerX = state.pointer ? state.pointer.x : mouse.current.x;
-    const pointerY = state.pointer ? state.pointer.y : mouse.current.y;
+    // Use window listener mouse ref to prevent default (0,0) R3F phantom mouse repelling
+    const pointerX = mouse.current.x;
+    const pointerY = mouse.current.y;
 
     const tempMouseVec = new THREE.Vector3(
       (pointerX * state.viewport.width) / 2,
       (pointerY * state.viewport.height) / 2,
       0
     );
-    pointsRef.current.worldToLocal(tempMouseVec);
+    if (pointsRef.current) {
+      pointsRef.current.updateMatrixWorld(true);
+      pointsRef.current.worldToLocal(tempMouseVec);
+    }
     const mouseX = tempMouseVec.x;
     const mouseY = tempMouseVec.y;
+
+    let mouseVelX = 0;
+    let mouseVelY = 0;
+    if (Math.abs(mouseX) < 100 && Math.abs(prevMouseX.current) < 100) {
+      mouseVelX = mouseX - prevMouseX.current;
+      mouseVelY = mouseY - prevMouseY.current;
+    }
+    prevMouseX.current = mouseX;
+    prevMouseY.current = mouseY;
+
+    const isFluidActive = activeShape === "idle" && fluidIdle;
+    const mouseSpeed = Math.sqrt(mouseVelX * mouseVelX + mouseVelY * mouseVelY);
+    const targetInfluence = mouseSpeed > 0.015 ? 1.0 : 0.05;
+    mouseInfluence.current = THREE.MathUtils.lerp(
+      mouseInfluence.current,
+      targetInfluence,
+      isFluidActive ? 0.06 : 1.0
+    );
 
     const {
       particleCount,
@@ -334,9 +413,23 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       phaseOffsets,
     } = pointsData;
 
-    const repulsionRadiusSq = mouseRadius * mouseRadius;
+    if (!tempPositionsRef.current || tempPositionsRef.current.length !== particleCount * 3) {
+      tempPositionsRef.current = new Float32Array(particleCount * 3);
+    }
+    const tempPositions = tempPositionsRef.current;
+    tempPositions.set(currentPositions);
+
+    // Scale-aware repulsion radius so cursor repulsion bubble stays consistent regardless of model scale
+    const groupScaleX = pointsRef.current ? pointsRef.current.scale.x * (internalGroupRef.current ? internalGroupRef.current.scale.x : 1.0) : 1.0;
+    const influenceFactor = isFluidActive ? mouseInfluence.current : 1.0;
+    const effectiveMouseRadius = (mouseRadius * influenceFactor) / (groupScaleX || 1.0);
+    const repulsionRadiusSq = effectiveMouseRadius * effectiveMouseRadius;
     const time = state.clock.getElapsedTime();
     const tProgress = entryProgress.current.value;
+
+    const groupScaleY = pointsRef.current ? pointsRef.current.scale.y * (internalGroupRef.current ? internalGroupRef.current.scale.y : 1.0) : 1.0;
+    const bottomY = -(state.viewport.height / 2) / (groupScaleY || 1.0);
+    const floorY = fluidFloorY !== null ? fluidFloorY : (bottomY + 0.35);
 
     const currentSegment = getSegment ? getSegment() : activeSegment;
 
@@ -349,6 +442,31 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const toArr = flatShapes[stateToKey];
     const segmentFromArr = currentSegment ? flatShapes[currentSegment.from] : null;
     const segmentToArr = currentSegment ? flatShapes[currentSegment.to] : null;
+
+    if (!fromArr || !toArr) return;
+
+    const t = morphProgress.current.value;
+
+    if (isFluidActive && spatialGrid) {
+      const { head, next } = spatialGrid;
+      head.fill(-1);
+
+      const boundX = (state.viewport.width / 2) / (groupScaleX || 1.0);
+      const paddingX = 0.25;
+      const limitX = boundX - paddingX;
+
+      for (let i = 0; i < particleCount; i++) {
+        const px = currentPositions[i * 3];
+        let bin = Math.floor(((px + limitX) / (2 * limitX)) * 100);
+        if (bin < 0) bin = 0;
+        if (bin >= 100) bin = 99;
+        next[i] = head[bin];
+        head[bin] = i;
+      }
+    }
+
+    const currentScatterProgress = typeof scatterProgress === "number" ? scatterProgress : scatterProgress.current;
+    const scatter = currentScatterProgress;
 
     for (let i = 0; i < particleCount; i++) {
       const idx = i * 3;
@@ -405,11 +523,11 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       }
 
       // Apply assemble/disassemble scatter offsets
-      if (scatterProgress > 0.001) {
-        const scatterDist = curveAmplitudes[i] * 4.0 * scatterProgress;
+      if (scatter > 0.001) {
+        const scatterDist = curveAmplitudes[i] * 5.0 * scatter;
         const scatterX = Math.cos(curveAngles[i]) * scatterDist;
         const scatterY = Math.sin(curveAngles[i]) * scatterDist;
-        const scatterZ = (i % 2 === 0 ? 1 : -1) * (curveAmplitudes[i] * 1.8 * scatterProgress);
+        const scatterZ = (i % 2 === 0 ? 1 : -1) * (curveAmplitudes[i] * 2.0 * scatter);
 
         tx += scatterX;
         ty += scatterY;
@@ -427,8 +545,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       const dyMouse = y - mouseY;
       const distMouseSq = dxMouse * dxMouse + dyMouse * dyMouse;
 
+
+
       // 3. Physics Sleep (Skips calculations when particle is settled, keeps waves running)
-      if (tProgress > 0.99 && morphProgress.current.value > 0.99 && scatterProgress <= 0.001) {
+      if (!isFluidActive && tProgress > 0.99 && morphProgress.current.value > 0.99 && scatter <= 0.001) {
         const isSettled = Math.abs(tx - x) < 0.01 && Math.abs(ty - y) < 0.01 && Math.abs(tz - z) < 0.01;
         const isStill = Math.abs(velocitiesX[i]) < 0.005 && Math.abs(velocitiesY[i]) < 0.005;
 
@@ -448,29 +568,126 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
         }
       }
 
-      // 4. Spring Forces calculation
-      const springConst = springBase + tProgress * springGrowth;
-      let ax = (tx - x) * springConst;
-      let ay = (ty - y) * springConst;
-      let az = (tz - z) * springConst;
+      // 4. Forces calculation
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
 
-      // 5. Mouse Repulsion Force
+      if (isFluidActive) {
+        // Gravity force acting downwards
+        ay -= fluidGravity;
+
+        // Micro-turbulence / Brownian noise to simulate fluid shimmer
+        ax += (Math.random() - 0.5) * 0.0012;
+        ay += (Math.random() - 0.5) * 0.0006;
+
+        // Slide drag / air resistance
+        velocitiesX[i] *= 0.995;
+        velocitiesY[i] *= 0.995;
+
+        // ─── OPTIMIZED O(N) SPATIAL COLLISION REPULSION ───
+        if (spatialGrid && tempPositions) {
+          const { head, next } = spatialGrid;
+          // Determine bin index for particle i
+          const boundX = (state.viewport.width / 2) / (groupScaleX || 1.0);
+          const paddingX = 0.25;
+          const limitX = boundX - paddingX;
+          let bin = Math.floor(((x + limitX) / (2 * limitX)) * 100);
+          if (bin < 0) bin = 0;
+          if (bin >= 100) bin = 99;
+
+          // Define responsive particle repulsion radius (large for high volume filling effect)
+          const colRadius = particleSize * 3.5;
+          const colRadiusSq = colRadius * colRadius;
+          const repulsionStrength = 0.08; // balanced for soft-core SPH stacking
+
+          const startBin = Math.max(0, bin - 1);
+          const endBin = Math.min(99, bin + 1);
+
+          let checksCount = 0;
+          for (let b = startBin; b <= endBin; b++) {
+            let j = head[b];
+            while (j !== -1) {
+              if (j !== i) {
+                const jIdx = j * 3;
+                const jx = tempPositions[jIdx];
+                const jy = tempPositions[jIdx + 1];
+
+                const dx = tempPositions[idx] - jx;
+                const dy = tempPositions[idx + 1] - jy;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq < colRadiusSq) {
+                  const dist = Math.sqrt(distSq) || 0.001;
+                  const force = (colRadius - dist) / colRadius;
+                  
+                  // Bounded soft-core repulsion denominator to prevent infinite push spikes and fountains
+                  const push = (force * repulsionStrength) / (dist + colRadius * 0.18);
+                  ax += dx * push;
+                  ay += dy * push * 0.65; // vertical push to allow stacking and thickness
+                  
+                  // Relative velocity damping (shock absorbers) to absorb collision energy and settle
+                  const rvx = velocitiesX[i] - velocitiesX[j];
+                  const rvy = velocitiesY[i] - velocitiesY[j];
+                  ax -= rvx * 0.06;
+                  ay -= rvy * 0.06;
+
+                  checksCount++;
+                  if (checksCount >= 12) break;
+                }
+              }
+              j = next[j];
+            }
+            if (checksCount >= 12) break;
+          }
+        }
+      } else {
+        // Standard Spring Force towards target (Morphing / Letters)
+        const springConst = springBase + tProgress * springGrowth;
+        ax = (tx - x) * springConst;
+        ay = (ty - y) * springConst;
+        az = (tz - z) * springConst;
+      }
+
+      // 5. Mouse Interaction Forces
       if (distMouseSq < repulsionRadiusSq) {
         const dist = Math.sqrt(distMouseSq);
-        const force = (mouseRadius - dist) / mouseRadius;
+        const force = (effectiveMouseRadius - dist) / effectiveMouseRadius;
         const invDist = 1.0 / (dist || 0.001);
-        ax += dxMouse * invDist * force * mouseForce;
-        ay += dyMouse * invDist * force * mouseForce;
-        az += randomOffsets[i] * force * (mouseForce * 0.45);
+
+        if (isFluidActive) {
+          // FLUID MOUSE DYNAMICS (modulated by speed-based mouseInfluence)
+          const influence = mouseInfluence.current;
+          // - Radial repulsion pushes away from mouse cursor
+          ax += dxMouse * invDist * force * mouseForce * 2.2 * influence;
+          ay += dyMouse * invDist * force * mouseForce * 2.2 * influence;
+
+          // - Drag force pulls particles along the mouse movement direction
+          ax += mouseVelX * force * 1.5 * influence;
+          ay += mouseVelY * force * 1.5 * influence;
+
+          // - Vortex force creates swirl rotations around the mouse cursor
+          ax += -dyMouse * invDist * force * mouseForce * 1.6 * influence;
+          ay += dxMouse * invDist * force * mouseForce * 1.6 * influence;
+        } else {
+          // Standard repulsion
+          ax += dxMouse * invDist * force * mouseForce;
+          ay += dyMouse * invDist * force * mouseForce;
+          az += randomOffsets[i] * force * (mouseForce * 0.45);
+        }
       }
 
       // Update Velocities & Apply Damping
-      velocitiesX[i] = velocitiesX[i] * damping + ax;
-      velocitiesY[i] = velocitiesY[i] * damping + ay;
-      velocitiesZ[i] = velocitiesZ[i] * damping + az;
+      // Near floor, drag is slightly higher to allow settling, but low enough for fluid sliding and stacking!
+      const currentDamping = isFluidActive 
+        ? ((y < floorY + 0.15) ? 0.965 : 0.985)
+        : damping;
+      velocitiesX[i] = velocitiesX[i] * currentDamping + ax;
+      velocitiesY[i] = velocitiesY[i] * currentDamping + ay;
+      velocitiesZ[i] = velocitiesZ[i] * currentDamping + az;
 
       // Premium Speed Cap to prevent chaotic explosions
-      const maxVel = 0.15;
+      const maxVel = isFluidActive ? 0.24 : 0.15;
       const velSq = velocitiesX[i] * velocitiesX[i] + velocitiesY[i] * velocitiesY[i] + velocitiesZ[i] * velocitiesZ[i];
       if (velSq > maxVel * maxVel) {
         const vel = Math.sqrt(velSq);
@@ -483,6 +700,29 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       x += velocitiesX[i];
       y += velocitiesY[i];
       z += velocitiesZ[i];
+
+      // Floor & Wall boundaries collision (Only active in fluid mode)
+      if (isFluidActive) {
+        // Floor collision
+        if (y < floorY) {
+          y = floorY;
+          velocitiesY[i] = -velocitiesY[i] * 0.15; // low bounce to settle fast
+          velocitiesX[i] *= 0.85; // moderate friction to allow fluid sliding
+        }
+
+        // Left/Right Screen Boundaries
+        const groupScaleX = pointsRef.current ? pointsRef.current.scale.x * (internalGroupRef.current ? internalGroupRef.current.scale.x : 1.0) : 1.0;
+        const boundX = (state.viewport.width / 2) / (groupScaleX || 1.0);
+        const paddingX = 0.25;
+        const limitX = boundX - paddingX;
+        if (x < -limitX) {
+          x = -limitX;
+          velocitiesX[i] = -velocitiesX[i] * 0.35; // bounce off walls
+        } else if (x > limitX) {
+          x = limitX;
+          velocitiesX[i] = -velocitiesX[i] * 0.35; // bounce off walls
+        }
+      }
 
       currentPositions[idx] = x;
       currentPositions[idx + 1] = y;

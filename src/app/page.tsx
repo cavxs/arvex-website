@@ -324,10 +324,8 @@ export default function Home() {
 
         {/* Footer — intentionally OUTSIDE the sections wrapper so it's not trapped 
             behind the GSAP-pinned TeamSection's stacking context */}
-        <div style={{ position: "relative", zIndex: 50 }}>
+        <div style={{ position: "relative", zIndex: 50, width: "100%" }}>
           <Footer />
-          {/* Scroll Buffer */}
-          <div style={{ height: "10vh", width: "100%", backgroundColor: "var(--footer-bg)", pointerEvents: "none" }} />
         </div>
       </SmoothScroll>
     </>

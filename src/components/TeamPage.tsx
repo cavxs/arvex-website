@@ -191,18 +191,24 @@ export default function TeamSection() {
           let contentOpacity = 1.0;
           let contentY = 0;
 
-          const ENTER_PORTION = 0.10;
+          const ENTER_PORTION = 0.08;
           const EXIT_PORTION = 0.12;
 
           if (p < ENTER_PORTION) {
             const enterProgress = p / ENTER_PORTION;
-            scatterProgress = 0.2 * (1.0 - enterProgress);
+            if (enterProgress < 0.5) {
+              const explodeProgress = enterProgress / 0.5;
+              scatterProgress = Math.pow(explodeProgress, 1.6);
+            } else {
+              const assembleProgress = (enterProgress - 0.5) / 0.5;
+              scatterProgress = Math.pow(1.0 - assembleProgress, 1.6);
+            }
             opacity = 0.95;
             contentOpacity = enterProgress;
             contentY = (1.0 - enterProgress) * 25;
           } else if (p > (1.0 - EXIT_PORTION)) {
             const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
-            scatterProgress = Math.pow(exitProgress, 1.4);
+            scatterProgress = Math.pow(exitProgress, 1.6);
             opacity = 0.95;
             contentOpacity = 1.0 - exitProgress;
             contentY = -exitProgress * 20;

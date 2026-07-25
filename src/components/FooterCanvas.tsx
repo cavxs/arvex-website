@@ -13,17 +13,7 @@ import { Point3D } from "./particles/types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeFloorPoints(count: number): Point3D[] {
-  const pts: Point3D[] = [];
-  for (let i = 0; i < count; i++) {
-    pts.push({
-      x: (Math.random() - 0.5) * 6.5,
-      y: -1.4 + (Math.random() - 0.5) * 0.1,
-      z: 0,
-    });
-  }
-  return pts.sort((a, b) => a.x - b.x);
-}
+
 
 function makeEyeCluster(cx: number, cy: number, count: number): Point3D[] {
   const pts: Point3D[] = [];
@@ -155,7 +145,7 @@ function InteractiveSocialLink({
           mat.opacity = 0.95;
         } else {
           mat.color.copy(colorFloor);
-          mat.opacity = 0.4;
+          mat.opacity = 0.0;
         }
       }
       if (activated) {
@@ -223,7 +213,6 @@ function FooterScene({ activated }: { activated: boolean }) {
   // Refs to the ShapeMorpher groups
   const vRef = useRef<THREE.Group>(null);
   const arExRef = useRef<THREE.Group>(null);
-  const floorRef = useRef<THREE.Group>(null);
   const eyeRef = useRef<THREE.Group>(null);
 
   // Smooth color progress (0 = idle, 1 = activated/green)
@@ -235,7 +224,6 @@ function FooterScene({ activated }: { activated: boolean }) {
   const bodyTo = useMemo(() => new THREE.Color("#22c55e"), []); // Both turn green
   const eyeFrom = useMemo(() => new THREE.Color("#e53535"), []);
   const eyeTo = useMemo(() => new THREE.Color("#22c55e"), []);
-  const floorFrom = useMemo(() => new THREE.Color("#a0a0a8"), []);
 
   // Drive color progress toward target
   const targetRef = useRef(0);
@@ -278,19 +266,7 @@ function FooterScene({ activated }: { activated: boolean }) {
       }
     }
 
-    // Floor opacity + color
-    if (floorRef.current) {
-      const pts = floorRef.current.children[0] as THREE.Points;
-      if (pts?.material) {
-        const mat = pts.material as THREE.PointsMaterial;
-        mat.color.setRGB(
-          THREE.MathUtils.lerp(floorFrom.r, bodyTo.r, p),
-          THREE.MathUtils.lerp(floorFrom.g, bodyTo.g, p),
-          THREE.MathUtils.lerp(floorFrom.b, bodyTo.b, p),
-        );
-        mat.opacity = THREE.MathUtils.lerp(0.4, 0.0, p);
-      }
-    }
+
 
     // Eye color
     if (eyeRef.current) {
@@ -422,8 +398,7 @@ function FooterScene({ activated }: { activated: boolean }) {
     );
   }, []);
 
-  // Floor shapes
-  const floorShapes = useMemo(() => ({ floor: makeFloorPoints(160) }), []);
+
 
   const scale = Math.min(1.2, viewport.width / 10.5);
 
@@ -462,32 +437,16 @@ function FooterScene({ activated }: { activated: boolean }) {
         entryDuration={0.01}
         idleSpeed={0.8}
         idleAmplitude={0.012}
-        mouseRadius={0.5}
-        mouseForce={0.2}
+        mouseRadius={0.65}
+        mouseForce={0.25}
         springBase={0.018}
         springGrowth={0.07}
-        damping={0.84}
+        damping={0.86}
+        fluidIdle={true}
+        fluidGravity={0.0125}
       />
 
-      {/* 2. Floor dots */}
-      <ShapeMorpher
-        ref={floorRef}
-        shapes={floorShapes}
-        primaryShapeKey="floor"
-        activeShape="floor"
-        particleColor="#a0a0a8"
-        particleSize={0.036}
-        particleOpacity={0.4}
-        morphDuration={0.01}
-        entryDuration={0.01}
-        idleSpeed={0.2}
-        idleAmplitude={0.004}
-        mouseRadius={0.25}
-        mouseForce={0.07}
-        springBase={0.01}
-        springGrowth={0.03}
-        damping={0.9}
-      />
+
 
       {/* 3. Eyes: red (high) → green (happy) */}
       <ShapeMorpher

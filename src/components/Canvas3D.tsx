@@ -84,12 +84,13 @@ const ParticleText = ({
   const particlesHiddenRef = useRef(false);
 
   const [isTeamMode, setIsTeamMode] = useState(false);
+  const isTeamModeRef = useRef(false);
   const [teamActiveShape, setTeamActiveShape] = useState<string>("arvex");
   const [teamOpacity, setTeamOpacity] = useState(0.0);
 
   const teamYOffsetRef = useRef(0.0);
-  const teamYRef = useRef(-5.0);
-  const teamXRef = useRef(0.0);
+  const teamYRef = useRef(0.0);
+  const teamXRef = useRef(-1.6);
   const teamOpacityTargetRef = useRef(0.0);
   const teamOpacityRef = useRef(0.0);
   const teamScatterTargetRef = useRef(0.0);
@@ -107,10 +108,13 @@ const ParticleText = ({
     const handleTeamParticles = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail) {
-        if (!isTeamMode && detail.active) {
-          teamScatterRef.current = detail.scatterProgress !== undefined ? detail.scatterProgress : 0.0;
+        if (detail.active) {
+          const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+          teamXRef.current = isMobile ? 0 : -1.6;
+          teamYRef.current = detail.yOffset || 0;
         }
         setIsTeamMode(detail.active);
+        isTeamModeRef.current = detail.active;
         if (detail.shape) setTeamActiveShape(detail.shape);
         if (detail.opacity !== undefined) {
           setTeamOpacity(detail.opacity);
@@ -119,7 +123,7 @@ const ParticleText = ({
         if (detail.yOffset !== undefined) {
           teamYOffsetRef.current = detail.yOffset;
         }
-        if (detail.scatterProgress !== undefined) {
+        if (detail.scatterProgress !== undefined && detail.scatterProgress >= 0) {
           teamScatterTargetRef.current = detail.scatterProgress;
         }
       }
@@ -395,7 +399,7 @@ const ParticleText = ({
         primaryShapeKey="arvex"
         getSegment={getSegment}
         activeShape={isTeamMode ? teamActiveShape : undefined}
-        scatterProgress={isTeamMode ? teamScatterRef.current : 0}
+        scatterProgress={teamScatterRef}
         loading={loading}
         particleSize={particleSize}
         particleColor={particleColor}
@@ -406,6 +410,7 @@ const ParticleText = ({
         springBase={springBase}
         springGrowth={springGrowth}
         damping={damping}
+        useGlobalMouse={true}
       />
     </group>
   );
@@ -2916,7 +2921,7 @@ export default function Canvas3D({
           position: "fixed",
           top: 0,
           left: 0,
-          width: "100vw",
+          width: "100%",
           height: "100vh",
           zIndex: -1,
           pointerEvents: "none",
@@ -3057,7 +3062,7 @@ export default function Canvas3D({
           position: "fixed",
           top: 0,
           left: 0,
-          width: "100vw",
+          width: "100%",
           height: "100vh",
           zIndex: 5,
           pointerEvents: "none",

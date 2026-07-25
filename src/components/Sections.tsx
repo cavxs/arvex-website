@@ -1448,9 +1448,10 @@ export const Footer = () => {
         ref={footerRef}
         style={{
           position: "relative",
-          width: "100%",
-          minHeight: "100vh",
-          height: "100vh",
+          width: "100vw",
+          maxWidth: "100vw",
+          minHeight: "100dvh",
+          height: "100dvh",
           backgroundColor: "var(--footer-bg)",
           borderTop: "1px solid var(--footer-border)",
           color: "var(--footer-text)",
@@ -1488,7 +1489,7 @@ export const Footer = () => {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          padding: "2.5rem 3rem",
+          padding: "clamp(1.5rem, 4vh, 2.5rem) clamp(1.2rem, 5vw, 3rem)",
           borderBottom: "1px solid var(--footer-border)",
         }}
       >
@@ -1503,7 +1504,7 @@ export const Footer = () => {
         >
           © 2026 Arvex Business
         </span>
-        <div style={{ display: "flex", gap: "2.5rem" }}>
+        <div style={{ display: "flex", gap: "clamp(1rem, 4vw, 2.5rem)" }}>
           {["Twitter", "Instagram", "LinkedIn"].map((link) => (
             <a
               key={link}
@@ -1665,18 +1666,19 @@ export const Footer = () => {
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
-          padding: "1.5rem 3rem",
+          padding: "clamp(1rem, 2.5vh, 1.5rem) clamp(1.2rem, 5vw, 3rem)",
           borderTop: "1px solid var(--footer-border)",
         }}
       >
         <span
           style={{
-            fontSize: "0.6rem",
+            fontSize: "clamp(0.5rem, 1.8vw, 0.6rem)",
             fontWeight: 600,
             letterSpacing: "0.35em",
             textTransform: "uppercase",
             color: "var(--footer-text-muted)",
             opacity: 0.5,
+            textAlign: "center",
           }}
         >
           All rights reserved · Arvex Creative Systems · 2026
