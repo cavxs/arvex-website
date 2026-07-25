@@ -9,6 +9,7 @@ import TeamSection from "@/components/TeamPage";
 import ContactArcMenu from "@/components/ContactArcMenu";
 import { MatrixBinaryCanvas } from "@/components/MatrixBinaryCanvas";
 import gsap from "gsap";
+import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 
 const ScrollIndicator = () => {
@@ -188,6 +189,28 @@ export default function Home() {
   const textRef = useRef<SVGTextElement>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      if ("scrollRestoration" in window.history) {
+        window.history.scrollRestoration = "manual";
+      }
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const handleLoaderComplete = () => {
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+      if ((window as any).lenis) {
+        (window as any).lenis.scrollTo(0, { immediate: true });
+      }
+      setTimeout(() => {
+        ScrollTrigger.refresh();
+      }, 100);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
     if (!loading) {
       gsap.fromTo(
         ".header-nav",
@@ -322,7 +345,7 @@ export default function Home() {
       </div>
 
       <SmoothScroll>
-        {loading && <Loader ready={canvasReady} onComplete={() => setLoading(false)} />}
+        {loading && <Loader ready={canvasReady} onComplete={handleLoaderComplete} />}
 
         {/* 3D Canvas Background */}
         <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
