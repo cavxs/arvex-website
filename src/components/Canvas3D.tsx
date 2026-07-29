@@ -1256,24 +1256,28 @@ const PhoneHTML = () => {
         const mx = mouseRef.current.x;
         const my = mouseRef.current.y;
 
+        const isTop = typeof window !== "undefined" && window.scrollY <= 10;
+        const currentProgress = isTop ? 0.0 : progress;
+        const currentDarkProgress = isTop ? 0.0 : darkProgress;
+
         // 1. Entry Phase
         // Smooth phone entrance starting right as websites slide past (~0.12)
         const phoneDarkEntry = Math.min(
           1.0,
-          Math.max(0.0, (darkProgress - 0.12) / 0.88),
+          Math.max(0.0, (currentDarkProgress - 0.12) / 0.88),
         );
         const entryProgress = Math.min(
           1.0,
-          Math.max(phoneDarkEntry, progress / 0.12),
+          Math.max(phoneDarkEntry, currentProgress / 0.12),
         );
         const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
         // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
-        const zoomProgress = progress > 0.62 ? (progress - 0.62) / 0.38 : 0.0;
+        const zoomProgress = currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
         const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
         // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone
-        const isZooming = zoomProgress > 0 || progress >= 0.62;
+        const isZooming = zoomProgress > 0 || currentProgress >= 0.62;
         const mouseInfluence = isZooming ? 0 : Math.min(1.0, smoothedEntry);
 
         // Spacetime distortion parameters on direct phone hover
@@ -1312,13 +1316,13 @@ const PhoneHTML = () => {
         const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX;
         const targetY = lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
-        // Scale (Zoom in ALL THE WAY into Home Screen glass to 110.0 - 0 fade)
+        // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
         const baseScale = (0.65 + 0.35 * smoothedEntry) * (1.0 + 0.03 * hoverProximity);
-        const targetScale = lerp(baseScale, 110.0, smoothedZoom);
+        const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
         // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
         const isHome = activeApp === "home";
-        const isAppDisplayPhase = progress < 0.62;
+        const isAppDisplayPhase = currentProgress < 0.62;
         const targetYDest = (isHome && isAppDisplayPhase) ? 27 : 0;
         const targetXDest = (isHome && isAppDisplayPhase) ? 3 : 0;
         const targetZDest = 0;
@@ -1336,7 +1340,7 @@ const PhoneHTML = () => {
         const rotX = lerp(baseTargetRotX, 0, smoothedZoom);
         const rotZ = lerp(baseTargetRotZ, 0, smoothedZoom);
 
-        const lerpRate = zoomProgress > 0 ? 0.35 : 0.18;
+        const lerpRate = zoomProgress > 0 ? 0.85 : 0.18;
         currentRotXRef.current = lerp(currentRotXRef.current, rotX, lerpRate);
         currentRotYRef.current = lerp(currentRotYRef.current, rotY, lerpRate);
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);

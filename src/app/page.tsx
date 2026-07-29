@@ -6,8 +6,10 @@ import Canvas3D from "@/components/Canvas3D";
 import { Hero, Works, Apps, Footer } from "@/components/Sections";
 import { Algorithms } from "@/components/Algorithms";
 import TeamSection from "@/components/TeamPage";
+import ContactArcMenu from "@/components/ContactArcMenu";
 import { MatrixBinaryCanvas } from "@/components/MatrixBinaryCanvas";
 import gsap from "gsap";
+import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 
 const ScrollIndicator = () => {
@@ -77,29 +79,45 @@ const ScrollIndicator = () => {
   );
 };
 
-const ContactButton = () => {
-  const handleContactClick = () => {
-    // 1. Immediately hide main 3D canvas particles and drop canvas z-index
-    window.dispatchEvent(
-      new CustomEvent("team-particles", {
-        detail: { active: false, shape: "arvex", opacity: 0 },
-      })
-    );
-    window.dispatchEvent(new CustomEvent("particles-hidden", { detail: true }));
+const ContactButton = ({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) => {
+  const [isDark, setIsDark] = useState(false);
 
-    const canvasContainer = document.getElementById("canvas-container");
-    if (canvasContainer) {
-      canvasContainer.style.zIndex = "-1";
-    }
+  useEffect(() => {
+    const checkTheme = () => {
+      const hasDarkClass = document.documentElement.classList.contains("dark-theme");
+      setIsDark(hasDarkClass);
+    };
 
-    // 2. Scroll directly to the bottom of the page (Footer)
-    if (typeof window !== "undefined" && (window as any).lenis) {
-      (window as any).lenis.scrollTo("bottom", { duration: 1.2 });
-    } else {
-      const maxScroll = document.documentElement.scrollHeight;
-      window.scrollTo({ top: maxScroll, behavior: "smooth" });
-    }
-  };
+    checkTheme();
+
+    const observer = new MutationObserver(checkTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    window.addEventListener("scroll", checkTheme);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", checkTheme);
+    };
+  }, []);
+
+  // On BLACK background (isDark = true): Solid WHITE button (#ffffff) with black text (#000000)
+  // On WHITE background (isDark = false): Solid BLACK button (#000000) with white text (#ffffff)
+  const buttonBg = isDark ? "#ffffff" : "#000000";
+  const buttonTextColor = isDark ? "#000000" : "#ffffff";
+  const buttonBorder = isDark ? "1px solid #ffffff" : "1px solid #000000";
+  const buttonShadow = isDark
+    ? "0 8px 25px rgba(255, 255, 255, 0.25)"
+    : "0 8px 25px rgba(0, 0, 0, 0.3)";
 
   return (
     <div
@@ -108,48 +126,54 @@ const ContactButton = () => {
         position: "fixed",
         top: "2.5rem",
         right: "3vw",
-        zIndex: 100,
+        zIndex: 1000,
       }}
     >
       <button
-        onClick={handleContactClick}
+        onClick={onToggle}
         style={{
-          background: "rgba(10, 10, 15, 0.55)",
-          border: "1px solid rgba(255, 255, 255, 0.18)",
-          backdropFilter: "blur(16px)",
+          background: buttonBg,
+          border: buttonBorder,
           borderRadius: "30px",
-          padding: "10px 22px",
-          color: "var(--nav-color)",
+          padding: "10px 24px",
+          color: buttonTextColor,
           fontSize: "0.75rem",
           fontWeight: 800,
           letterSpacing: "0.18em",
           fontFamily: "'Inter Custom', sans-serif",
           textTransform: "uppercase",
           cursor: "pointer",
-          boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
-          transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+          boxShadow: buttonShadow,
+          transition: "all 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
           outline: "none",
           display: "flex",
           alignItems: "center",
           gap: "8px",
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.background = "rgba(255, 255, 255, 0.95)";
-          e.currentTarget.style.color = "#0a0a0c";
-          e.currentTarget.style.borderColor = "#ffffff";
-          e.currentTarget.style.transform = "translateY(-2px) scale(1.02)";
-          e.currentTarget.style.boxShadow = "0 14px 35px rgba(255, 255, 255, 0.25)";
+          e.currentTarget.style.transform = "translateY(-2px) scale(1.03)";
+          if (isDark) {
+            e.currentTarget.style.background = "#e6e6e6";
+          } else {
+            e.currentTarget.style.background = "#1a1a1a";
+          }
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.background = "rgba(10, 10, 15, 0.55)";
-          e.currentTarget.style.color = "var(--nav-color)";
-          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.18)";
           e.currentTarget.style.transform = "none";
-          e.currentTarget.style.boxShadow = "0 10px 30px rgba(0,0,0,0.35)";
+          e.currentTarget.style.background = buttonBg;
         }}
       >
         <span>CONTACT US</span>
-        <span style={{ fontSize: "0.85em", transition: "transform 0.2s ease" }}>→</span>
+        <span
+          style={{
+            fontSize: "0.9em",
+            display: "inline-block",
+            transform: isOpen ? "rotate(90deg)" : "none",
+            transition: "transform 0.3s ease",
+          }}
+        >
+          {isOpen ? "✕" : "→"}
+        </span>
       </button>
     </div>
   );
@@ -158,10 +182,33 @@ const ContactButton = () => {
 export default function Home() {
   const [loading, setLoading] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
   const bgAlgoArvexRef = useRef<HTMLHeadingElement>(null);
   const textRef = useRef<SVGTextElement>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if ("scrollRestoration" in window.history) {
+        window.history.scrollRestoration = "manual";
+      }
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  const handleLoaderComplete = () => {
+    if (typeof window !== "undefined") {
+      window.scrollTo(0, 0);
+      if ((window as any).lenis) {
+        (window as any).lenis.scrollTo(0, { immediate: true });
+      }
+      setTimeout(() => {
+        ScrollTrigger.refresh();
+      }, 100);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
     if (!loading) {
@@ -298,7 +345,7 @@ export default function Home() {
       </div>
 
       <SmoothScroll>
-        {loading && <Loader ready={canvasReady} onComplete={() => setLoading(false)} />}
+        {loading && <Loader ready={canvasReady} onComplete={handleLoaderComplete} />}
 
         {/* 3D Canvas Background */}
         <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
@@ -309,7 +356,14 @@ export default function Home() {
         {!loading && (
           <>
             <ScrollIndicator />
-            <ContactButton />
+            <ContactButton
+              isOpen={isContactOpen}
+              onToggle={() => setIsContactOpen((prev) => !prev)}
+            />
+            <ContactArcMenu
+              isOpen={isContactOpen}
+              onClose={() => setIsContactOpen(false)}
+            />
           </>
         )}
 

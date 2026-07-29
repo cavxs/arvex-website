@@ -26,68 +26,32 @@ const FRAGMENT_SHADER_SOURCE = `
   uniform float u_zoomProgress;
   uniform float u_matrixProgress;
 
-  // Pseudo-random hash generator
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-  }
-
-  // Procedural SDF for binary digit 0
-  float sdfZero(vec2 p) {
-    vec2 d = abs(p - vec2(0.5));
-    float outerBox = max(d.x - 0.32, d.y - 0.40);
-    float innerBox = max(d.x - 0.16, d.y - 0.24);
-    return max(outerBox, -innerBox);
-  }
-
-  // Procedural SDF for binary digit 1
-  float sdfOne(vec2 p) {
-    vec2 d = abs(p - vec2(0.5));
-    float stem = max(d.x - 0.16, d.y - 0.40);
-    return stem;
-  }
-
   void main() {
-    vec2 st = gl_FragCoord.xy / u_resolution.xy;
-    vec4 finalColor = vec4(0.0, 0.0, 0.0, 0.0);
+    // Linear fade-in factor (0.40 to 0.50)
+    float subpixelFadeIn = clamp((u_zoomProgress - 0.40) * 10.0, 0.0, 1.0);
 
-    // Subpixels & camera plunge ONLY activate when u_zoomProgress >= 0.40
-    // (AFTER the 3D phone screen glass has zoomed in all the way to fill 100% of the viewport!)
-    if (u_zoomProgress >= 0.40) {
-      // Fade in the subpixel grid from 0.40 to 0.50
-      float subpixelFadeIn = clamp((u_zoomProgress - 0.40) / 0.10, 0.0, 1.0);
+    // Deep camera plunge (0.50 to 1.0)
+    float pFactor = clamp((u_zoomProgress - 0.50) * 2.0, 0.0, 1.0);
+    float cameraZoom = exp(pFactor * 7.09);
 
-      // Deep camera plunge: Start zooming ONLY AFTER they are fully visible (0.50 to 1.0)
-      float pFactor = clamp((u_zoomProgress - 0.50) / 0.50, 0.0, 1.0);
-      // Optical Exponential Curve: perceptually linear zooming speed, mirrors real physics
-      float cameraZoom = exp(pFactor * 7.09);
+    // Centered camera zoom UV
+    vec2 zoomedUv = (vUv - vec2(0.5)) / cameraZoom + vec2(0.5);
 
-      // Centered camera zoom UV
-      vec2 zoomedUv = (vUv - vec2(0.5)) / cameraZoom + vec2(0.5);
+    // Dense subpixel grid across viewport (140 x 80 subpixel clusters)
+    vec2 gridPos = zoomedUv * vec2(140.0, 80.0);
+    vec2 gridCell = fract(gridPos);
 
-      // Fine, dense subpixel grid across viewport as a whole (140 x 80 subpixel clusters)
-      vec2 gridPos = zoomedUv * vec2(140.0, 80.0);
-      vec2 gridCell = fract(gridPos);
+    // Branchless subpixel RGB Channel stripes for zero GPU pipeline stalls
+    float rStripe = step(0.08, gridCell.x) * step(gridCell.x, 0.30);
+    float gStripe = step(0.38, gridCell.x) * step(gridCell.x, 0.60);
+    float bStripe = step(0.68, gridCell.x) * step(gridCell.x, 0.90);
+    vec3 subpixelRgb = vec3(rStripe, gStripe, bStripe) * 0.95;
 
-      // Subpixel RGB Channel columns (Red, Green, Blue subpixels)
-      vec3 rgb = vec3(0.0);
-      if (gridCell.x >= 0.08 && gridCell.x < 0.30) {
-        rgb.r = 0.95; // Red subpixel stripe
-      } else if (gridCell.x >= 0.38 && gridCell.x < 0.60) {
-        rgb.g = 0.95; // Green subpixel stripe
-      } else if (gridCell.x >= 0.68 && gridCell.x < 0.90) {
-        rgb.b = 0.95; // Blue subpixel stripe
-      }
+    // Vertical gap mask separating subpixels
+    float gapY = step(0.10, gridCell.y) * step(gridCell.y, 0.90);
+    vec3 finalRgb = subpixelRgb * gapY * subpixelFadeIn;
 
-      // Vertical and horizontal gap lines separating subpixels
-      float gapY = step(0.10, gridCell.y) * step(gridCell.y, 0.90);
-      vec3 subpixelRgb = rgb * gapY;
-
-      finalColor = vec4(mix(vec3(0.0), subpixelRgb, subpixelFadeIn), 1.0);
-    }
-
-    gl_FragColor = finalColor;
+    gl_FragColor = vec4(finalRgb, subpixelFadeIn > 0.001 ? 1.0 : 0.0);
   }
 `;
 
@@ -135,7 +99,7 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
       const scrollY = window.scrollY;
       const docHeight = document.documentElement.scrollHeight;
       const vh = window.innerHeight;
-      if (scrollY >= docHeight - vh - 800) {
+      if (scrollY <= 50 || scrollY >= docHeight - vh - 800) {
         zoomRef.current = 0;
         matrixRef.current = 0;
       }
@@ -153,7 +117,7 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: true });
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance" });
     if (!gl) return;
     glRef.current = gl;
 
@@ -189,7 +153,7 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     programRef.current = program;
     gl.useProgram(program);
 
-    // Full screen quad buffer
+    // Full screen quad buffer (Flyweight Quad Geometry)
     const positionBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
     gl.bufferData(
@@ -210,28 +174,30 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
       matrixProgress: gl.getUniformLocation(program, "u_matrixProgress"),
     };
 
-    const resize = () => {
+    const updateCanvasSize = () => {
       if (!canvas || !gl) return;
-      const displayWidth = canvas.clientWidth;
-      const displayHeight = canvas.clientHeight;
-      if (canvas.width !== displayWidth || canvas.height !== displayHeight) {
-        canvas.width = displayWidth;
-        canvas.height = displayHeight;
-        gl.viewport(0, 0, canvas.width, canvas.height);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
       }
     };
+
+    window.addEventListener("resize", updateCanvasSize);
+    updateCanvasSize();
 
     const render = () => {
       if (!gl || !programRef.current) return;
 
       if (zoomRef.current < 0.01 && matrixRef.current < 0.01) {
-        canvas.style.display = "none";
+        if (canvas.style.display !== "none") canvas.style.display = "none";
         animFrameRef.current = requestAnimationFrame(render);
         return;
       }
-      canvas.style.display = "block";
 
-      resize();
+      if (canvas.style.display !== "block") canvas.style.display = "block";
 
       const currentTime = (performance.now() - startTimeRef.current) / 1000;
 
@@ -251,6 +217,7 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     animFrameRef.current = requestAnimationFrame(render);
 
     return () => {
+      window.removeEventListener("resize", updateCanvasSize);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (programRef.current && gl) gl.deleteProgram(programRef.current);
     };
