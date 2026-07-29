@@ -5,9 +5,6 @@ import dynamic from "next/dynamic";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
-
-const FooterCanvas = dynamic(() => import("./FooterCanvas"), { ssr: false });
-
 gsap.registerPlugin(ScrollTrigger);
 
 export const Hero = ({
@@ -1432,55 +1429,70 @@ export const About = () => {
 export const Footer = () => {
   const [activated, setActivated] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
+  const [linkPositions, setLinkPositions] = useState<{ x: number; y: number }[]>([]);
   const footerRef = useRef<HTMLElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const taglineRef = useRef<HTMLDivElement>(null);
 
-  // Removed entrance animation that was causing elements to be stuck at opacity: 0
+  useEffect(() => {
+    const handlePositions = (e: Event) => {
+      setLinkPositions((e as CustomEvent).detail);
+    };
+    window.addEventListener("social-links-positions", handlePositions);
+    return () => {
+      window.removeEventListener("social-links-positions", handlePositions);
+    };
+  }, []);
+
   useEffect(() => {
     // ScrollTrigger refresh to ensure footer layout is calculated correctly after pinning
     ScrollTrigger.refresh();
+
+    const trigger = ScrollTrigger.create({
+      trigger: footerRef.current,
+      start: "top bottom",
+      end: "bottom top",
+      onUpdate: (self) => {
+        if (self.direction === -1) {
+          const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          if (window.scrollY < maxScroll - 15) {
+            setActivated(false);
+            window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+          }
+        }
+      },
+      onLeaveBack: () => {
+        setActivated(false);
+        window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+      }
+    });
+
+    return () => {
+      trigger.kill();
+    };
   }, []);
 
   return (
-      <footer
-        id="footer"
-        ref={footerRef}
-        style={{
-          position: "relative",
-          width: "100vw",
-          maxWidth: "100vw",
-          minHeight: "100dvh",
-          height: "100dvh",
-          backgroundColor: "var(--footer-bg)",
-          borderTop: "1px solid var(--footer-border)",
-          color: "var(--footer-text)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          zIndex: 50,
-          transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
-      >
-
-        {/* ── 3D Particle Canvas fills the entire footer ── */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: "100%",
-            height: "100%",
-            zIndex: 0,
-            // Allow the canvas to capture pointer events (hitboxes)
-            pointerEvents: "auto",
-          }}
-        >
-          <FooterCanvas activated={activated} />
-        </div>
-
+    <footer
+      id="footer"
+      ref={footerRef}
+      style={{
+        position: "relative",
+        width: "100vw",
+        maxWidth: "100vw",
+        minHeight: "100dvh",
+        height: "100dvh",
+        backgroundColor: "transparent",
+        borderTop: "none",
+        color: "#0a0a0c",
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+        zIndex: 50,
+        pointerEvents: "none",
+      }}
+    >
       {/* ── Top bar: branding + social links ── */}
       <div
         style={{
@@ -1490,7 +1502,7 @@ export const Footer = () => {
           justifyContent: "space-between",
           alignItems: "center",
           padding: "clamp(1.5rem, 4vh, 2.5rem) clamp(1.2rem, 5vw, 3rem)",
-          borderBottom: "1px solid var(--footer-border)",
+          borderBottom: "none",
         }}
       >
         <span
@@ -1499,7 +1511,7 @@ export const Footer = () => {
             fontWeight: 700,
             letterSpacing: "0.3em",
             textTransform: "uppercase",
-            color: "var(--footer-text-muted)",
+            color: "#666666",
           }}
         >
           © 2026 Arvex Business
@@ -1514,11 +1526,12 @@ export const Footer = () => {
                 fontWeight: 600,
                 letterSpacing: "0.15em",
                 textTransform: "uppercase",
-                color: "var(--footer-text-muted)",
+                color: "#666666",
                 transition: "color 0.25s ease",
+                pointerEvents: "auto",
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "var(--footer-text)")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--footer-text-muted)")}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "#0a0a0c")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "#666666")}
             >
               {link}
             </a>
@@ -1526,8 +1539,16 @@ export const Footer = () => {
         </div>
       </div>
 
-      {/* ── Center: CTA button + tagline ── */}
+      {/* ── Center: Typographic split header + social links ── */}
       <div
+        onClick={() => {
+          if (!activated) {
+            setActivated(true);
+            window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: true }));
+          }
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         style={{
           position: "relative",
           zIndex: 2,
@@ -1535,127 +1556,83 @@ export const Footer = () => {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "flex-end",
-          paddingBottom: "9vh",
-          gap: "2rem",
-          pointerEvents: "none", // Let clicks pass through this container to the canvas
+          justifyContent: "center",
+          cursor: activated ? "default" : "pointer",
+          pointerEvents: activated ? "none" : "auto",
+          overflow: "hidden",
+          userSelect: "none",
+          width: "100%",
         }}
       >
-        {/* Status indicator */}
+        {/* Line 1: LET'S WORK */}
         <div
+          onClick={(e) => {
+            if (activated) {
+              e.stopPropagation();
+              setActivated(false);
+              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+            }
+          }}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.6rem",
-            opacity: activated ? 1 : 0,
-            transform: activated ? "translateY(0)" : "translateY(8px)",
-            transition: "opacity 0.5s ease 0.3s, transform 0.5s ease 0.3s",
+            fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
+            fontWeight: 900,
+            letterSpacing: "-0.03em",
+            textTransform: "uppercase",
+            color: "#0a0a0c",
+            transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
+            transform: activated ? "translateX(-120vw)" : "translateX(0)",
+            whiteSpace: "nowrap",
+            fontFamily: "Outfit, sans-serif",
+            pointerEvents: activated ? "auto" : "none",
+            cursor: "pointer",
           }}
         >
-          <span
-            style={{
-              display: "inline-block",
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              backgroundColor: "#22c55e",
-              boxShadow: "0 0 10px #22c55e",
-            }}
-          />
-          <span
-            style={{
-              fontSize: "0.7rem",
-              fontWeight: 700,
-              letterSpacing: "0.2em",
-              textTransform: "uppercase",
-              color: "#22c55e",
-            }}
-          >
-            Message received — we&apos;ll be in touch
+          Let&apos;s{" "}
+          <span style={{ position: "relative", display: "inline-block" }}>
+            Work
+            <span
+              style={{
+                position: "absolute",
+                left: 0,
+                bottom: "4px",
+                width: "100%",
+                height: "6px",
+                backgroundColor: "#0a0a0c",
+                transform: hovered && !activated ? "scaleX(1)" : "scaleX(0)",
+                transformOrigin: "left",
+                transition: "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
+              }}
+            />
           </span>
         </div>
 
-        {/* CTA row */}
+        {/* Line 2: TOGETHER */}
         <div
+          onClick={(e) => {
+            if (activated) {
+              e.stopPropagation();
+              setActivated(false);
+              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+            }
+          }}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "1.8rem",
-            flexWrap: "wrap",
-            justifyContent: "center",
+            fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
+            fontWeight: 900,
+            letterSpacing: "-0.03em",
+            textTransform: "uppercase",
+            color: "#0a0a0c",
+            transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
+            transform: activated ? "translateX(120vw)" : "translateX(0)",
+            whiteSpace: "nowrap",
+            marginTop: "0.2rem",
+            fontFamily: "Outfit, sans-serif",
+            pointerEvents: activated ? "auto" : "none",
+            cursor: "pointer",
           }}
         >
-          {/* Button */}
-          <button
-            ref={btnRef}
-            id="footer-contact-btn"
-            onClick={() => setActivated((v) => !v)}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            style={{
-              pointerEvents: "auto", // Re-enable pointer events since parent is none
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.7rem",
-              padding: "1rem 2.2rem",
-              borderRadius: "999px",
-              border: activated
-                ? "1.5px solid #22c55e"
-                : "1.5px solid var(--footer-text)",
-              backgroundColor: activated
-                ? "rgba(34, 197, 94, 0.08)"
-                : hovered
-                ? "var(--footer-text)"
-                : "transparent",
-              color: activated ? "#22c55e" : hovered ? "var(--footer-bg)" : "var(--footer-text)",
-              fontSize: "0.78rem",
-              fontWeight: 700,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              cursor: "none",
-              transition:
-                "background-color 0.3s ease, color 0.3s ease, border-color 0.5s ease, box-shadow 0.3s ease",
-              boxShadow: activated
-                ? "0 0 28px rgba(34, 197, 94, 0.25)"
-                : hovered
-                ? "0 8px 24px rgba(0,0,0,0.12)"
-                : "none",
-            }}
-          >
-            {/* Animated dot */}
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                backgroundColor: activated ? "#22c55e" : "currentColor",
-                display: "inline-block",
-                transition: "background-color 0.4s ease",
-                boxShadow: activated ? "0 0 8px #22c55e" : "none",
-              }}
-            />
-            {activated ? "Message Sent ✓" : "Contact Us"}
-          </button>
-
-          {/* Tagline */}
-          <div
-            ref={taglineRef}
-            style={{
-              fontSize: "0.78rem",
-              fontWeight: 500,
-              color: "var(--footer-text-muted)",
-              letterSpacing: "0.05em",
-              fontStyle: "italic",
-              opacity: activated ? 0 : 0.8,
-              transform: activated ? "translateX(8px)" : "translateX(0)",
-              transition: "opacity 0.4s ease, transform 0.4s ease",
-              pointerEvents: "none",
-              userSelect: "none",
-            }}
-          >
-            contact me to make me happy ☺
-          </div>
+          Together
         </div>
+
       </div>
 
       {/* ── Bottom bar ── */}
@@ -1667,7 +1644,7 @@ export const Footer = () => {
           justifyContent: "center",
           alignItems: "center",
           padding: "clamp(1rem, 2.5vh, 1.5rem) clamp(1.2rem, 5vw, 3rem)",
-          borderTop: "1px solid var(--footer-border)",
+          borderTop: "none",
         }}
       >
         <span
@@ -1676,14 +1653,131 @@ export const Footer = () => {
             fontWeight: 600,
             letterSpacing: "0.35em",
             textTransform: "uppercase",
-            color: "var(--footer-text-muted)",
-            opacity: 0.5,
+            color: "#888888",
+            opacity: 0.8,
             textAlign: "center",
           }}
         >
           All rights reserved · Arvex Creative Systems · 2026
         </span>
       </div>
+
+      {/* Social Link Overlay (Only clickable when activated is true) */}
+      {activated && linkPositions.length === 4 && (
+        <>
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+              zIndex: 60,
+            }}
+          >
+            {/* LinkedIn */}
+            <a
+              href="https://linkedin.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => setHoveredLabel("LinkedIn")}
+              onMouseLeave={() => setHoveredLabel(null)}
+              style={{
+                position: "absolute",
+                left: `${linkPositions[0].x}%`,
+                top: `${linkPositions[0].y}%`,
+                width: "12vh",
+                height: "12vh",
+                display: "block",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "auto",
+                cursor: "pointer",
+              }}
+            />
+            {/* Instagram */}
+            <a
+              href="https://instagram.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => setHoveredLabel("Instagram")}
+              onMouseLeave={() => setHoveredLabel(null)}
+              style={{
+                position: "absolute",
+                left: `${linkPositions[1].x}%`,
+                top: `${linkPositions[1].y}%`,
+                width: "12vh",
+                height: "12vh",
+                display: "block",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "auto",
+                cursor: "pointer",
+              }}
+            />
+            {/* Email */}
+            <a
+              href="mailto:arvex@gmail.com"
+              onClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => setHoveredLabel("Email")}
+              onMouseLeave={() => setHoveredLabel(null)}
+              style={{
+                position: "absolute",
+                left: `${linkPositions[2].x}%`,
+                top: `${linkPositions[2].y}%`,
+                width: "12vh",
+                height: "12vh",
+                display: "block",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "auto",
+                cursor: "pointer",
+              }}
+            />
+            {/* Phone */}
+            <a
+              href="tel:+9050000000"
+              onClick={(e) => e.stopPropagation()}
+              onMouseEnter={() => setHoveredLabel("Phone")}
+              onMouseLeave={() => setHoveredLabel(null)}
+              style={{
+                position: "absolute",
+                left: `${linkPositions[3].x}%`,
+                top: `${linkPositions[3].y}%`,
+                width: "12vh",
+                height: "12vh",
+                display: "block",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "auto",
+                cursor: "pointer",
+              }}
+            />
+          </div>
+
+          {/* Dynamic Hovered Label */}
+          <div
+            style={{
+              position: "absolute",
+              top: `calc(${linkPositions[0].y}% + 7.5vh)`,
+              left: "50%",
+              transform: `translate(-50%, ${hoveredLabel ? "0" : "8px"})`,
+              fontSize: "0.95rem",
+              fontWeight: 700,
+              letterSpacing: "0.3em",
+              textTransform: "uppercase",
+              fontFamily: "Outfit, monospace, sans-serif",
+              color: "#0a0a0c",
+              opacity: hoveredLabel ? 1 : 0,
+              transition: "opacity 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)",
+              pointerEvents: "none",
+              zIndex: 50,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {hoveredLabel || ""}
+          </div>
+        </>
+      )}
     </footer>
   );
 };

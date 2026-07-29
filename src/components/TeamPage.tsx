@@ -157,14 +157,10 @@ export default function TeamSection() {
           );
         },
         onLeave: () => {
-          const canvasContainer = document.getElementById("canvas-container");
-          if (canvasContainer) {
-            canvasContainer.style.zIndex = "-1";
-          }
-
+          // Keep active: true and scatterProgress: 0.0 for seamless handoff to footer
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: false, shape: "arvex", opacity: 0, scatterProgress: 1.0, yOffset: 0 },
+              detail: { active: true, shape: "team2", opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
             })
           );
         },
@@ -208,7 +204,11 @@ export default function TeamSection() {
             contentY = (1.0 - enterProgress) * 25;
           } else if (p > (1.0 - EXIT_PORTION)) {
             const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
-            scatterProgress = Math.pow(exitProgress, 1.6);
+            if (idx === 0) {
+              scatterProgress = Math.pow(exitProgress, 1.6);
+            } else {
+              scatterProgress = 0.0;
+            }
             opacity = 0.95;
             contentOpacity = 1.0 - exitProgress;
             contentY = -exitProgress * 20;

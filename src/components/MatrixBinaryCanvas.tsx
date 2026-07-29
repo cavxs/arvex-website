@@ -247,6 +247,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
   const matrixProgressRef = useRef(0);
   const stageRef = useRef(0);
   const stageProgressRef = useRef(0);
+  const totalProgressRef = useRef(0);
   const animFrameRef = useRef<number | null>(null);
   const flyweightsRef = useRef<GlyphFlyweights | null>(null);
 
@@ -279,9 +280,10 @@ export const MatrixBinaryCanvas: React.FC = () => {
     };
 
     const handleStageChange = (e: Event) => {
-      const { stage, stageProgress } = (e as CustomEvent).detail;
+      const { stage, stageProgress, totalProgress } = (e as CustomEvent).detail;
       stageRef.current = stage;
       stageProgressRef.current = stageProgress ?? 0;
+      totalProgressRef.current = totalProgress ?? 0;
     };
 
     const handleScroll = () => {
@@ -759,9 +761,34 @@ export const MatrixBinaryCanvas: React.FC = () => {
       }
 
       // 4. Active Stage Text Matrix Cells
+      const tp = totalProgressRef.current;
       for (let i = 0; i < algoCells.length; i++) {
         const cell = algoCells[i];
-        const isActive = cell.isTargetMasks[currentStage];
+        
+        let maxIntensity = 0;
+        for (let s = 0; s < 4; s++) {
+          if (cell.isTargetMasks[s]) {
+            let sIntensity = 0;
+            if (s === 0) {
+              if (tp < 0.11) sIntensity = 1.0;
+              else if (tp < 0.22) sIntensity = 1.0 - (tp - 0.11) / 0.11;
+            } else if (s === 1) {
+              if (tp >= 0.22 && tp < 0.32) sIntensity = (tp - 0.22) / 0.10;
+              else if (tp >= 0.32 && tp < 0.38) sIntensity = 1.0;
+              else if (tp >= 0.38 && tp < 0.48) sIntensity = 1.0 - (tp - 0.38) / 0.10;
+            } else if (s === 2) {
+              if (tp >= 0.48 && tp < 0.58) sIntensity = (tp - 0.48) / 0.10;
+              else if (tp >= 0.58 && tp < 0.64) sIntensity = 1.0;
+              else if (tp >= 0.64 && tp < 0.74) sIntensity = 1.0 - (tp - 0.64) / 0.10;
+            } else if (s === 3) {
+              if (tp >= 0.74 && tp < 0.84) sIntensity = (tp - 0.74) / 0.10;
+              else if (tp >= 0.84) sIntensity = 1.0;
+            }
+            if (sIntensity > maxIntensity) maxIntensity = sIntensity;
+          }
+        }
+
+        const isActive = maxIntensity > cell.morphThreshold;
 
         if (isActive) {
           if (progress >= cell.threshold) {
@@ -772,8 +799,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             }
 
             const entranceAlpha = Math.min(1.0, (progress - cell.threshold) / 0.05);
-            const morphAlpha = Math.min(1.0, (stageProgress + 0.1) / (0.15 + cell.morphThreshold * 0.25));
-            ctx.globalAlpha = entranceAlpha * morphAlpha;
+            ctx.globalAlpha = entranceAlpha;
 
             let sprite: HTMLCanvasElement;
             if (cell.isAccent) {
@@ -784,8 +810,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
           }
         } else {
-          const wasActiveInOther = cell.isTargetMasks.some((m, idx) => idx !== currentStage && m);
-          if (wasActiveInOther && progress >= cell.threshold * 0.8) {
+          if (progress >= cell.threshold * 0.8) {
             cell.timer++;
             if (cell.timer >= cell.flipSpeed * 2) {
               cell.currentChar = Math.random() > 0.5 ? "1" : "0";

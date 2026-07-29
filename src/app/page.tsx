@@ -322,10 +322,16 @@ export default function Home() {
           <TeamSection />
         </div>
 
-        {/* Footer — intentionally OUTSIDE the sections wrapper so it's not trapped 
-            behind the GSAP-pinned TeamSection's stacking context */}
-        <div style={{ position: "relative", zIndex: 50, width: "100%" }}>
-          <Footer />
+        {/* Footer wrapper — NO zIndex here so it doesn't create a stacking context! 
+            This allows children to interleave with the globally fixed canvas. */}
+        <div style={{ position: "relative", width: "100%" }}>
+          {/* White background layer (goes behind canvas which is zIndex -1) */}
+          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", backgroundColor: "#ffffff", zIndex: -2 }} />
+          
+          {/* Footer content (goes in front of canvas) */}
+          <div style={{ position: "relative", zIndex: 20 }}>
+            <Footer />
+          </div>
         </div>
       </SmoothScroll>
     </>
