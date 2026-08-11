@@ -6,10 +6,12 @@ import gsap from "gsap";
 import FluidSimulation from "./FluidSimulation";
 import { SITE_CONFIG } from "@/config/site";
 import ShapeMorpher from "./particles/ShapeMorpher";
+import GPUShapeMorpher from "./particles/gpu/GPUShapeMorpher";
 import { generateAndAlignShapes, generateFilledSVGPoints } from "./particles/generators";
 import { Point3D } from "./particles/types";
 import { AetherApp, NeuralApp, VortexApp } from "./PhoneApps";
 import ScreenShaderOverlay from "./ScreenShaderOverlay";
+import FluidDevMenu from "./FluidDevMenu";
 
 
 const iconShapesCache = new Map<string, any>();
@@ -117,7 +119,7 @@ function InteractiveSocialLink({
         }
       }
       if (activated) {
-        const scaleVal = THREE.MathUtils.lerp(1.0, 1.15, hoverProgress.current);
+        const scaleVal = THREE.MathUtils.lerp(2.2, 2.5, hoverProgress.current);
         morphRef.current.scale.setScalar(scaleVal);
       } else {
         morphRef.current.scale.setScalar(1.0);
@@ -225,7 +227,7 @@ const ParticleText = ({
 
   const [isTeamMode, setIsTeamMode] = useState(false);
   const isTeamModeRef = useRef(false);
-  const [teamActiveShape, setTeamActiveShape] = useState<string>("arvex");
+  const [teamActiveShape, setTeamActiveShape] = useState<string>("abdullah");
   const [teamOpacity, setTeamOpacity] = useState(0.0);
 
   const teamYOffsetRef = useRef(0.0);
@@ -497,7 +499,9 @@ const ParticleText = ({
       }
     }
     
-    if (inFooterState !== inFooter) setInFooterState(inFooter);
+    if (inFooterState !== inFooter) {
+      setInFooterState(inFooter);
+    }
 
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
@@ -519,10 +523,10 @@ const ParticleText = ({
     const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
     
     const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : 0) : 0;
-    const targetX = inFooter ? 0 : ((isTeamMode) ? (isMobile ? 0 : -1.6) : -darkProgress * 6.0);
+    const targetX = (inFooter && scrollDir === "down") ? 0 : ((isTeamMode) ? (isMobile ? 0 : -1.6) : -darkProgress * 6.0);
     const targetOpacity = (isTeamMode || inFooter) ? 0.95 : 0;
     const targetScatter = isTeamMode ? teamScatterTargetRef.current : 0;
-    const targetFooterColor = inFooter ? footerProgressRef.current : 0.0;
+    const targetFooterColor = (inFooter && scrollDir === "down") ? footerProgressRef.current : 0.0;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
     const rawMy = state.pointer ? state.pointer.y : 0;
@@ -551,12 +555,24 @@ const ParticleText = ({
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
         if (pointsMesh) {
-          const material = pointsMesh.material as THREE.PointsMaterial;
+          const material = pointsMesh.material as any;
           const fc = teamFooterColorRef.current;
-          material.color.r = THREE.MathUtils.lerp(1.0, 0.04, fc);
-          material.color.g = THREE.MathUtils.lerp(1.0, 0.04, fc);
-          material.color.b = THREE.MathUtils.lerp(1.0, 0.05, fc);
-          material.opacity = teamOpacityRef.current;
+          
+          if (material.uniforms) {
+            if (material.uniforms.u_color) {
+              material.uniforms.u_color.value.r = THREE.MathUtils.lerp(1.0, 0.04, fc);
+              material.uniforms.u_color.value.g = THREE.MathUtils.lerp(1.0, 0.04, fc);
+              material.uniforms.u_color.value.b = THREE.MathUtils.lerp(1.0, 0.05, fc);
+            }
+            if (material.uniforms.u_opacity) {
+              material.uniforms.u_opacity.value = teamOpacityRef.current;
+            }
+          } else {
+            material.color.r = THREE.MathUtils.lerp(1.0, 0.04, fc);
+            material.color.g = THREE.MathUtils.lerp(1.0, 0.04, fc);
+            material.color.b = THREE.MathUtils.lerp(1.0, 0.05, fc);
+            material.opacity = teamOpacityRef.current;
+          }
         }
       } else {
         parentGroupRef.current.rotation.x = 0;
@@ -567,14 +583,28 @@ const ParticleText = ({
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
         if (pointsMesh) {
-          const material = pointsMesh.material as THREE.PointsMaterial;
+          const material = pointsMesh.material as any;
           if (particlesHiddenRef.current) {
-            material.opacity = 0;
+            if (material.uniforms) {
+              if (material.uniforms.u_opacity) material.uniforms.u_opacity.value = 0;
+            } else {
+              material.opacity = 0;
+            }
           } else {
-            material.color.r = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
-            material.color.g = THREE.MathUtils.lerp(0.039, 1.0, darkProgress);
-            material.color.b = THREE.MathUtils.lerp(0.047, 1.0, darkProgress);
-            material.opacity = 0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
+            const lerpedColor = new THREE.Color().setRGB(
+              THREE.MathUtils.lerp(0.039, 1.0, darkProgress),
+              THREE.MathUtils.lerp(0.039, 1.0, darkProgress),
+              THREE.MathUtils.lerp(0.047, 1.0, darkProgress)
+            );
+            const lerpedOpacity = 0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
+
+            if (material.uniforms) {
+              if (material.uniforms.u_color) material.uniforms.u_color.value.copy(lerpedColor);
+              if (material.uniforms.u_opacity) material.uniforms.u_opacity.value = lerpedOpacity;
+            } else {
+              material.color.copy(lerpedColor);
+              material.opacity = lerpedOpacity;
+            }
           }
         }
       }
@@ -584,10 +614,10 @@ const ParticleText = ({
       parentGroupRef.current.updateMatrixWorld();
       const tempV = new THREE.Vector3();
       const localPositions = [
-        [-1.5, 1.8, 0],
-        [-0.5, 1.8, 0],
-        [0.5, 1.8, 0],
-        [1.5, 1.8, 0]
+        [-3.0, 1.8, 0],
+        [-1.0, 1.8, 0],
+        [1.0, 1.8, 0],
+        [3.0, 1.8, 0]
       ];
       const projected = localPositions.map((pos) => {
         tempV.set(pos[0], pos[1], pos[2]);
@@ -603,14 +633,14 @@ const ParticleText = ({
   });
 
   const activeShapeResolved = footerContactActive
-    ? "arvex"
+    ? undefined
     : (inFooterState 
-        ? (scrollDir === "down" ? "idle" : undefined) 
+        ? (scrollDir === "down" ? "idle" : teamActiveShape) 
         : (isTeamMode ? teamActiveShape : undefined));
 
   return (
     <group ref={parentGroupRef} position={[position[0], 0, position[2]]}>
-      <ShapeMorpher
+      <GPUShapeMorpher
         ref={groupRef}
         shapes={shapes}
         primaryShapeKey="arvex"
@@ -627,7 +657,8 @@ const ParticleText = ({
         springBase={springBase}
         springGrowth={springGrowth}
         damping={damping}
-        fluidIdle={true}
+        fluidIdle={inFooterState && scrollDir === "down"}
+        fluidFloorY={-3.8}
         fluidGravity={0.008}
         fluidRestitution={0.08}
         fluidFriction={0.06}
@@ -638,28 +669,28 @@ const ParticleText = ({
       />
       <InteractiveSocialLink
         svgPath="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0h.003z"
-        position={[-1.5, 1.8, 0]}
+        position={[-3.0, 1.8, 0]}
         url="https://linkedin.com"
         activated={footerContactActive}
         footerProgressRef={footerProgressRef}
       />
       <InteractiveSocialLink
         svgPath="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"
-        position={[-0.5, 1.8, 0]}
+        position={[-1.0, 1.8, 0]}
         url="https://instagram.com"
         activated={footerContactActive}
         footerProgressRef={footerProgressRef}
       />
       <InteractiveSocialLink
         svgPath="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"
-        position={[0.5, 1.8, 0]}
+        position={[1.0, 1.8, 0]}
         url="mailto:arvex@gmail.com"
         activated={footerContactActive}
         footerProgressRef={footerProgressRef}
       />
       <InteractiveSocialLink
         svgPath="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"
-        position={[1.5, 1.8, 0]}
+        position={[3.0, 1.8, 0]}
         url="tel:+9050000000"
         activated={footerContactActive}
         footerProgressRef={footerProgressRef}
@@ -3249,6 +3280,8 @@ export default function Canvas3D({
           splatRadius={0.0007}
         />
         <Canvas
+          eventSource={typeof document !== "undefined" ? (document.body as HTMLElement) : undefined}
+          eventPrefix="client"
           camera={{
             position: [0, 0, SITE_CONFIG.three.cameraZ],
             fov: SITE_CONFIG.three.cameraFov,
@@ -3329,6 +3362,9 @@ export default function Canvas3D({
 
       {/* Fixed Full-Screen WebGL Subpixel & Matrix Shader Overlay */}
       <ScreenShaderOverlay zoomProgress={0} matrixProgress={0} />
+      
+      {/* Dev Menu */}
+      <FluidDevMenu />
     </>
   );
 }

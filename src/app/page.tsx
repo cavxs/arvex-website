@@ -82,9 +82,11 @@ const ScrollIndicator = () => {
 const ContactButton = ({
   isOpen,
   onToggle,
+  visible = true,
 }: {
   isOpen: boolean;
   onToggle: () => void;
+  visible?: boolean;
 }) => {
   const [isDark, setIsDark] = useState(false);
 
@@ -127,6 +129,9 @@ const ContactButton = ({
         top: "2.5rem",
         right: "3vw",
         zIndex: 1000,
+        opacity: visible ? 1 : 0,
+        pointerEvents: visible ? "auto" : "none",
+        transition: "opacity 0.4s ease",
       }}
     >
       <button
@@ -183,6 +188,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isInFooter, setIsInFooter] = useState(false);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
   const bgAlgoArvexRef = useRef<HTMLHeadingElement>(null);
@@ -224,9 +230,18 @@ export default function Home() {
     const handleCanvasReady = () => {
       setCanvasReady(true);
     };
+    const handleInFooter = (e: Event) => {
+      const inFooter = (e as CustomEvent).detail;
+      setIsInFooter(inFooter);
+      if (inFooter) {
+        setIsContactOpen(false);
+      }
+    };
     window.addEventListener("canvas-ready", handleCanvasReady);
+    window.addEventListener("in-footer", handleInFooter);
     return () => {
       window.removeEventListener("canvas-ready", handleCanvasReady);
+      window.removeEventListener("in-footer", handleInFooter);
     };
   }, []);
 
@@ -359,6 +374,7 @@ export default function Home() {
             <ContactButton
               isOpen={isContactOpen}
               onToggle={() => setIsContactOpen((prev) => !prev)}
+              visible={!isInFooter}
             />
             <ContactArcMenu
               isOpen={isContactOpen}

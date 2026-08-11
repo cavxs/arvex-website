@@ -3,7 +3,7 @@
 import { useRef, useMemo, useEffect, useState, useCallback } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import ShapeMorpher from "./particles/ShapeMorpher";
+import GPUShapeMorpher from "./particles/gpu/GPUShapeMorpher";
 import {
   generateAndAlignShapes,
   generateTextPoints,
@@ -358,7 +358,7 @@ function FooterScene({ activated }: { activated: boolean }) {
   return (
     <group scale={[scale, scale, scale]}>
       {/* Unified Particle System (Face -> Fluid -> AR V EX) */}
-      <ShapeMorpher
+      <GPUShapeMorpher
         ref={vRef}
         shapes={baseData.shapes}
         vertexColors={baseData.colors}
@@ -385,7 +385,7 @@ function FooterScene({ activated }: { activated: boolean }) {
       />
 
       {/* 3. Eyes: red (high) → green (happy) */}
-      <ShapeMorpher
+      <GPUShapeMorpher
         ref={eyeRef}
         shapes={eyeShapes}
         primaryShapeKey="active"

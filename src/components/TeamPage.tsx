@@ -19,14 +19,16 @@ const TEAM_MEMBERS: TeamMember[] = [
     name: "Ibrahim",
     role: "Founder & CEO",
     tagline: "Creative Tech & Interactive Architecture",
-    description: "Architecting interactive visual platforms, real-time vector animations, and creative canvas systems.",
+    description:
+      "Architecting interactive visual platforms, real-time vector animations, and creative canvas systems.",
     shapeKey: "team1",
   },
   {
     name: "Abdullah",
     role: "Co-Founder & Creative Engineer",
     tagline: "Interactive Particles & Vector Dynamics",
-    description: "Optimizing real-time interactive vectors, particle mechanics, and high-performance layout shaders.",
+    description:
+      "Optimizing real-time interactive vectors, particle mechanics, and high-performance layout shaders.",
     shapeKey: "team2",
   },
 ];
@@ -44,7 +46,9 @@ export default function TeamSection() {
   const handleToggleMode = () => {
     const nextMode = !isFilledMode;
     setIsFilledMode(nextMode);
-    window.dispatchEvent(new CustomEvent("toggle-rasterizer", { detail: nextMode }));
+    window.dispatchEvent(
+      new CustomEvent("toggle-rasterizer", { detail: nextMode }),
+    );
   };
 
   const updateActiveMember = useCallback((index: number) => {
@@ -56,7 +60,7 @@ export default function TeamSection() {
       gsap.fromTo(
         detailsRef.current,
         { opacity: 0.3, y: 12 },
-        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" },
       );
     }
   }, []);
@@ -78,8 +82,16 @@ export default function TeamSection() {
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
     const animateMouse = () => {
-      mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.05);
-      mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.05);
+      mouseRef.current.x = lerp(
+        mouseRef.current.x,
+        mouseRef.current.targetX,
+        0.05,
+      );
+      mouseRef.current.y = lerp(
+        mouseRef.current.y,
+        mouseRef.current.targetY,
+        0.05,
+      );
 
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
@@ -130,14 +142,22 @@ export default function TeamSection() {
             canvasContainer.style.zIndex = "10";
           }
 
-          window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          window.dispatchEvent(
+            new CustomEvent("dark-progress", { detail: 1.0 }),
+          );
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: member.shapeKey, opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
-            })
+              detail: {
+                active: true,
+                shape: member.shapeKey,
+                opacity: 0.95,
+                scatterProgress: 0.0,
+                yOffset: 0,
+              },
+            }),
           );
         },
         onEnterBack: () => {
@@ -146,22 +166,36 @@ export default function TeamSection() {
             canvasContainer.style.zIndex = "10";
           }
 
-          window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+          window.dispatchEvent(
+            new CustomEvent("dark-progress", { detail: 1.0 }),
+          );
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: member.shapeKey, opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
-            })
+              detail: {
+                active: true,
+                shape: member.shapeKey,
+                opacity: 0.95,
+                scatterProgress: 0.0,
+                yOffset: 0,
+              },
+            }),
           );
         },
         onLeave: () => {
           // Keep active: true and scatterProgress: 0.0 for seamless handoff to footer
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: "team2", opacity: 0.95, scatterProgress: 0.0, yOffset: 0 },
-            })
+              detail: {
+                active: true,
+                shape: "team2",
+                opacity: 0.95,
+                scatterProgress: 0.0,
+                yOffset: 0,
+              },
+            }),
           );
         },
         onLeaveBack: () => {
@@ -172,8 +206,14 @@ export default function TeamSection() {
 
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: false, shape: "arvex", opacity: 0, scatterProgress: 1.0, yOffset: 0 },
-            })
+              detail: {
+                active: false,
+                shape: "abdullah",
+                opacity: 0,
+                scatterProgress: 1.0,
+                yOffset: 0,
+              },
+            }),
           );
         },
         onUpdate: (self) => {
@@ -202,7 +242,7 @@ export default function TeamSection() {
             opacity = 0.95;
             contentOpacity = enterProgress;
             contentY = (1.0 - enterProgress) * 25;
-          } else if (p > (1.0 - EXIT_PORTION)) {
+          } else if (p > 1.0 - EXIT_PORTION) {
             const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
             if (idx === 0) {
               scatterProgress = Math.pow(exitProgress, 1.6);
@@ -227,8 +267,14 @@ export default function TeamSection() {
           const member = TEAM_MEMBERS[idx];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
-              detail: { active: true, shape: member.shapeKey, opacity, scatterProgress, yOffset: 0 },
-            })
+              detail: {
+                active: true,
+                shape: member.shapeKey,
+                opacity,
+                scatterProgress,
+                yOffset: 0,
+              },
+            }),
           );
         },
       });
@@ -401,7 +447,14 @@ export default function TeamSection() {
           </p>
 
           {/* Elegant Pill Buttons */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.8rem", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.8rem",
+              flexWrap: "wrap",
+            }}
+          >
             {TEAM_MEMBERS.map((member, index) => {
               const isActive = activeIdx === index;
               return (
@@ -409,8 +462,12 @@ export default function TeamSection() {
                   key={index}
                   onClick={() => handleSelectMember(index)}
                   style={{
-                    background: isActive ? "rgba(255, 255, 255, 0.12)" : "transparent",
-                    border: isActive ? "1px solid rgba(255, 255, 255, 0.4)" : "1px solid rgba(255, 255, 255, 0.15)",
+                    background: isActive
+                      ? "rgba(255, 255, 255, 0.12)"
+                      : "transparent",
+                    border: isActive
+                      ? "1px solid rgba(255, 255, 255, 0.4)"
+                      : "1px solid rgba(255, 255, 255, 0.15)",
                     borderRadius: "30px",
                     color: isActive ? "#ffffff" : "rgba(255, 255, 255, 0.5)",
                     padding: "0.55rem 1.4rem",
@@ -423,13 +480,15 @@ export default function TeamSection() {
                   onMouseEnter={(e) => {
                     if (!isActive) {
                       e.currentTarget.style.color = "#ffffff";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.3)";
+                      e.currentTarget.style.borderColor =
+                        "rgba(255, 255, 255, 0.3)";
                     }
                   }}
                   onMouseLeave={(e) => {
                     if (!isActive) {
                       e.currentTarget.style.color = "rgba(255, 255, 255, 0.5)";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.15)";
+                      e.currentTarget.style.borderColor =
+                        "rgba(255, 255, 255, 0.15)";
                     }
                   }}
                 >

@@ -1453,6 +1453,9 @@ export const Footer = () => {
       trigger: footerRef.current,
       start: "top bottom",
       end: "bottom top",
+      onEnter: () => {
+        window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+      },
       onUpdate: (self) => {
         if (self.direction === -1) {
           const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -1465,6 +1468,7 @@ export const Footer = () => {
       onLeaveBack: () => {
         setActivated(false);
         window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+        window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
       }
     });
 
@@ -1516,39 +1520,10 @@ export const Footer = () => {
         >
           © 2026 Arvex Business
         </span>
-        <div style={{ display: "flex", gap: "clamp(1rem, 4vw, 2.5rem)" }}>
-          {["Twitter", "Instagram", "LinkedIn"].map((link) => (
-            <a
-              key={link}
-              href="#"
-              style={{
-                fontSize: "0.72rem",
-                fontWeight: 600,
-                letterSpacing: "0.15em",
-                textTransform: "uppercase",
-                color: "#666666",
-                transition: "color 0.25s ease",
-                pointerEvents: "auto",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "#0a0a0c")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#666666")}
-            >
-              {link}
-            </a>
-          ))}
-        </div>
       </div>
 
       {/* ── Center: Typographic split header + social links ── */}
       <div
-        onClick={() => {
-          if (!activated) {
-            setActivated(true);
-            window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: true }));
-          }
-        }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
         style={{
           position: "relative",
           zIndex: 2,
@@ -1557,82 +1532,130 @@ export const Footer = () => {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          cursor: activated ? "default" : "pointer",
-          pointerEvents: activated ? "none" : "auto",
+          pointerEvents: "none",
           overflow: "hidden",
           userSelect: "none",
           width: "100%",
         }}
       >
-        {/* Line 1: LET'S WORK */}
         <div
-          onClick={(e) => {
-            if (activated) {
-              e.stopPropagation();
-              setActivated(false);
-              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+          onMouseEnter={() => !activated && setHovered(true)}
+          onMouseLeave={() => !activated && setHovered(false)}
+          onClick={() => {
+            if (!activated) {
+              setActivated(true);
+              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: true }));
             }
           }}
           style={{
-            fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
-            fontWeight: 900,
-            letterSpacing: "-0.03em",
-            textTransform: "uppercase",
-            color: "#0a0a0c",
-            transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
-            transform: activated ? "translateX(-120vw)" : "translateX(0)",
-            whiteSpace: "nowrap",
-            fontFamily: "Outfit, sans-serif",
-            pointerEvents: activated ? "auto" : "none",
-            cursor: "pointer",
+            display: "inline-flex",
+            flexDirection: "column",
+            alignItems: "center",
+            cursor: activated ? "default" : "pointer",
+            pointerEvents: activated ? "none" : "auto",
           }}
         >
-          Let&apos;s{" "}
-          <span style={{ position: "relative", display: "inline-block" }}>
-            Work
-            <span
-              style={{
-                position: "absolute",
-                left: 0,
-                bottom: "4px",
-                width: "100%",
-                height: "6px",
-                backgroundColor: "#0a0a0c",
-                transform: hovered && !activated ? "scaleX(1)" : "scaleX(0)",
-                transformOrigin: "left",
-                transition: "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
-              }}
-            />
-          </span>
-        </div>
+          {/* Line 1: LET'S WORK */}
+          <div
+            onClick={(e) => {
+              if (activated) {
+                e.stopPropagation();
+                setActivated(false);
+                window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+              }
+            }}
+            style={{
+              fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
+              fontWeight: 900,
+              letterSpacing: "-0.03em",
+              textTransform: "uppercase",
+              color: "#0a0a0c",
+              transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
+              transform: activated ? "translateX(-120vw)" : "translateX(0)",
+              whiteSpace: "nowrap",
+              fontFamily: "Outfit, sans-serif",
+              pointerEvents: activated ? "auto" : "none",
+              cursor: "pointer",
+            }}
+          >
+            Let&apos;s{" "}
+            <span style={{ position: "relative", display: "inline-block" }}>
+              Work
+              <span
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  bottom: "4px",
+                  width: "100%",
+                  height: "6px",
+                  backgroundColor: "#0a0a0c",
+                  transform: hovered && !activated ? "scaleX(1)" : "scaleX(0)",
+                  transformOrigin: "left",
+                  transition: "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
+                }}
+              />
+            </span>
+          </div>
 
-        {/* Line 2: TOGETHER */}
-        <div
-          onClick={(e) => {
-            if (activated) {
-              e.stopPropagation();
-              setActivated(false);
-              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
-            }
-          }}
-          style={{
-            fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
-            fontWeight: 900,
-            letterSpacing: "-0.03em",
-            textTransform: "uppercase",
-            color: "#0a0a0c",
-            transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
-            transform: activated ? "translateX(120vw)" : "translateX(0)",
-            whiteSpace: "nowrap",
-            marginTop: "0.2rem",
-            fontFamily: "Outfit, sans-serif",
-            pointerEvents: activated ? "auto" : "none",
-            cursor: "pointer",
-          }}
-        >
-          Together
-        </div>
+          {/* Line 2: TOGETHER */}
+          <div
+            onClick={(e) => {
+              if (activated) {
+                e.stopPropagation();
+                setActivated(false);
+                window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+              }
+            }}
+            style={{
+              fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
+              fontWeight: 900,
+              letterSpacing: "-0.03em",
+              textTransform: "uppercase",
+              color: "#0a0a0c",
+              transition: "transform 1.1s cubic-bezier(0.85, 0, 0.15, 1)",
+              transform: activated ? "translateX(120vw)" : "translateX(0)",
+              whiteSpace: "nowrap",
+              marginTop: "0.2rem",
+              fontFamily: "Outfit, sans-serif",
+              pointerEvents: activated ? "auto" : "none",
+              cursor: "pointer",
+            }}
+          >
+            Together
+          </div>
 
+          {/* Click Indicator */}
+          <div
+            style={{
+              marginTop: "clamp(1.5rem, 3vw, 2.5rem)",
+              opacity: activated ? 0 : (hovered ? 1 : 0.5),
+              transform: activated ? "translateY(30px) scale(0.9)" : (hovered ? "translateY(-5px) scale(1.05)" : "translateY(0) scale(1)"),
+              transition: "all 0.5s cubic-bezier(0.25, 1, 0.5, 1)",
+              fontSize: "clamp(0.65rem, 1vw, 0.75rem)",
+              fontWeight: 700,
+              letterSpacing: "0.2em",
+              textTransform: "uppercase",
+              color: "#0a0a0c",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              background: "rgba(10, 10, 12, 0.04)",
+              border: "1px solid rgba(10, 10, 12, 0.1)",
+              padding: "0.6rem 1.5rem",
+              borderRadius: "100px",
+              pointerEvents: "none",
+            }}
+          >
+            <span style={{ 
+              fontSize: "1.1em", 
+              transform: hovered ? "rotate(45deg)" : "rotate(0deg)", 
+              transition: "transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)" 
+            }}>
+              +
+            </span>
+            <span style={{ paddingTop: "0.1em" }}>CLICK TO CONNECT</span>
+          </div>
+        </div>
       </div>
 
       {/* ── Bottom bar ── */}

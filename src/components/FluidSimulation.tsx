@@ -640,3 +640,6 @@ export default function FluidSimulation({
     />
   );
 }
+
+export { GPUFluidSimulator } from "./GPUFluidSimulator_old";
+

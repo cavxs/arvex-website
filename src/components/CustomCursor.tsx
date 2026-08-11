@@ -88,6 +88,7 @@ export default function CustomCursor() {
       mouseY = e.clientY;
 
       if (cursor) {
+        if (cursor.style.opacity === "0") cursor.style.opacity = "1";
         cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
       }
 

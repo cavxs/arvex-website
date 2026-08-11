@@ -258,6 +258,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     velocitiesY: Float32Array;
     velocitiesZ: Float32Array;
     currentPositions: Float32Array;
+    densities: Float32Array;
+    pressures: Float32Array;
     curveAngles: Float32Array;
     curveAmplitudes: Float32Array;
     progressShifts: Float32Array;
@@ -293,6 +295,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const velocitiesX = new Float32Array(pCount);
     const velocitiesY = new Float32Array(pCount);
     const velocitiesZ = new Float32Array(pCount);
+    const densities = new Float32Array(pCount);
+    const pressures = new Float32Array(pCount);
     const progressShifts = new Float32Array(pCount);
     const randomOffsets = new Float32Array(pCount);
     const phaseOffsets = new Float32Array(pCount);
@@ -348,6 +352,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       velocitiesY,
       velocitiesZ,
       currentPositions,
+      densities,
+      pressures,
       curveAngles,
       curveAmplitudes,
       progressShifts,
@@ -437,6 +443,8 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       velocitiesX,
       velocitiesY,
       velocitiesZ,
+      densities,
+      pressures,
       curveAngles,
       curveAmplitudes,
       progressShifts,
@@ -491,240 +499,132 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     const currentScatterProgress = typeof scatterProgress === "number" ? scatterProgress : scatterProgress.current;
     const scatter = currentScatterProgress;
 
-    // ───────────────── 2D PHYSICS SOLVER (FLUID / solid balls mode) ─────────────────
+    // ───────────────── SPH FLUID PHYSICS SOLVER ─────────────────
     if (isFluidActive && spatialGrid2D) {
       const { head, next, gridCapacity } = spatialGrid2D;
       const substeps = fluidSubsteps;
       
-      // Determine touch-collision distance
       const colDist = fluidCollisionDistance !== null ? fluidCollisionDistance : (particleSize * 0.9);
       
-      // Substep damping and gravity values
-      const stepDamping = Math.pow(fluidDamping, 1 / substeps);
-      const stepGravity = fluidGravity / substeps;
-      const maxVel = 0.24;
+      const h = colDist * 2.5; // Smoothing radius
+      const hSq = h * h;
+      
+      // SPH Constants (tuned for visual 60fps stability)
+      const mass = 1.0;
+      const poly6 = 4.0 / (Math.PI * Math.pow(h, 8)); 
+      const spikyGrad = 30.0 / (Math.PI * Math.pow(h, 5));
+      const viscLap = 20.0 / (Math.PI * Math.pow(h, 5));
+      
+      const restDensity = 25.0; // Target particles per kernel volume
+      const stiffness = 1.2; // Lowered to prevent explosive forces
+      const viscosity = 0.1;
+      const stepGravity = fluidGravity;
+      const dt = 0.016 / substeps;
 
-      // Define grid cell size slightly larger than maximum size variation (1.15 * colDist)
-      const gridCellSize = colDist * 1.2;
+      // Define grid cell size to be smoothing radius
+      const gridCellSize = h;
       const invCellSize = 1.0 / gridCellSize;
 
       for (let step = 0; step < substeps; step++) {
-        // Alternate loop order between substeps to eliminate directional propagation bias (zigzags)
-        const forward = (step % 2 === 0);
-
-        // 1. Apply gravity, damping and update positions
-        for (let i = 0; i < particleCount; i++) {
-          const idx = i * 3;
-          
-          // Apply gravity downwards
-          velocitiesY[i] -= stepGravity;
-
-          // Add a tiny random horizontal nudge only to moving/falling particles
-          // to break perfect vertical columns symmetry and trigger horizontal rolling
-          if (Math.abs(velocitiesY[i]) > 0.005) {
-            velocitiesX[i] += (Math.random() - 0.5) * (0.0012 / substeps);
-          }
-          
-           // Damping (air resistance)
-          let currentDampingY = stepDamping;
-          if (currentPositions[idx + 1] < floorY + 0.15) {
-            // Strong vertical damping near floor to stop vertical bouncing/popcorning
-            currentDampingY = Math.pow(0.85, 1 / substeps);
-          }
-          
-          velocitiesX[i] *= stepDamping; // Keep horizontal damping light so they roll/slide freely
-          velocitiesY[i] *= currentDampingY;
-
-          // Speed limit cap
-          const vx = velocitiesX[i];
-          const vy = velocitiesY[i];
-          const velSq = vx * vx + vy * vy;
-          if (velSq > maxVel * maxVel) {
-            const vel = Math.sqrt(velSq);
-            velocitiesX[i] = (vx / vel) * maxVel;
-            velocitiesY[i] = (vy / vel) * maxVel;
-          }
-
-          // Position update
-          currentPositions[idx] += velocitiesX[i];
-          currentPositions[idx + 1] += velocitiesY[i];
-        }
-
-        // 2. Resolve Mouse cursor interaction (treated as a soft moving force field bubble)
-        if (Math.abs(mouseX) < 100) { // check if mouse is inside window bounds
-          const mouseRad = effectiveMouseRadius;
-          const mouseRadSq = mouseRad * mouseRad;
-          for (let i = 0; i < particleCount; i++) {
-            const idx = i * 3;
-            let px = currentPositions[idx];
-            let py = currentPositions[idx + 1];
-
-            const dx = px - mouseX;
-            const dy = py - mouseY;
-            const distSq = dx * dx + dy * dy;
-
-            if (distSq < mouseRadSq) {
-              const dist = Math.sqrt(distSq) || 0.001;
-              const nx = dx / dist;
-              const ny = dy / dist;
-              const force = (mouseRad - dist) / mouseRad; // 1 at center, 0 at edge
-
-              // Soft push force away from mouse center (no hard position jumps)
-              velocitiesX[i] += nx * force * mouseForce * (0.35 / substeps);
-              velocitiesY[i] += ny * force * mouseForce * (0.35 / substeps);
-
-              // Transfer cursor swipe velocity (scaled by proximity)
-              velocitiesX[i] += mouseVelX * force * (0.3 / substeps);
-              velocitiesY[i] += mouseVelY * force * (0.3 / substeps);
-            }
-          }
-        }
-
-        // 3. Resolve boundary wall and floor collisions
-        for (let i = 0; i < particleCount; i++) {
-          const idx = i * 3;
-          let px = currentPositions[idx];
-          let py = currentPositions[idx + 1];
-
-          // Floor boundary collision
-          if (py < floorY) {
-            py = floorY;
-            velocitiesY[i] = -velocitiesY[i] * fluidRestitution;
-            velocitiesX[i] *= (1 - fluidFriction); // rolling friction on floor
-            if (Math.abs(velocitiesY[i]) < 0.015) {
-              velocitiesY[i] = 0;
-              // Gentle settling damping on horizontal axis to allow spreading
-              velocitiesX[i] *= 0.995;
-              if (Math.abs(velocitiesX[i]) < 0.002) {
-                velocitiesX[i] = 0;
-              }
-            }
-          }
-
-          // Wall boundary collisions
-          if (px < -limitX) {
-            px = -limitX;
-            velocitiesX[i] = -velocitiesX[i] * fluidRestitution;
-          } else if (px > limitX) {
-            px = limitX;
-            velocitiesX[i] = -velocitiesX[i] * fluidRestitution;
-          }
-
-          currentPositions[idx] = px;
-          currentPositions[idx + 1] = py;
-        }
-
-        // 4. Build 2D Spatial Hash Grid
+        
+        // 1. Build 2D Spatial Hash Grid
         head.fill(-1);
         for (let i = 0; i < particleCount; i++) {
           const px = currentPositions[i * 3];
           const py = currentPositions[i * 3 + 1];
           const cx = Math.floor(px * invCellSize);
           const cy = Math.floor(py * invCellSize);
-          const h = (Math.abs((cx * 73856093) ^ (cy * 19349663))) % gridCapacity;
-          next[i] = head[h];
-          head[h] = i;
+          // Use Math.trunc to ensure bitwise operations don't overflow unexpectedly, and Math.abs for positive modulo
+          const hash = Math.abs((Math.trunc(cx) * 73856093) ^ (Math.trunc(cy) * 19349663)) % gridCapacity;
+          next[i] = head[hash];
+          head[hash] = i;
         }
 
-        // 5. Resolve Particle-Particle Collisions
-        for (let k = 0; k < particleCount; k++) {
-          // Traverse in forward or backward order depending on substep to keep solver symmetric
-          const i = forward ? k : (particleCount - 1 - k);
+        // 2. Compute Density and Pressure
+        for (let i = 0; i < particleCount; i++) {
           const idx = i * 3;
-          let px = currentPositions[idx];
-          let py = currentPositions[idx + 1];
+          const px = currentPositions[idx];
+          const py = currentPositions[idx + 1];
+          
+          let density = 0;
+          
+          const cx = Math.floor(px * invCellSize);
+          const cy = Math.floor(py * invCellSize);
+
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+              const hash = Math.abs((Math.trunc(cx + dx) * 73856093) ^ (Math.trunc(cy + dy) * 19349663)) % gridCapacity;
+              let j = head[hash];
+              while (j !== -1) {
+                const jdx = j * 3;
+                const diffX = px - currentPositions[jdx];
+                const diffY = py - currentPositions[jdx + 1];
+                const distSq = diffX * diffX + diffY * diffY;
+                
+                if (distSq < hSq) {
+                  const h2_r2 = hSq - distSq;
+                  density += mass * poly6 * h2_r2 * h2_r2 * h2_r2;
+                }
+                j = next[j];
+              }
+            }
+          }
+          
+          density = Math.max(density, 0.001); // Prevent division by zero
+          densities[i] = density;
+          // Prevent negative pressure (tensile instability) which causes clumping and subsequent explosions
+          pressures[i] = stiffness * Math.max(density - restDensity, 0);
+        }
+
+        // 3. Compute SPH Forces
+        for (let i = 0; i < particleCount; i++) {
+          const idx = i * 3;
+          const px = currentPositions[idx];
+          const py = currentPositions[idx + 1];
+          
+          let forceX = 0;
+          let forceY = 0;
 
           const cx = Math.floor(px * invCellSize);
           const cy = Math.floor(py * invCellSize);
 
-          // Get pseudo-random polydisperse size factor based on index i (prevents rigid crystallization lattices)
-          const rFactorI = 0.85 + 0.3 * ((i * 7 + 3) % 10) / 9;
-
-          // Check 9 neighboring cells in 2D spatial grid
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              const h = (Math.abs(((cx + dx) * 73856093) ^ ((cy + dy) * 19349663))) % gridCapacity;
-              let j = head[h];
+              const hash = Math.abs((Math.trunc(cx + dx) * 73856093) ^ (Math.trunc(cy + dy) * 19349663)) % gridCapacity;
+              let j = head[hash];
               while (j !== -1) {
-                // Alternating pair ordering condition ensures we check each pair exactly once
-                if ((forward && j > i) || (!forward && j < i)) {
-                  const jIdx = j * 3;
-                  const jx = currentPositions[jIdx];
-                  const jy = currentPositions[jIdx + 1];
-
-                  const diffX = px - jx;
-                  const diffY = py - jy;
+                if (i !== j) {
+                  const jdx = j * 3;
+                  const diffX = px - currentPositions[jdx];
+                  const diffY = py - currentPositions[jdx + 1];
                   const distSq = diffX * diffX + diffY * diffY;
                   
-                  // Compute combined polydisperse collision distance
-                  const rFactorJ = 0.85 + 0.3 * ((j * 7 + 3) % 10) / 9;
-                  const ijColDist = colDist * 0.5 * (rFactorI + rFactorJ);
-                  const ijColDistSq = ijColDist * ijColDist;
-
-                  if (distSq < ijColDistSq) {
-                    const dist = Math.sqrt(distSq);
-                    const penetration = ijColDist - dist;
-                    
-                    let nx = 0;
-                    let ny = 0;
-                    if (dist > 0.0001) {
-                      nx = diffX / dist;
-                      ny = diffY / dist;
-                    } else {
-                      // Distance is zero! Push apart in a random direction to break alignment
-                      const angle = Math.random() * Math.PI * 2;
-                      nx = Math.cos(angle);
-                      ny = Math.sin(angle);
-                    }
-
-                    // Damped position correction (push apart, capped to prevent vertical popcorn explosions)
-                    const cappedPenetration = Math.min(penetration, ijColDist * 0.1);
-                    const corrX = nx * cappedPenetration * 0.35;
-                    const corrY = ny * cappedPenetration * 0.35;
-
-                    currentPositions[idx] += corrX;
-                    currentPositions[idx + 1] += corrY;
-                    currentPositions[jIdx] -= corrX;
-                    currentPositions[jIdx + 1] -= corrY;
-
-                    // Update local copy of particle i's position
-                    px = currentPositions[idx];
-                    py = currentPositions[idx + 1];
-
-                    // --- Rolling Instability / Torque Simulation ---
-                    // If particle i is supported from below by particle j (diffY > 0.01), we apply a horizontal rolling push
-                    // to force it to roll off j's shoulders, preventing rigid vertical stacks.
-                    if (diffY > 0.01) {
-                      const rollDir = diffX > 0 ? 1 : (diffX < 0 ? -1 : (i % 2 === 0 ? 1 : -1));
-                      const rollForce = 0.024 * (1.0 - Math.abs(diffX) / ijColDist);
-                      velocitiesX[i] += rollDir * (rollForce / substeps);
-                      velocitiesX[j] -= rollDir * (rollForce / substeps);
-                    }
-
-                    // Elastic impulse velocity exchange
-                    const rvx = velocitiesX[i] - velocitiesX[j];
-                    const rvy = velocitiesY[i] - velocitiesY[j];
-                    const velAlongNormal = rvx * nx + rvy * ny;
-
-                    if (velAlongNormal < 0) {
-                      // Low-velocity inelastic threshold to stop micro-bounces
-                      const restitution = Math.abs(velAlongNormal) < 0.015 ? 0.0 : fluidRestitution;
-                      const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+                  if (distSq < hSq) {
+                    if (distSq > 1e-8) {
+                      const dist = Math.sqrt(distSq);
+                      const h_r = h - dist;
                       
-                      velocitiesX[i] += nx * impulse;
-                      velocitiesY[i] += ny * impulse;
-                      velocitiesX[j] -= nx * impulse;
-                      velocitiesY[j] -= ny * impulse;
-
-                      // Tangent/Rolling friction
-                      const tx = -ny;
-                      const ty = nx;
-                      const velAlongTangent = rvx * tx + rvy * ty;
-                      const frictionImpulse = -velAlongTangent * fluidFriction * 0.5;
-                      velocitiesX[i] += tx * frictionImpulse;
-                      velocitiesY[i] += ty * frictionImpulse;
-                      velocitiesX[j] -= tx * frictionImpulse;
-                      velocitiesY[j] -= ty * frictionImpulse;
+                      // Pressure Force (Spiky gradient)
+                      // pressureForce is positive to push particles apart when P > 0
+                      const pressureTerm = mass * (pressures[i] + pressures[j]) / (2.0 * densities[j]);
+                      let pressureForce = pressureTerm * spikyGrad * h_r * h_r;
+                      
+                      // Clamp maximum pressure force to avoid popcorn effect
+                      pressureForce = Math.min(pressureForce, 25.0);
+                      
+                      forceX += pressureForce * (diffX / dist);
+                      forceY += pressureForce * (diffY / dist);
+                      
+                      // Viscosity Force
+                      const velDiffX = velocitiesX[j] - velocitiesX[i];
+                      const velDiffY = velocitiesY[j] - velocitiesY[i];
+                      const viscForce = mass * viscosity * viscLap * h_r / densities[j];
+                      forceX += viscForce * velDiffX;
+                      forceY += viscForce * velDiffY;
+                    } else {
+                      // Particles perfectly overlapping, apply random singularity break force
+                      forceX += (Math.random() - 0.5) * 20.0;
+                      forceY += (Math.random() - 0.5) * 20.0;
                     }
                   }
                 }
@@ -732,6 +632,88 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
               }
             }
           }
+
+          // Add Mouse Interaction Force
+          if (Math.abs(mouseX) < 100) {
+            const dx = px - mouseX;
+            const dy = py - mouseY;
+            const distSq = dx * dx + dy * dy;
+            const mouseRadSq = effectiveMouseRadius * effectiveMouseRadius;
+            if (distSq < mouseRadSq) {
+              const dist = Math.sqrt(distSq) || 0.001;
+              const force = (effectiveMouseRadius - dist) / effectiveMouseRadius;
+              
+              // Soft push force away from mouse center
+              forceX += (dx / dist) * force * mouseForce * 150.0;
+              forceY += (dy / dist) * force * mouseForce * 150.0;
+              
+              // Cursor swipe velocity transfer
+              forceX += mouseVelX * force * 50.0;
+              forceY += mouseVelY * force * 50.0;
+            }
+          }
+
+          // Acceleration = Force / Density
+          let accX = forceX / densities[i];
+          let accY = (forceY / densities[i]) - stepGravity;
+          
+          // Clamp massive accelerations (popcorn effect catch-all)
+          const accSq = accX * accX + accY * accY;
+          if (accSq > 2500.0) {
+            const acc = Math.sqrt(accSq);
+            accX = (accX / acc) * 50.0;
+            accY = (accY / acc) * 50.0;
+          }
+
+          velocitiesX[i] += accX * dt;
+          velocitiesY[i] += accY * dt;
+          
+          // Background air damping
+          const currentDamping = (py < floorY + 0.15) ? Math.pow(0.85, 1 / substeps) : Math.pow(fluidDamping, 1 / substeps);
+          velocitiesX[i] *= Math.pow(0.99, 1 / substeps); // Light horizontal air resistance
+          velocitiesY[i] *= currentDamping;
+
+          // Speed limit cap (Must respect CFL condition: maxVel per substep < smoothing radius)
+          const maxVel = 0.05;
+          const velSq = velocitiesX[i] * velocitiesX[i] + velocitiesY[i] * velocitiesY[i];
+          if (velSq > maxVel * maxVel) {
+            const vel = Math.sqrt(velSq);
+            velocitiesX[i] = (velocitiesX[i] / vel) * maxVel;
+            velocitiesY[i] = (velocitiesY[i] / vel) * maxVel;
+          }
+
+          // Position update
+          currentPositions[idx] += velocitiesX[i];
+          currentPositions[idx + 1] += velocitiesY[i];
+        }
+
+        // 4. Resolve boundary wall and floor collisions
+        for (let i = 0; i < particleCount; i++) {
+          const idx = i * 3;
+          let px = currentPositions[idx];
+          let py = currentPositions[idx + 1];
+
+          // Floor boundary collision
+          if (py < floorY) {
+            py = floorY + 0.005; // Slightly thicker floor margin to prevent perfect stacking
+            velocitiesY[i] = -velocitiesY[i] * fluidRestitution;
+            velocitiesX[i] *= (1 - fluidFriction); 
+            if (Math.abs(velocitiesY[i]) < 0.015) {
+              velocitiesY[i] = 0;
+            }
+          }
+
+          // Wall boundary collisions
+          if (px < -limitX) {
+            px = -limitX + 0.001;
+            velocitiesX[i] = -velocitiesX[i] * fluidRestitution;
+          } else if (px > limitX) {
+            px = limitX - 0.001;
+            velocitiesX[i] = -velocitiesX[i] * fluidRestitution;
+          }
+
+          currentPositions[idx] = px;
+          currentPositions[idx + 1] = py;
         }
       }
     } else {
