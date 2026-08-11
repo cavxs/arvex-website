@@ -260,6 +260,16 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     return () => window.removeEventListener("update-fluid-params", handleUpdateParams);
   }, [velocityVar]);
 
+  // Keep u_floorY uniform updated when props.fluidFloorY changes
+  useEffect(() => {
+    if (velocityVar && props.fluidFloorY !== undefined && props.fluidFloorY !== null) {
+      velocityVar.material.uniforms["u_floorY"].value = props.fluidFloorY;
+      if (gridRefs.current.materials?.splat) {
+        gridRefs.current.materials.splat.uniforms["u_floorY"].value = props.fluidFloorY;
+      }
+    }
+  }, [velocityVar, props.fluidFloorY]);
+
   const currentShape1 = useRef("");
   const currentShape2 = useRef("");
 

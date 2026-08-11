@@ -12,44 +12,52 @@ interface TeamMember {
   tagline: string;
   description: string;
   shapeKey: string;
+  skills: string[];
 }
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
     name: "Ibrahim",
-    role: "Founder & CEO",
-    tagline: "Creative Tech & Interactive Architecture",
+    role: "Lead Programmer & Engineer",
+    tagline: "Systems Architecture & Core Development",
     description:
-      "Architecting interactive visual platforms, real-time vector animations, and creative canvas systems.",
+      "Architecting interactive platforms, real-time engines, WebGPU canvas systems, and scalable full-stack software.",
     shapeKey: "team1",
+    skills: [
+      "Lead Architecture",
+      "Full-Stack Dev",
+      "WebGPU & Shaders",
+      "Systems Engineering",
+      "Interactive Canvas",
+      "Performance Opt",
+    ],
   },
   {
-    name: "Abdullah",
-    role: "Co-Founder & Creative Engineer",
-    tagline: "Interactive Particles & Vector Dynamics",
+    name: "Najm",
+    role: "Programmer & Manager",
+    tagline: "Software Engineering & Operations",
     description:
-      "Optimizing real-time interactive vectors, particle mechanics, and high-performance layout shaders.",
+      "Managing product lifecycles, cross-functional operations, frontend development, and project execution.",
     shapeKey: "team2",
+    skills: [
+      "Software Engineering",
+      "Product Management",
+      "Operations & Strategy",
+      "Frontend Dev",
+      "Project Delivery",
+      "Technical Leadership",
+    ],
   },
 ];
 
 export default function TeamSection() {
   const [activeIdx, setActiveIdx] = useState<number>(0);
-  const [isFilledMode, setIsFilledMode] = useState(false);
 
   const activeIdxRef = useRef<number>(0);
   const sectionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const stInstanceRef = useRef<ScrollTrigger | null>(null);
-
-  const handleToggleMode = () => {
-    const nextMode = !isFilledMode;
-    setIsFilledMode(nextMode);
-    window.dispatchEvent(
-      new CustomEvent("toggle-rasterizer", { detail: nextMode }),
-    );
-  };
 
   const updateActiveMember = useCallback((index: number) => {
     if (activeIdxRef.current === index) return;
@@ -365,7 +373,7 @@ export default function TeamSection() {
               textTransform: "uppercase",
             }}
           >
-            The Founders
+            The Team
           </span>
         </div>
 
@@ -379,7 +387,7 @@ export default function TeamSection() {
             top: "50%",
             transform: "translateY(-50%)",
             width: "calc(100% - 16vw)",
-            maxWidth: "460px",
+            maxWidth: "480px",
             textAlign: "left",
             display: "flex",
             flexDirection: "column",
@@ -398,7 +406,7 @@ export default function TeamSection() {
             style={{
               fontSize: "0.8rem",
               fontWeight: 500,
-              color: "#34d399",
+              color: "rgba(255, 255, 255, 0.55)",
               letterSpacing: "0.08em",
               textTransform: "uppercase",
               marginBottom: "0.2rem",
@@ -407,7 +415,7 @@ export default function TeamSection() {
             {activeMember.role}
           </span>
 
-          {/* Founder Name */}
+          {/* Name */}
           <h2
             style={{
               fontSize: "clamp(3rem, 6vw, 4.5rem)",
@@ -427,7 +435,7 @@ export default function TeamSection() {
               fontSize: "0.95rem",
               fontWeight: 400,
               color: "rgba(255, 255, 255, 0.7)",
-              marginBottom: "1.2rem",
+              marginBottom: "1rem",
             }}
           >
             {activeMember.tagline}
@@ -439,89 +447,70 @@ export default function TeamSection() {
               fontSize: "1.05rem",
               color: "rgba(255, 255, 255, 0.55)",
               lineHeight: "1.7",
-              margin: "0 0 2rem 0",
+              margin: "0 0 1.5rem 0",
               fontWeight: 400,
             }}
           >
             {activeMember.description}
           </p>
 
-          {/* Elegant Pill Buttons */}
+          {/* Skill Bubbles */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "0.8rem",
+              gap: "0.5rem",
               flexWrap: "wrap",
             }}
           >
-            {TEAM_MEMBERS.map((member, index) => {
-              const isActive = activeIdx === index;
-              return (
-                <button
-                  key={index}
-                  onClick={() => handleSelectMember(index)}
+            {activeMember.skills.map((skill, index) => (
+              <span
+                key={index}
+                style={{
+                  background: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid rgba(255, 255, 255, 0.14)",
+                  borderRadius: "24px",
+                  color: "rgba(255, 255, 255, 0.85)",
+                  padding: "0.45rem 1rem",
+                  fontSize: "0.8rem",
+                  fontWeight: 500,
+                  letterSpacing: "0.02em",
+                  backdropFilter: "blur(10px)",
+                  transition: "all 0.3s ease",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.45rem",
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor =
+                    "rgba(255, 255, 255, 0.4)";
+                  e.currentTarget.style.color = "#ffffff";
+                  e.currentTarget.style.background =
+                    "rgba(255, 255, 255, 0.12)";
+                  e.currentTarget.style.transform = "translateY(-2px)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor =
+                    "rgba(255, 255, 255, 0.14)";
+                  e.currentTarget.style.color = "rgba(255, 255, 255, 0.85)";
+                  e.currentTarget.style.background =
+                    "rgba(255, 255, 255, 0.05)";
+                  e.currentTarget.style.transform = "translateY(0px)";
+                }}
+              >
+                <span
                   style={{
-                    background: isActive
-                      ? "rgba(255, 255, 255, 0.12)"
-                      : "transparent",
-                    border: isActive
-                      ? "1px solid rgba(255, 255, 255, 0.4)"
-                      : "1px solid rgba(255, 255, 255, 0.15)",
-                    borderRadius: "30px",
-                    color: isActive ? "#ffffff" : "rgba(255, 255, 255, 0.5)",
-                    padding: "0.55rem 1.4rem",
-                    fontSize: "0.85rem",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    transition: "all 0.3s ease",
-                    fontFamily: "inherit",
+                    width: "5px",
+                    height: "5px",
+                    borderRadius: "50%",
+                    backgroundColor: "rgba(255, 255, 255, 0.6)",
+                    boxShadow: "0 0 6px rgba(255, 255, 255, 0.4)",
                   }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.color = "#ffffff";
-                      e.currentTarget.style.borderColor =
-                        "rgba(255, 255, 255, 0.3)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.color = "rgba(255, 255, 255, 0.5)";
-                      e.currentTarget.style.borderColor =
-                        "rgba(255, 255, 255, 0.15)";
-                    }
-                  }}
-                >
-                  {member.name}
-                </button>
-              );
-            })}
-
-            <button
-              onClick={handleToggleMode}
-              style={{
-                background: "transparent",
-                border: "1px solid rgba(255, 255, 255, 0.15)",
-                borderRadius: "30px",
-                color: "rgba(255, 255, 255, 0.5)",
-                padding: "0.55rem 1.2rem",
-                fontSize: "0.85rem",
-                fontWeight: 400,
-                cursor: "pointer",
-                transition: "all 0.3s ease",
-                fontFamily: "inherit",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = "#ffffff";
-                e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.3)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = "rgba(255, 255, 255, 0.5)";
-                e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.15)";
-              }}
-            >
-              {isFilledMode ? "Filled" : "Outline"}
-            </button>
+                />
+                {skill}
+              </span>
+            ))}
           </div>
         </div>
       </section>

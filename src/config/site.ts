@@ -124,7 +124,7 @@ export const SITE_CONFIG = {
   },
 
   algorithms: {
-    scrollDurationPercent: 600, // scroll distance = 6.0 * vh
+    scrollDurationPercent: 3200, // scroll distance = 32.0 * vh
     blocks: [],
   },
 };

@@ -658,7 +658,7 @@ const ParticleText = ({
         springGrowth={springGrowth}
         damping={damping}
         fluidIdle={inFooterState && scrollDir === "down"}
-        fluidFloorY={-3.8}
+        fluidFloorY={-5.0}
         fluidGravity={0.008}
         fluidRestitution={0.08}
         fluidFriction={0.06}
