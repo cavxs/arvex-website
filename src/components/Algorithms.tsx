@@ -25,7 +25,7 @@ export const Algorithms = ({
     window.dispatchEvent(new CustomEvent("team-particles", { detail: { active: false, shape: "abdullah", opacity: 0 } }));
     window.dispatchEvent(new CustomEvent("matrix-mode", { detail: false }));
     window.dispatchEvent(new CustomEvent("matrix-progress", { detail: 0 }));
-
+    window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
 
     gsap.killTweensOf(headingRef.current);
 
@@ -111,6 +111,7 @@ export const Algorithms = ({
         },
         onLeaveBack: () => {
           resetAlgorithms();
+          window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
         },
         onUpdate: (self) => {
           const p = self.progress;
@@ -197,6 +198,7 @@ export const Algorithms = ({
             if (self.direction === -1) {
               window.dispatchEvent(new CustomEvent("matrix-mode", { detail: false }));
               lastMatrixMode = false;
+              window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
             }
           }
         }

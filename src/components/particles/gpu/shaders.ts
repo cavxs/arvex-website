@@ -45,7 +45,20 @@ void main() {
 
     vec3 pos = tmpPos.xyz;
     vec3 vel = tmpVel.xyz;
-    vec3 targetPos = mix(texture2D(u_targetShape, uv).xyz, texture2D(u_targetShape2, uv).xyz, u_morphProgress);
+    vec3 shape1Pos = texture2D(u_targetShape, uv).xyz;
+    vec3 shape2Pos = texture2D(u_targetShape2, uv).xyz;
+    
+    float xNormalized = clamp((shape1Pos.x + 4.0) / 8.0, 0.0, 1.0);
+    float localProgress = smoothstep(xNormalized - 0.25, xNormalized + 0.25, u_morphProgress * 1.5 - 0.25);
+    float crumbleFront = 1.0 - abs(localProgress * 2.0 - 1.0);
+    
+    vec3 burstOffset = vec3(
+        (rand.r - 0.5) * 4.0,
+        (rand.g - 0.2) * 4.0,
+        (rand.b - 0.5) * 4.0
+    ) * crumbleFront;
+    
+    vec3 targetPos = mix(shape1Pos, shape2Pos, localProgress) + burstOffset;
 
     // MORPH FORCES
     float scatterDist = rand.r * 5.0 * u_scatterProgress;

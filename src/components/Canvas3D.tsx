@@ -506,6 +506,13 @@ const ParticleText = ({
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
 
+    // Ensure particlesHidden is un-set when scrolling back up near top landing section
+    if (scrollY < pinRange + 200) {
+      if (particlesHiddenRef.current) {
+        particlesHiddenRef.current = false;
+      }
+    }
+
     // Smooth lerping of scroll progress for group transforms
     const sProgress = THREE.MathUtils.lerp(
       scrollProgress.current,

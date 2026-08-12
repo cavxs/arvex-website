@@ -800,7 +800,7 @@ export const Apps = ({
 
       // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone (p >= 0.62)
       const isZooming = p >= 0.62;
-      const activeInfluence = (isPinnedRef.current && !isZooming) ? 1.0 : 0;
+      const activeInfluence = ((isPinnedRef.current || entranceTriggeredRef.current) && !isZooming) ? 1.0 : 0;
 
       if (activeInfluence > 0.01) {
         const textRotY = mx * 8.0 * activeInfluence;
@@ -848,7 +848,7 @@ export const Apps = ({
       if (isPinnedRef.current) return;
 
       const p = (e as CustomEvent).detail;
-      const threshold = 0.5; // Trigger at 50% of dark transition (progress 1.25, matches delayed watermark entrance)
+      const threshold = 0.9; // Trigger at 90% of dark transition (when phone is mostly in view)
       
       if (p >= threshold && !entranceTriggeredRef.current) {
         entranceTriggeredRef.current = true;
