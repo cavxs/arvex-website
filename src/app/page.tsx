@@ -396,7 +396,11 @@ export default function Home() {
             This allows children to interleave with the globally fixed canvas. */}
         <div style={{ position: "relative", width: "100%" }}>
           {/* White background layer (goes behind canvas which is zIndex -1) */}
-          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", backgroundColor: "#ffffff", zIndex: -2 }} />
+          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", backgroundColor: "#ffffff", zIndex: -4 }} />
+          
+          {/* Dark Slider Background */}
+          <div className="dark-slider" style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "#050508", zIndex: -3, transform: "translateX(100vw)", pointerEvents: "none" }} />
+
           
           {/* Footer content (goes in front of canvas) */}
           <div style={{ position: "relative", zIndex: 20 }}>

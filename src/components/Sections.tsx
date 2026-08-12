@@ -481,6 +481,16 @@ export const Works = ({
         }
       }, slideOutStart);
 
+      // Slide the dark panel in from the right smoothly
+      const darkSlider = document.querySelector(".dark-slider");
+      if (darkSlider) {
+        tl.to(darkSlider, {
+          x: "0vw",
+          ease: "power2.inOut",
+          duration: slideOutDuration,
+        }, slideOutStart);
+      }
+
       // Delayed watermark entrance during the scroll transition
       const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
       gsap.set(watermarkChars, { yPercent: 100 });
@@ -488,8 +498,8 @@ export const Works = ({
         tl.fromTo(
           watermarkChars,
           { yPercent: 100 },
-          { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.04 },
-          slideOutStart + 0.15
+          { yPercent: 0, ease: "power2.out", duration: 0.4, stagger: 0.06 },
+          slideOutStart + 0.45
         );
       }
 
@@ -768,7 +778,19 @@ export const Apps = ({
   const [renderedApp, setRenderedApp] = useState<"home" | "aether" | "neural" | "vortex">("home");
   const isPinnedRef = useRef(false);
   const entranceTriggeredRef = useRef(false);
+  const [appsProgress, setAppsProgress] = useState(0);
   const progressRef = useRef(0);
+
+  useEffect(() => {
+    const handleAppsProgress = (e: Event) => {
+      const p = (e as CustomEvent).detail;
+      setAppsProgress(p);
+    };
+    window.addEventListener("apps-progress", handleAppsProgress);
+    return () => {
+      window.removeEventListener("apps-progress", handleAppsProgress);
+    };
+  }, []);
 
   const renderedAppRef = useRef(renderedApp);
   useEffect(() => {
@@ -848,7 +870,7 @@ export const Apps = ({
       if (isPinnedRef.current) return;
 
       const p = (e as CustomEvent).detail;
-      const threshold = 0.9; // Trigger at 90% of dark transition (when phone is mostly in view)
+      const threshold = 0.98; // Trigger right before the dark transition completely finishes (phone is fully settled)
       
       if (p >= threshold && !entranceTriggeredRef.current) {
         entranceTriggeredRef.current = true;
@@ -885,7 +907,7 @@ export const Apps = ({
     if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
     if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
 
-    const tl = gsap.timeline();
+    const tl = gsap.timeline({ delay: 0.4 });
 
     // Animate text in
     if (subHeaderChars.length > 0) {
@@ -1110,6 +1132,26 @@ export const Apps = ({
           onUpdate: (self) => {
             const p = self.progress;
             progressRef.current = p; // Store active scroll progress
+
+            // Dispatch apps-progress on every scroll frame
+            window.dispatchEvent(
+              new CustomEvent("apps-progress", { detail: p })
+            );
+
+            // Update per-app vertical progress lines continuously on every scroll tick
+            const appRanges = [
+              { id: "aether", start: 0.10, end: 0.28 },
+              { id: "neural", start: 0.28, end: 0.46 },
+              { id: "vortex", start: 0.46, end: 0.62 },
+            ];
+            appRanges.forEach((app) => {
+              const fillEl = document.getElementById(`progress-fill-${app.id}`);
+              if (fillEl) {
+                const rawP = (p - app.start) / (app.end - app.start);
+                const fillP = Math.max(0, Math.min(1, rawP));
+                fillEl.style.height = `${(fillP * 100).toFixed(1)}%`;
+              }
+            });
             
             const zoomStart = 0.62;
             if (p >= zoomStart) {
@@ -1300,6 +1342,7 @@ export const Apps = ({
                     fontWeight: 800,
                     marginBottom: "1.5rem",
                     color: "#ffffff",
+                    WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
                     letterSpacing: "-0.02em",
                     lineHeight: 1.1,
                   }}
@@ -1311,6 +1354,7 @@ export const Apps = ({
                   style={{
                     fontSize: "0.95rem",
                     color: "#94a3b8",
+                    WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
                     lineHeight: 1.7,
                     marginBottom: "2rem",
                   }}
@@ -1323,29 +1367,85 @@ export const Apps = ({
 
           <div
             ref={cardsContainerRef}
-            style={{ display: "flex", flexDirection: "column", gap: "1rem", pointerEvents: "auto" }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "1.25rem",
+              pointerEvents: "auto",
+              WebkitMaskImage:
+                "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+            }}
           >
             {[
-              { id: "aether", name: "AETHER APP", desc: "Native iOS spatial controls & real-time interface" },
-              { id: "neural", name: "NEURAL MOBILE", desc: "Interactive AI graph nodes & visualization" },
-              { id: "vortex", name: "VORTEX PAY", desc: "Secure 3D transactional wallet & dashboard" }
+              {
+                id: "aether",
+                name: "AETHER APP",
+                desc: "Native iOS spatial controls & real-time interface",
+                start: 0.10,
+                end: 0.28,
+              },
+              {
+                id: "neural",
+                name: "NEURAL MOBILE",
+                desc: "Interactive AI graph nodes & visualization",
+                start: 0.28,
+                end: 0.46,
+              },
+              {
+                id: "vortex",
+                name: "VORTEX PAY",
+                desc: "Secure 3D transactional wallet & dashboard",
+                start: 0.46,
+                end: 0.62,
+              },
             ].map((app, idx) => {
               const isActive = renderedApp === app.id;
               const isAnyActive = renderedApp !== "home";
-              const opacity = isAnyActive ? (isActive ? 1.0 : 0.35) : 1.0;
-              const borderColor = isActive ? "#ffffff" : "rgba(255, 255, 255, 0.15)";
+              const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
+
+              // Compute per-app scroll progress (0.0 to 1.0)
+              const rawAppP = (appsProgress - app.start) / (app.end - app.start);
+              const appP = Math.max(0, Math.min(1, rawAppP));
+              const fillHeightPercentage = (appP * 100).toFixed(1);
 
               return (
                 <div
                   key={idx}
                   className="app-card"
                   style={{
-                    borderLeft: `2px solid ${borderColor}`,
-                    paddingLeft: "1rem",
-                    transition: "opacity 0.4s ease, border-color 0.4s ease",
+                    position: "relative",
+                    paddingLeft: "1.25rem",
+                    transition: "opacity 0.4s ease",
                     opacity: opacity,
                   }}
                 >
+                  {/* Vertical Scroll Progress Line Indicator */}
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: "2px",
+                      borderRadius: "1px",
+                      background: "rgba(255, 255, 255, 0.15)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      id={`progress-fill-${app.id}`}
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        top: 0,
+                        width: "100%",
+                        height: `${fillHeightPercentage}%`,
+                        background: "#ffffff",
+                        boxShadow: isActive ? "0 0 8px rgba(255, 255, 255, 0.8)" : "none",
+                      }}
+                    />
+                  </div>
+
                   <span
                     className="app-card-title"
                     style={{
@@ -1353,16 +1453,19 @@ export const Apps = ({
                       fontWeight: 700,
                       color: "#ffffff",
                       display: "block",
+                      letterSpacing: "0.05em",
                     }}
                   >
                     {splitTextIntoLetters(app.name)}
                   </span>
+
                   <span
                     className="app-card-desc"
                     style={{
                       fontSize: "0.75rem",
                       color: "#64748b",
                       display: "block",
+                      marginTop: "3px",
                     }}
                   >
                     {splitTextIntoLetters(app.desc)}

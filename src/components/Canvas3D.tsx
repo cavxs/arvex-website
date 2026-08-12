@@ -1212,23 +1212,6 @@ const PhoneHTML = () => {
     window.dispatchEvent(
       new CustomEvent("active-app-change", { detail: appName }),
     );
-    const appsSection = document.getElementById("apps");
-    if (appsSection) {
-      let targetProgress = 0;
-      if (appName === "aether") targetProgress = 0.22;
-      else if (appName === "neural") targetProgress = 0.47;
-      else if (appName === "vortex") targetProgress = 0.70;
-
-      const rect = appsSection.getBoundingClientRect();
-      const scrollTop = window.scrollY + rect.top;
-      const pinDuration = window.innerHeight * 5.0;
-      const targetScrollY = scrollTop + targetProgress * pinDuration;
-
-      window.scrollTo({
-        top: targetScrollY,
-        behavior: "smooth",
-      });
-    }
   };
 
   useEffect(() => {
@@ -1424,14 +1407,14 @@ const PhoneHTML = () => {
             const shadowBlur = (50 - 20 * faceFactor + hoverProximity * 20).toFixed(2);
 
             bezelRef.current.style.boxShadow = `
-              ${x1}px 0px 0px #cbd5e1,
-              ${x2}px 0px 0px #b8c4d0,
-              ${x3}px 0px 0px #a1b0c0,
-              ${x4}px 0px 0px #8a9cb0,
-              ${x5}px 0px 0px #708498,
-              ${x6}px 0px 1px rgba(0,0,0,0.65),
-              ${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0,0,0,0.85),
-              inset 0 0 4px rgba(255,255,255,0.6)
+              ${x1}px 0px 0px #3f3f46,
+              ${x2}px 0px 0px #27272a,
+              ${x3}px 0px 0px #18181b,
+              ${x4}px 0px 0px #09090b,
+              ${x5}px 0px 0px #000000,
+              ${x6}px 0px 1px rgba(0,0,0,0.9),
+              ${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0,0,0,0.95),
+              inset 0 0 4px rgba(255,255,255,0.15)
             `;
           }
         }
@@ -1512,7 +1495,7 @@ const PhoneHTML = () => {
             transform: "rotateY(180deg) translateZ(1px)",
             borderRadius: "44px",
             background:
-              "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 30%, #94a3b8 70%, #475569 100%)", // Brushed Titanium back cover
+              "linear-gradient(135deg, #27272a 0%, #18181b 40%, #09090b 80%, #000000 100%)", // Obsidian Titanium back cover
             border: "1px solid rgba(0,0,0,0.15)",
             boxShadow:
               "inset 0 0 20px rgba(0,0,0,0.3), 0 30px 60px rgba(0,0,0,0.85)",
@@ -1529,10 +1512,10 @@ const PhoneHTML = () => {
               height: "110px",
               borderRadius: "24px",
               background:
-                "linear-gradient(135deg, #cbd5e1 0%, #94a3b8 50%, #475569 100%)", // Metallic camera bump matches chassis
-              border: "1px solid rgba(255,255,255,0.25)",
+                "linear-gradient(135deg, #18181b 0%, #09090b 50%, #000000 100%)", // Obsidian Titanium camera bump
+              border: "1px solid rgba(255,255,255,0.05)",
               boxShadow:
-                "0 8px 20px rgba(0,0,0,0.4), inset 0 0 12px rgba(0,0,0,0.2)",
+                "0 5px 15px rgba(0,0,0,0.8), inset 0 0 2px rgba(255,255,255,0.1)",
               boxSizing: "border-box",
             }}
           >
@@ -1546,7 +1529,7 @@ const PhoneHTML = () => {
                 width: "36px",
                 height: "36px",
                 background: "#0a0a0f",
-                border: "2px solid #cbd5e1",
+                border: "2px solid #27272a",
                 borderRadius: "50%",
                 boxShadow:
                   "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
@@ -1571,7 +1554,7 @@ const PhoneHTML = () => {
                 width: "36px",
                 height: "36px",
                 background: "#0a0a0f",
-                border: "2px solid #cbd5e1",
+                border: "2px solid #27272a",
                 borderRadius: "50%",
                 boxShadow:
                   "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
@@ -1596,7 +1579,7 @@ const PhoneHTML = () => {
                 width: "36px",
                 height: "36px",
                 background: "#0a0a0f",
-                border: "2px solid #cbd5e1",
+                border: "2px solid #27272a",
                 borderRadius: "50%",
                 boxShadow:
                   "0 4px 8px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.85)",
@@ -1625,7 +1608,7 @@ const PhoneHTML = () => {
             transform: "translateZ(1px)",
             borderRadius: "44px",
             background:
-              "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 30%, #94a3b8 70%, #475569 100%)", // Brushed Natural Titanium Bezel
+              "linear-gradient(135deg, #18181b 0%, #09090b 40%, #000000 80%, #000000 100%)", // Obsidian Titanium Bezel
             padding: "12px", // Perfectly calibrated bezel thickness
             boxSizing: "border-box",
           }}
@@ -1678,9 +1661,9 @@ const PhoneHTML = () => {
                 top: "122px",
                 width: "4px",
                 height: "26px",
-                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                background: "linear-gradient(to bottom, #18181b, #09090b)",
                 borderRadius: "2px 0 0 2px",
-                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                borderLeft: "1px solid rgba(255,255,255,0.05)",
                 boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
               }}
             />
@@ -1707,9 +1690,9 @@ const PhoneHTML = () => {
                 top: "162px",
                 width: "4px",
                 height: "60px",
-                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                background: "linear-gradient(to bottom, #18181b, #09090b)",
                 borderRadius: "2px 0 0 2px",
-                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                borderLeft: "1px solid rgba(255,255,255,0.05)",
                 boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
               }}
             />
@@ -1736,9 +1719,9 @@ const PhoneHTML = () => {
                 top: "237px",
                 width: "4px",
                 height: "60px",
-                background: "linear-gradient(to bottom, #cbd5e1, #94a3b8)",
+                background: "linear-gradient(to bottom, #18181b, #09090b)",
                 borderRadius: "2px 0 0 2px",
-                borderLeft: "1px solid rgba(255,255,255,0.6)",
+                borderLeft: "1px solid rgba(255,255,255,0.05)",
                 boxShadow: "0 2px 4px rgba(0,0,0,0.4)",
               }}
             />
@@ -1766,9 +1749,9 @@ const PhoneHTML = () => {
               top: "182px",
               width: "3px",
               height: "70px",
-              background: "linear-gradient(to bottom, #cbd5e1, #64748b)",
+              background: "linear-gradient(to bottom, #18181b, #09090b)",
               borderRadius: "0 2px 2px 0",
-              borderRight: "1px solid rgba(255,255,255,0.3)",
+              borderRight: "1px solid rgba(255,255,255,0.05)",
               boxShadow: "0 2px 4px rgba(0,0,0,0.3)",
             }}
           />
@@ -1961,11 +1944,13 @@ const PhoneHTML = () => {
                   justifyContent: "space-between",
                   padding: "20px 16px 24px 16px",
                   boxSizing: "border-box",
-                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  transition:
+                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "home" ? 1 : 0,
                   transform: activeApp === "home" ? "scale(1)" : "scale(0.92)",
                   visibility: activeApp === "home" ? "visible" : "hidden",
                   pointerEvents: activeApp === "home" ? "auto" : "none",
+                  zIndex: activeApp === "home" ? 10 : 1,
                   background:
                     "radial-gradient(circle at 50% -20%, #1e1b4b 0%, #03000a 80%)",
                 }}
@@ -2705,12 +2690,14 @@ const PhoneHTML = () => {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  transition:
+                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "aether" ? 1 : 0,
                   transform: activeApp === "aether" ? "scale(1)" : "scale(0.1)",
-                  transformOrigin: "20% 30%",
+                  transformOrigin: "20% 28%",
                   visibility: activeApp === "aether" ? "visible" : "hidden",
                   pointerEvents: activeApp === "aether" ? "auto" : "none",
+                  zIndex: activeApp === "aether" ? 10 : 2,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -2723,12 +2710,14 @@ const PhoneHTML = () => {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  transition:
+                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "neural" ? 1 : 0,
                   transform: activeApp === "neural" ? "scale(1)" : "scale(0.1)",
-                  transformOrigin: "45% 30%",
+                  transformOrigin: "43% 28%",
                   visibility: activeApp === "neural" ? "visible" : "hidden",
                   pointerEvents: activeApp === "neural" ? "auto" : "none",
+                  zIndex: activeApp === "neural" ? 10 : 2,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -2741,12 +2730,14 @@ const PhoneHTML = () => {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  transition: "all 0.5s cubic-bezier(0.16, 1, 0.3, 1)",
+                  transition:
+                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "vortex" ? 1 : 0,
                   transform: activeApp === "vortex" ? "scale(1)" : "scale(0.1)",
-                  transformOrigin: "70% 30%",
+                  transformOrigin: "66% 28%",
                   visibility: activeApp === "vortex" ? "visible" : "hidden",
                   pointerEvents: activeApp === "vortex" ? "auto" : "none",
+                  zIndex: activeApp === "vortex" ? 10 : 2,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -3207,6 +3198,14 @@ export default function Canvas3D({
   logoSpringGrowth?: number;
   logoDamping?: number;
 }) {
+  const [eventSource, setEventSource] = useState<HTMLElement | undefined>(undefined);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      setEventSource(document.body);
+    }
+  }, []);
+
   return (
     <>
       <div
@@ -3225,8 +3224,9 @@ export default function Canvas3D({
           ref={bgAppsRef}
           style={{
             position: "absolute",
-            right: "18vw",
-            width: "460px",
+            left: "calc(100% - 18vw - 460px)",
+            width: "auto",
+            whiteSpace: "nowrap",
             top: "18vh",
             display: "flex",
             alignItems: "center",
@@ -3234,6 +3234,7 @@ export default function Canvas3D({
             fontSize: "clamp(6.4rem, 17.6vw, 12.16rem)",
             color: "#ffffff",
             opacity: 0.85,
+            WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 100%)",
             pointerEvents: "none",
             zIndex: -4, // Behind white-bg-window
             fontWeight: "800",
@@ -3287,7 +3288,7 @@ export default function Canvas3D({
           splatRadius={0.0007}
         />
         <Canvas
-          eventSource={typeof document !== "undefined" ? (document.body as HTMLElement) : undefined}
+          eventSource={eventSource}
           eventPrefix="client"
           camera={{
             position: [0, 0, SITE_CONFIG.three.cameraZ],

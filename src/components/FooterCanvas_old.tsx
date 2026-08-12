@@ -174,14 +174,13 @@ function InteractiveSocialLink({
 
   return (
     <group position={position as any}>
-      <ShapeMorpher
+      <GPUShapeMorpher
         ref={morphRef}
         shapes={shapes as any}
         primaryShapeKey="active"
         activeShape={activated ? "active" : "idle"}
         particleColor="#22c55e"
         particleSize={0.038}
-        particleOpacity={0.95}
         morphDuration={1.8}
         entryDuration={0.01}
         idleSpeed={0.5}
@@ -365,7 +364,6 @@ function FooterScene({ activated }: { activated: boolean }) {
         primaryShapeKey="active"
         activeShape={activated ? "active" : (isInFooterZone ? "idle" : "team2")}
         particleSize={0.062}
-        particleOpacity={isInFooterZone ? 0.9 : 0.0}
         morphDuration={1.9}
         entryDuration={0.01}
         idleSpeed={0.8}
@@ -392,7 +390,6 @@ function FooterScene({ activated }: { activated: boolean }) {
         activeShape={activated ? "active" : "idle"}
         particleColor="#e53535"
         particleSize={0.085}
-        particleOpacity={0.95}
         morphDuration={1.1}
         entryDuration={0.01}
         idleSpeed={0.5}
