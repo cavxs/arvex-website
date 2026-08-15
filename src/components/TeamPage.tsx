@@ -144,11 +144,11 @@ export default function TeamSection() {
         anticipatePin: 1,
         scrub: true,
         onEnter: () => {
-          // Bring 3D Canvas face dots container to top layer
+          // Bring 3D Canvas face dots container to layer above footer background
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
             canvasContainer.style.display = "block";
-            canvasContainer.style.zIndex = "10";
+            canvasContainer.style.zIndex = "55";
           }
 
           window.dispatchEvent(
@@ -177,7 +177,7 @@ export default function TeamSection() {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
             canvasContainer.style.display = "block";
-            canvasContainer.style.zIndex = "10";
+            canvasContainer.style.zIndex = "55";
           }
 
           window.dispatchEvent(
@@ -203,7 +203,7 @@ export default function TeamSection() {
           );
         },
         onLeave: () => {
-          // Keep active: true and scatterProgress: 0.0 for seamless handoff to footer
+          // Keep active: true for seamless handoff to footer
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {

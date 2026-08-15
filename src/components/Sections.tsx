@@ -1962,10 +1962,15 @@ export const Footer = () => {
       scrub: true,
       onEnter: () => {
         document.documentElement.classList.remove("dark-theme");
+        window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0.0 }));
         window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+        if (darkSlider) {
+          gsap.set(darkSlider, { x: "-100vw" });
+        }
       },
       onLeaveBack: () => {
         document.documentElement.classList.add("dark-theme");
+        window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
         window.dispatchEvent(
           new CustomEvent("footer-contact-click", { detail: false }),
         );
@@ -2006,7 +2011,7 @@ export const Footer = () => {
         maxWidth: "100vw",
         minHeight: "100dvh",
         height: "100dvh",
-        backgroundColor: "transparent",
+        backgroundColor: "#ffffff",
         borderTop: "none",
         color: "#0a0a0c",
         overflow: "hidden",
@@ -2312,9 +2317,9 @@ export const Footer = () => {
           <div
             style={{
               position: "absolute",
-              top: `calc(${linkPositions[0].y}% + 7.5vh)`,
+              top: `calc(${linkPositions[0].y}% - 12.5vh)`,
               left: "50%",
-              transform: `translate(-50%, ${hoveredLabel ? "0" : "8px"})`,
+              transform: `translate(-50%, ${hoveredLabel ? "0" : "-6px"})`,
               fontSize: "0.95rem",
               fontWeight: 700,
               letterSpacing: "0.3em",
@@ -2325,7 +2330,7 @@ export const Footer = () => {
               transition:
                 "opacity 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)",
               pointerEvents: "none",
-              zIndex: 50,
+              zIndex: 70,
               whiteSpace: "nowrap",
             }}
           >

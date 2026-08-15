@@ -274,19 +274,25 @@ const ParticleText = ({
         }
       }
     };
+    const handleInFooter = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      setInFooterState(Boolean(detail));
+    };
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("particles-hidden", handleParticlesHidden);
     window.addEventListener("team-particles", handleTeamParticles);
     window.addEventListener("footer-contact-click", handleFooterContactClick);
+    window.addEventListener("in-footer", handleInFooter);
     return () => {
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("particles-hidden", handleParticlesHidden);
       window.removeEventListener("team-particles", handleTeamParticles);
       window.removeEventListener("footer-contact-click", handleFooterContactClick);
+      window.removeEventListener("in-footer", handleInFooter);
     };
   }, []);
 
-  const [rasterize, setRasterize] = useState(true);
+  const [rasterize, setRasterize] = useState(false);
   const [footerContactActive, setFooterContactActive] = useState(false);
   const isFirstRender = useRef(true);
 
@@ -377,7 +383,7 @@ const ParticleText = ({
               scale: 0.01,
               offsetX: -227.56,
               offsetY: -272.95,
-              rasterize: rasterize,
+              rasterize: false,
             },
             team2: {
               type: "svg",
@@ -385,7 +391,7 @@ const ParticleText = ({
               scale: 0.026,
               offsetX: -62.545,
               offsetY: -104.97,
-              rasterize: rasterize,
+              rasterize: false,
             },
             idle: {
               type: "custom",
@@ -422,8 +428,6 @@ const ParticleText = ({
   const logoScale = Math.min(1.2, viewport.width / 12) * scaleMultiplier;
 
   const [inFooterState, setInFooterState] = useState(false);
-  const [scrollDir, setScrollDir] = useState<"down" | "up">("down");
-  const lastScrollY = useRef(0);
 
   // High-performance scroll/timeline segment resolver called inside useFrame of the child
   const getSegment = useCallback(() => {
@@ -461,19 +465,12 @@ const ParticleText = ({
         progress: Math.min(1.0, worksProgress / 0.4),
       };
     }
-  }, [isTeamMode, inFooterState, scrollDir]);
+  }, [isTeamMode, inFooterState]);
 
   const footerProgressRef = useRef(0);
 
   useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
-    
-    if (scrollY > lastScrollY.current + 2) {
-      if (scrollDir !== "down") setScrollDir("down");
-    } else if (scrollY < lastScrollY.current - 2) {
-      if (scrollDir !== "up") setScrollDir("up");
-    }
-    lastScrollY.current = scrollY;
     
     const docHeight = typeof window !== "undefined" ? document.documentElement.scrollHeight : 999999;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
@@ -484,23 +481,19 @@ const ParticleText = ({
       canvasContainer.style.display = "block";
     }
 
-    let inFooter = false;
+    let inFooter = inFooterState;
     if (typeof document !== "undefined") {
       const footerEl = document.getElementById("footer");
       if (footerEl) {
         const rect = footerEl.getBoundingClientRect();
-        inFooter = rect.top < vh + 100;
-        if (inFooter) {
+        if (rect.top < vh + 100) {
+          inFooter = true;
           // Progress goes from 0 (at vh+100) to 1.0 (at top=0)
           footerProgressRef.current = Math.max(0.0, Math.min(1.0, 1.0 - (rect.top / (vh + 100))));
         } else {
           footerProgressRef.current = 0;
         }
       }
-    }
-    
-    if (inFooterState !== inFooter) {
-      setInFooterState(inFooter);
     }
 
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
@@ -530,10 +523,10 @@ const ParticleText = ({
     const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
     
     const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : 0) : 0;
-    const targetX = (inFooter && scrollDir === "down") ? 0 : ((isTeamMode) ? (isMobile ? 0 : -0.85) : -darkProgress * 6.0);
+    const targetX = inFooter ? 0 : ((isTeamMode) ? (isMobile ? 0 : -0.85) : -darkProgress * 6.0);
     const targetOpacity = (isTeamMode || inFooter) ? 0.95 : 0;
-    const targetScatter = isTeamMode ? teamScatterTargetRef.current : 0;
-    const targetFooterColor = (inFooter && scrollDir === "down") ? footerProgressRef.current : 0.0;
+    const targetScatter = isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
+    const targetFooterColor = inFooter ? 1.0 : 0.0;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
     const rawMy = state.pointer ? state.pointer.y : 0;
@@ -647,7 +640,7 @@ const ParticleText = ({
   const activeShapeResolved = footerContactActive
     ? undefined
     : (inFooterState 
-        ? (scrollDir === "down" ? "idle" : teamActiveShape) 
+        ? "idle" 
         : (isTeamMode ? teamActiveShape : undefined));
 
   return (
@@ -669,7 +662,7 @@ const ParticleText = ({
         springBase={springBase}
         springGrowth={springGrowth}
         damping={damping}
-        fluidIdle={inFooterState && scrollDir === "down"}
+        fluidIdle={false}
         fluidFloorY={-5.0}
         fluidGravity={0.008}
         fluidRestitution={0.08}

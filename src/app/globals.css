@@ -47,9 +47,9 @@ html.dark-theme {
   --about-text: #ffffff;
   --about-text-muted: #94a3b8;
   --nav-color: #ffffff;
-  --footer-bg: #050508;
-  --footer-border: rgba(255, 255, 255, 0.1);
-  --footer-text: #ffffff;
+  --footer-bg: #ffffff;
+  --footer-border: #e2e8f0;
+  --footer-text: #0a0a0c;
   --footer-text-muted: #64748b;
   --scroll-indicator-bg: rgba(255, 255, 255, 0.1);
   --scroll-indicator-fill: #ffffff;

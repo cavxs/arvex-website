@@ -424,7 +424,7 @@ export function generateSVGPoints(
   scale = 1,
   offsetX = 0,
   offsetY = 0,
-  rasterize = true
+  rasterize = false
 ): Point3D[] {
   if (typeof window === "undefined") {
     return Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
