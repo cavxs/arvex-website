@@ -556,7 +556,11 @@ const ParticleText = ({
         parentGroupRef.current.position.x = teamXRef.current + tmx * 0.45;
         parentGroupRef.current.rotation.y = tmx * 0.28;
         parentGroupRef.current.rotation.x = -tmy * 0.18;
-        parentGroupRef.current.scale.setScalar(0.70);
+        const mobileScaleFactor = typeof window !== "undefined" ? Math.min(1.0, Math.max(0.18, (window.innerWidth / 900) * 0.40)) : 1.0;
+        const targetScale = inFooter
+          ? 0.70 * (isMobile ? mobileScaleFactor : 1.0)
+          : (isTeamMode ? (isMobile ? 0.25 : 0.70) : 0.70);
+        parentGroupRef.current.scale.setScalar(targetScale);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
         if (pointsMesh) {
@@ -1172,8 +1176,10 @@ const PhoneHTML = () => {
 
       const winW = window.innerWidth;
       const winH = window.innerHeight;
-      const phoneW = 384;
-      const phoneH = 744;
+      const isMobilePhone = winW < 768;
+      const mobileScaleMult = isMobilePhone ? 0.65 : 1.0;
+      const phoneW = 384 * mobileScaleMult;
+      const phoneH = 744 * mobileScaleMult;
       const left = winW / 2 - phoneW / 2;
       const top = winH / 2 - phoneH / 2;
 
@@ -1374,12 +1380,20 @@ const PhoneHTML = () => {
         const mouseParallaxX = mx * 2.0 * mouseInfluence;
         const mouseParallaxY = -my * 2.0 * mouseInfluence;
 
-        // Translation
-        const targetX = lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX;
-        const targetY = lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
+        const isMobilePhoneView = typeof window !== "undefined" && window.innerWidth < 768;
+
+        // Translation: Center phone horizontally and shift vertically on mobile, leave PC unchanged
+        const targetX = isMobilePhoneView
+          ? lerp(lerp(-70, 0, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX
+          : lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX;
+
+        const targetY = isMobilePhoneView
+          ? lerp(lerp(-3, -11, smoothedEntry), 0, smoothedZoom) + mouseParallaxY + pushY
+          : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
-        const baseScale = (0.65 + 0.35 * smoothedEntry) * (1.0 + 0.03 * hoverProximity);
+        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.65 : 1.0;
+        const baseScale = (0.65 + 0.35 * smoothedEntry) * (1.0 + 0.03 * hoverProximity) * mobilePhoneScaleMultiplier;
         const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
         // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
@@ -3441,6 +3455,7 @@ export default function Canvas3D({
       >
         <div
           ref={bgAppsRef}
+          className="bg-apps-title"
           style={{
             position: "absolute",
             left: "calc(100% - 18vw - 460px)",

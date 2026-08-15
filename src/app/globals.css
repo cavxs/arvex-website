@@ -113,23 +113,99 @@ a {
 
 /* Typography */
 h1 {
-  font-size: clamp(3rem, 8vw, 6rem);
+  font-size: clamp(1.75rem, 8vw, 6rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-weight: 700;
 }
 
 h2 {
-  font-size: clamp(2rem, 5vw, 4rem);
+  font-size: clamp(1.35rem, 5vw, 4rem);
   line-height: 1.2;
   letter-spacing: -0.02em;
   font-weight: 600;
 }
 
 p {
-  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-size: clamp(0.9rem, 2vw, 1.25rem);
   line-height: 1.6;
   color: var(--text-muted);
+}
+
+.footer-hero-line {
+  font-size: clamp(3rem, 7.8vw, 8.2rem);
+}
+
+@media (max-width: 768px) {
+  html {
+    font-size: 12px;
+  }
+  h1 {
+    font-size: clamp(1rem, 4vw, 1.8rem);
+  }
+  h2 {
+    font-size: clamp(0.85rem, 3.5vw, 1.4rem);
+  }
+  .footer-hero-line {
+    font-size: clamp(0.5rem, 3.2vw, 1.3rem) !important;
+  }
+
+  /* Apps Section Mobile Layout */
+  .bg-apps-title {
+    left: 50% !important;
+    top: 6vh !important;
+    transform: translateX(-50%) !important;
+    font-size: clamp(2.5rem, 11vw, 4.5rem) !important;
+    justify-content: center !important;
+    width: 100% !important;
+    text-align: center !important;
+  }
+
+  .apps-text-container {
+    right: auto !important;
+    left: 50% !important;
+    top: auto !important;
+    bottom: 9vh !important;
+    transform: translateX(-50%) !important;
+    max-width: 90vw !important;
+    width: 90vw !important;
+    text-align: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+
+  .apps-text-container h2 {
+    font-size: clamp(1rem, 4vw, 1.6rem) !important;
+    margin-bottom: 0.5rem !important;
+    text-align: center !important;
+  }
+
+  .apps-text-container p {
+    font-size: 0.8rem !important;
+    line-height: 1.4 !important;
+    margin-bottom: 0.8rem !important;
+    text-align: center !important;
+  }
+
+  .apps-text-container span {
+    text-align: center !important;
+  }
+}
+
+@media (max-width: 480px) {
+  html {
+    font-size: 11px;
+  }
+  h1 {
+    font-size: clamp(0.8rem, 3vw, 1.3rem);
+  }
+  h2 {
+    font-size: clamp(0.7rem, 2.8vw, 1.1rem);
+  }
+  .footer-hero-line {
+    font-size: clamp(0.35rem, 2.2vw, 0.85rem) !important;
+  }
 }
 
 /* Buttons */

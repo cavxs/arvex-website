@@ -428,7 +428,7 @@ export default function TeamSection() {
           {/* Name */}
           <h2
             style={{
-              fontSize: "clamp(3rem, 6vw, 4.5rem)",
+              fontSize: "clamp(1.6rem, 6vw, 4.5rem)",
               fontWeight: 700,
               letterSpacing: "-0.02em",
               margin: "0 0 0.4rem 0",

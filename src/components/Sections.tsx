@@ -214,7 +214,7 @@ export const Hero = ({
           alignItems: "center",
           justifyContent: "center",
           gap: "0.2em",
-          fontSize: "clamp(2rem, 5.5vw, 3.8rem)",
+          fontSize: "clamp(1.4rem, 5.5vw, 3.8rem)",
           fontWeight: 800,
           letterSpacing: "-0.03em",
           color: "#0a0a0c",
@@ -598,10 +598,12 @@ export const Works = ({
 
       // 3. Slide the website watermark (bgWebsiteRef) to the left with smooth speed
       if (bgWebsiteRef.current) {
+        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
         tl.to(
           bgWebsiteRef.current,
           {
-            x: "-100vw",
+            x: isMobilePhone ? "-250vw" : "-100vw",
+            opacity: 0,
             ease: "power1.inOut",
             duration: slideOutDuration,
           },
@@ -979,8 +981,14 @@ export const Apps = ({
         const textTransX = mx * 12.0 * activeInfluence;
         const textTransY = -my * 8.0 * activeInfluence;
 
+        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
+
         if (textRef.current) {
-          textRef.current.style.transform = `translateY(0%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+          if (isMobilePhone) {
+            textRef.current.style.transform = `translateX(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+          } else {
+            textRef.current.style.transform = `translateY(0%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+          }
         }
 
         if (bgAppsRef.current) {
@@ -989,14 +997,19 @@ export const Apps = ({
           const bgTransX = mx * -18.0 * activeInfluence;
           const bgTransY = -my * -12.0 * activeInfluence;
 
-          bgAppsRef.current.style.transform = `translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
+          if (isMobilePhone) {
+            bgAppsRef.current.style.transform = `translateX(-50%) translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
+          } else {
+            bgAppsRef.current.style.transform = `translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
+          }
         }
       } else {
+        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
         if (textRef.current) {
-          textRef.current.style.transform = "translateY(0%)";
+          textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(0%)";
         }
         if (bgAppsRef.current) {
-          bgAppsRef.current.style.transform = "none";
+          bgAppsRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "none";
         }
       }
 
@@ -1623,6 +1636,7 @@ export const Apps = ({
         createPortal(
           <div
             ref={textRef}
+            className="apps-text-container"
             style={{
               maxWidth: "460px",
               color: "#ffffff",
@@ -1671,7 +1685,7 @@ export const Apps = ({
                     <h2
                       className={`heading-${appKey}`}
                       style={{
-                        fontSize: "clamp(2rem, 4vw, 3rem)",
+                        fontSize: "clamp(1.3rem, 4vw, 3rem)",
                         fontWeight: 800,
                         marginBottom: "1.5rem",
                         color: "#ffffff",
@@ -1899,7 +1913,7 @@ export const About = () => {
       <div className="container">
         <h2
           style={{
-            fontSize: "clamp(2rem, 6vw, 4.5rem)",
+            fontSize: "clamp(1.4rem, 6vw, 4.5rem)",
             lineHeight: 1.15,
             maxWidth: "1000px",
             fontWeight: 700,
@@ -2092,8 +2106,8 @@ export const Footer = () => {
                 );
               }
             }}
+            className="footer-hero-line"
             style={{
-              fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
               fontWeight: 900,
               letterSpacing: "-0.03em",
               textTransform: "uppercase",
@@ -2136,8 +2150,8 @@ export const Footer = () => {
                 );
               }
             }}
+            className="footer-hero-line"
             style={{
-              fontSize: "clamp(3.0rem, 7.8vw, 8.2rem)",
               fontWeight: 900,
               letterSpacing: "-0.03em",
               textTransform: "uppercase",
