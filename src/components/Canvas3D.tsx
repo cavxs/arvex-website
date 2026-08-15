@@ -256,8 +256,17 @@ const ParticleText = ({
       if (detail) {
         if (detail.active) {
           const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+          const initialY = isMobile ? 0.75 : (detail.yOffset || 0);
           teamXRef.current = isMobile ? 0 : -0.9;
-          teamYRef.current = detail.yOffset || 0;
+          teamYRef.current = initialY;
+          if (detail.scatterProgress !== undefined && detail.scatterProgress >= 0) {
+            teamScatterRef.current = detail.scatterProgress;
+            teamScatterTargetRef.current = detail.scatterProgress;
+          }
+          if (detail.opacity !== undefined) {
+            teamOpacityRef.current = detail.opacity;
+            teamOpacityTargetRef.current = detail.opacity;
+          }
         }
         setIsTeamMode(detail.active);
         isTeamModeRef.current = detail.active;
@@ -397,11 +406,15 @@ const ParticleText = ({
               type: "custom",
               generator: () => {
                 const pts: Point3D[] = [];
+                const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+                const widthRange = isMobile ? 6.5 : 7.5;
+                const heightRange = isMobile ? 1.3 : 0.6;
+                const baseCenterY = isMobile ? -1.65 : -1.35;
                 for (let i = 0; i < 3426; i++) {
                   pts.push({
-                    x: (Math.random() - 0.5) * 7.5,
-                    y: -1.35 + (Math.random() - 0.5) * 0.1,
-                    z: (Math.random() - 0.5) * 0.1,
+                    x: (Math.random() - 0.5) * widthRange,
+                    y: baseCenterY + (Math.random() - 0.5) * heightRange,
+                    z: (Math.random() - 0.5) * 0.3,
                   });
                 }
                 return pts;
@@ -522,7 +535,7 @@ const ParticleText = ({
     // Smooth lerping of team mode transforms
     const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
     
-    const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : 0) : 0;
+    const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : (isMobile ? (isTeamMode ? 0.75 : (footerContactActive ? 0.15 : -0.70)) : 0)) : 0;
     const targetX = inFooter ? 0 : ((isTeamMode) ? (isMobile ? 0 : -0.85) : -darkProgress * 6.0);
     const targetOpacity = (isTeamMode || inFooter) ? 0.95 : 0;
     const targetScatter = isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
@@ -539,16 +552,18 @@ const ParticleText = ({
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
 
-    // Snap position immediately when entering Team mode so particles don't lag from -6.0 off-screen left
-    if (isTeamMode && teamXRef.current < -2.5) {
+    // Snap position immediately when entering Team mode so particles don't lag from -6.0 off-screen left or bottom
+    if (isTeamMode && (teamXRef.current < -2.5 || Math.abs(teamYRef.current - targetY) > 0.4)) {
       teamXRef.current = targetX;
+      teamYRef.current = targetY;
     }
 
-    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, 0.15);
-    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, 0.15);
-    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, 0.15);
-    teamScatterRef.current = THREE.MathUtils.lerp(teamScatterRef.current, targetScatter, 0.1);
-    teamFooterColorRef.current = THREE.MathUtils.lerp(teamFooterColorRef.current, targetFooterColor, 0.08);
+    const lerpSpeed = isMobile ? 0.35 : 0.20;
+    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, lerpSpeed);
+    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, lerpSpeed);
+    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, lerpSpeed);
+    teamScatterRef.current = THREE.MathUtils.lerp(teamScatterRef.current, targetScatter, lerpSpeed);
+    teamFooterColorRef.current = THREE.MathUtils.lerp(teamFooterColorRef.current, targetFooterColor, 0.15);
 
     if (parentGroupRef.current && groupRef.current) {
       if (isTeamMode || inFooter || teamOpacityRef.current > 0.005) {
@@ -558,8 +573,8 @@ const ParticleText = ({
         parentGroupRef.current.rotation.x = -tmy * 0.18;
         const mobileScaleFactor = typeof window !== "undefined" ? Math.min(1.0, Math.max(0.18, (window.innerWidth / 900) * 0.40)) : 1.0;
         const targetScale = inFooter
-          ? 0.70 * (isMobile ? mobileScaleFactor : 1.0)
-          : (isTeamMode ? (isMobile ? 0.25 : 0.70) : 0.70);
+          ? (footerContactActive ? (isMobile ? 0.32 : 0.70) : (isMobile ? 0.62 : 0.70))
+          : (isTeamMode ? (isMobile ? 0.58 : 0.70) : 0.70);
         parentGroupRef.current.scale.setScalar(targetScale);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;

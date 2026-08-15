@@ -155,26 +155,52 @@ const getFlightsData = (width: number, height: number) => {
         return cachedFlightsData;
     }
     
-    const clusters = [
-        [
+    const isMobile = width < 768;
+
+    const clusters = isMobile
+      ? [
+          // West Cluster (Americas)
+          [
+            { cx: width * 0.18, cy: height * 0.38 },
+            { cx: width * 0.28, cy: height * 0.32 },
+            { cx: width * 0.34, cy: height * 0.44 },
+            { cx: width * 0.22, cy: height * 0.50 }
+          ],
+          // Central Cluster (Europe / MidEast / Africa)
+          [
+            { cx: width * 0.44, cy: height * 0.56 },
+            { cx: width * 0.58, cy: height * 0.52 },
+            { cx: width * 0.54, cy: height * 0.66 },
+            { cx: width * 0.40, cy: height * 0.62 }
+          ],
+          // East Cluster (Asia / Pacific)
+          [
+            { cx: width * 0.72, cy: height * 0.38 },
+            { cx: width * 0.85, cy: height * 0.32 },
+            { cx: width * 0.82, cy: height * 0.44 },
+            { cx: width * 0.68, cy: height * 0.50 }
+          ]
+        ]
+      : [
+          [
             { cx: width * 0.18, cy: height * 0.38 },
             { cx: width * 0.28, cy: height * 0.28 },
             { cx: width * 0.34, cy: height * 0.42 },
             { cx: width * 0.22, cy: height * 0.50 }
-        ],
-        [
+          ],
+          [
             { cx: width * 0.45, cy: height * 0.75 },
             { cx: width * 0.58, cy: height * 0.70 },
             { cx: width * 0.52, cy: height * 0.88 },
             { cx: width * 0.38, cy: height * 0.85 }
-        ],
-        [
+          ],
+          [
             { cx: width * 0.72, cy: height * 0.35 },
             { cx: width * 0.85, cy: height * 0.28 },
             { cx: width * 0.82, cy: height * 0.45 },
             { cx: width * 0.68, cy: height * 0.50 }
-        ]
-    ];
+          ]
+        ];
     
     const rawConns: any[] = [];
     const addIntraCluster = (cIdx: number, startP: number, endP: number) => {
@@ -295,6 +321,15 @@ const getTopAnimatedHUDMask = (
     const dy = y - cy;
     const dist = Math.hypot(dx, dy);
 
+    const isMobile = width < 768;
+    const textZoneH = isMobile ? 55 : 45;
+    const textZoneW = width * (isMobile ? 0.44 : 0.40);
+    const inTextZone = Math.abs(dy) < textZoneH && Math.abs(dx) < textZoneW;
+
+    if (inTextZone) {
+      return { isHUD: false, isAccent: false, colorType: "emerald" };
+    }
+
     // Dotted Crosshairs (Background structural lines)
     if (dist > 45 && dist < r * 1.15) {
        if (Math.abs(dx) <= 1.5 || Math.abs(dy) <= 1.5) {
@@ -386,6 +421,13 @@ const getTopAnimatedHUDMask = (
   } else if (stage === 2) {
     // ─── STAGE 2: FLIGHT & TRIP PLANNING - Circular Arc Flight Network ───
     const { clusters, arcs } = getFlightsData(width, height);
+    const isMobile = width < 768;
+
+    const coreR = isMobile ? 5 : 8;
+    const bodyR = isMobile ? 13 : 22;
+    const ringR = isMobile ? 16 : 26;
+    const pulseBaseR = isMobile ? 19 : 30;
+    const maxDist = isMobile ? 22 : 36;
     
     // Render airports (nodes / terminals)
     for (let c = 0; c < clusters.length; c++) {
@@ -396,22 +438,22 @@ const getTopAnimatedHUDMask = (
             const activeThresh = c === 0 ? 0.0 : c === 1 ? 0.20 : 0.45;
             const isActive = stageProgress >= activeThresh;
             
-            if (dist <= 36) {
+            if (dist <= maxDist) {
                 // Bright white center core
-                if (dist <= 8) {
+                if (dist <= coreR) {
                     return { isHUD: true, isAccent: isActive, colorType: isActive ? "bright" : "emerald" };
                 }
                 // Solid glowing cyan body fill across the entire terminal hub!
-                if (dist <= 22) {
+                if (dist <= bodyR) {
                     return { isHUD: true, isAccent: false, colorType: isActive ? "cyan" : "emerald" };
                 }
                 // Accent ring around the hub
-                if (Math.abs(dist - 26) <= 3) {
+                if (Math.abs(dist - ringR) <= (isMobile ? 2 : 3)) {
                     return { isHUD: true, isAccent: isActive, colorType: isActive ? "bright" : "emerald" };
                 }
                 // Outer dynamic pulse halo
-                const pulseR = 30 + Math.sin(time * 3 + c * 2 + i) * 3;
-                if (Math.abs(dist - pulseR) <= 2) {
+                const pulseR = pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 2 : 3);
+                if (Math.abs(dist - pulseR) <= (isMobile ? 1.5 : 2)) {
                     return { isHUD: true, isAccent: false, colorType: isActive ? "cyan" : "emerald" };
                 }
             }
@@ -428,7 +470,7 @@ const getTopAnimatedHUDMask = (
             const dyC = y - arc.cy;
             const dist = Math.hypot(dxC, dyC);
             
-            if (Math.abs(dist - arc.R) <= 6) {
+            if (Math.abs(dist - arc.R) <= (isMobile ? 4 : 6)) {
                 const theta = Math.atan2(dyC, dxC);
                 let cellDTheta = theta - arc.theta0;
                 while (cellDTheta > Math.PI) cellDTheta -= 2 * Math.PI;
@@ -662,11 +704,20 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     const initGrid = () => {
       const isMobile = width < 768;
-      const fontSize = isMobile ? 8 : 10;
-      const cellW = isMobile ? 7 : 9;
-      const cellH = isMobile ? 9 : 11;
+      const fontSize = isMobile ? 5 : 10;
+      const cellW = isMobile ? 4 : 9;
+      const cellH = isMobile ? 6 : 11;
 
       flyweightsRef.current = getGlyphFlyweights(fontSize);
+
+      // Helper function to split multi-word stage titles cleanly on mobile viewports
+      const getTitleLines = (title: string, isMobile: boolean): string[] => {
+        if (!isMobile) return [title];
+        if (title === "EMPLOYEE SCHEDULING") return ["EMPLOYEE", "SCHEDULING"];
+        if (title === "FLIGHT & TRIP PLANNING") return ["FLIGHT & TRIP", "PLANNING"];
+        if (title === "MARKET ANALYZER") return ["MARKET", "ANALYZER"];
+        return [title];
+      };
 
       // Build Mask Canvases for stage titles only
       const maskDatas: (Uint8ClampedArray | null)[] = STAGES_DATA.map((item, idx) => {
@@ -682,15 +733,33 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
         const fontStack = `'Inter', 'Outfit', 'Montserrat', 'Arial Black', system-ui, sans-serif`;
 
-        let algoFontSize = isMobile ? Math.floor(width * 0.11) : Math.floor(width * 0.085);
+        const lines = getTitleLines(item.title, isMobile);
+
+        let algoFontSize = isMobile
+          ? lines.length > 1 ? Math.floor(width * 0.115) : Math.floor(width * 0.13)
+          : Math.floor(width * 0.085);
+
         maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
 
-        const targetWidth = width * (isMobile ? 0.88 : 0.82);
-        const measured = maskCtx.measureText(item.title).width;
-        if (measured > 0) {
-          const scaleFactor = targetWidth / measured;
+        if ("letterSpacing" in maskCtx) {
+          (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
+        }
+
+        const targetWidth = width * (isMobile ? 0.90 : 0.82);
+
+        let maxMeasured = 0;
+        lines.forEach((l) => {
+          const w = maskCtx.measureText(l).width;
+          if (w > maxMeasured) maxMeasured = w;
+        });
+
+        if (maxMeasured > 0) {
+          const scaleFactor = targetWidth / maxMeasured;
           algoFontSize = Math.min(algoFontSize, Math.floor(algoFontSize * scaleFactor));
           maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
+          if ("letterSpacing" in maskCtx) {
+            (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
+          }
         }
 
         let titleY = height / 2;
@@ -699,16 +768,27 @@ export const MatrixBinaryCanvas: React.FC = () => {
         } else if (idx === 3) {
           titleY = height * 0.85; // Market Analyzer at bottom
         }
-        
-        maskCtx.fillText(item.title, width / 2, titleY);
+
+        if (lines.length === 1) {
+          maskCtx.fillText(lines[0], width / 2, titleY);
+        } else {
+          const lineHeight = algoFontSize * 1.18;
+          const startY = titleY - lineHeight / 2 + algoFontSize * 0.05;
+          maskCtx.fillText(lines[0], width / 2, startY);
+          maskCtx.fillText(lines[1], width / 2, startY + lineHeight);
+        }
+
+        if ("letterSpacing" in maskCtx) {
+          (maskCtx as any).letterSpacing = "0px";
+        }
 
         if (item.scrollText) {
-          const scrollFontSize = isMobile ? 54 : 96;
-          maskCtx.font = `900 ${scrollFontSize}px 'Inter', 'Outfit', 'Montserrat', system-ui, sans-serif`;
+          const scrollFontSize = isMobile ? Math.floor(width * 0.09) : 96;
+          maskCtx.font = `900 ${scrollFontSize}px ${fontStack}`;
           if ("letterSpacing" in maskCtx) {
-            (maskCtx as any).letterSpacing = "14px";
+            (maskCtx as any).letterSpacing = isMobile ? "5px" : "14px";
           }
-          const scrollY = height * (isMobile ? 0.82 : 0.84);
+          const scrollY = height * (isMobile ? 0.72 : 0.84);
           maskCtx.fillText(item.scrollText, width / 2, scrollY);
           if ("letterSpacing" in maskCtx) {
             (maskCtx as any).letterSpacing = "0px";
@@ -722,7 +802,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
         const data = maskDatas[maskIdx];
         if (!data || x < 0 || x >= width || y < 0 || y >= height) return false;
         const idx = (Math.floor(y) * width + Math.floor(x)) * 4;
-        return data[idx + 3] > 110;
+        return data[idx + 3] > (isMobile ? 75 : 110);
       };
 
       const cols = Math.ceil(width / cellW);
@@ -844,7 +924,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const centerX = width / 2;
       const centerY = height / 2;
       const algoFontSize = isMobile ? Math.floor(width * 0.12) : Math.floor(width * 0.095);
-      const halfTextW = (width * (isMobile ? 0.88 : 0.84)) / 2;
+      const halfTextW = (width * (isMobile ? 0.94 : 0.84)) / 2;
       const halfTextH = algoFontSize / 2;
       const maxTextDist = Math.max(height * 0.45, 260);
 

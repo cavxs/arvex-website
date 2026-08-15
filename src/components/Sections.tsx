@@ -1491,6 +1491,7 @@ export const Apps = ({
               }
             });
             
+            const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
             const zoomStart = 0.62;
             if (p >= zoomStart) {
               // exitP goes 0 -> 1 smoothly between 0.62 and 0.85 (in parallel with phone zoom)
@@ -1508,7 +1509,7 @@ export const Apps = ({
               if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
               if (textRef.current) {
                 textRef.current.style.opacity = "1";
-                textRef.current.style.transform = "translateY(-50%)";
+                textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(-50%)";
               }
 
               // 2. Subheader & heading chars slide down yPercent 0 -> 100
@@ -1564,7 +1565,7 @@ export const Apps = ({
               if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
               if (textRef.current) {
                 textRef.current.style.opacity = "1";
-                textRef.current.style.transform = "translateY(-50%)";
+                textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(-50%)";
               }
 
               const activeAppKey = renderedAppRef.current;
@@ -2170,6 +2171,7 @@ export const Footer = () => {
 
           {/* Click Indicator */}
           <div
+            className="footer-click-indicator"
             style={{
               marginTop: "clamp(1.5rem, 3vw, 2.5rem)",
               opacity: activated ? 0 : hovered ? 1 : 0.5,

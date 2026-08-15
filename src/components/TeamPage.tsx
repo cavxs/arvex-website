@@ -331,7 +331,7 @@ export default function TeamSection() {
           .founders-right-panel {
             right: 50% !important;
             top: auto !important;
-            bottom: 4rem !important;
+            bottom: 2.5rem !important;
             transform: translateX(50%) !important;
             max-width: 90vw !important;
             align-items: center !important;
