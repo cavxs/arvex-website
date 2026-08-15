@@ -147,8 +147,13 @@ export default function TeamSection() {
           // Bring 3D Canvas face dots container to top layer
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
+            canvasContainer.style.display = "block";
             canvasContainer.style.zIndex = "10";
           }
+
+          window.dispatchEvent(
+            new CustomEvent("particles-hidden", { detail: false }),
+          );
 
           window.dispatchEvent(
             new CustomEvent("dark-progress", { detail: 1.0 }),
@@ -171,8 +176,13 @@ export default function TeamSection() {
         onEnterBack: () => {
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
+            canvasContainer.style.display = "block";
             canvasContainer.style.zIndex = "10";
           }
+
+          window.dispatchEvent(
+            new CustomEvent("particles-hidden", { detail: false }),
+          );
 
           window.dispatchEvent(
             new CustomEvent("dark-progress", { detail: 1.0 }),

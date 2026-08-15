@@ -384,7 +384,7 @@ export default function Home() {
         )}
 
         {/* Page Sections */}
-        <div style={{ position: "relative" }}>
+        <div id="page-content" style={{ position: "relative" }}>
           <Hero bgWebsiteRef={bgWebsiteRef} />
           <Works bgWebsiteRef={bgWebsiteRef} />
           <Apps bgAppsRef={bgAppsRef} />

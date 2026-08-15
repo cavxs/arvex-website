@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
@@ -300,7 +301,11 @@ export const Hero = ({
 
 const GLYPHS = "!@#$%^&*()_+{}|:<>?-=[]\\;',./ABCDEFGH0123456789";
 
-const scrambleText = (element: HTMLElement, targetText: string, durationMs = 600) => {
+const scrambleText = (
+  element: HTMLElement,
+  targetText: string,
+  durationMs = 600,
+) => {
   const startTime = performance.now();
   const length = targetText.length;
   let animId: number;
@@ -370,12 +375,20 @@ export const Works = ({
 
       if (categoryRef.current) {
         if (cancelCatScramble.current) cancelCatScramble.current();
-        cancelCatScramble.current = scrambleText(categoryRef.current, category, 400);
+        cancelCatScramble.current = scrambleText(
+          categoryRef.current,
+          category,
+          400,
+        );
       }
 
       if (descriptionRef.current) {
         if (cancelDescScramble.current) cancelDescScramble.current();
-        cancelDescScramble.current = scrambleText(descriptionRef.current, description, 600);
+        cancelDescScramble.current = scrambleText(
+          descriptionRef.current,
+          description,
+          600,
+        );
       }
     };
 
@@ -395,9 +408,9 @@ export const Works = ({
 
     // Overwrite stale GSAP values and enforce correct React centering
     const validCards = cardsRef.current.filter(Boolean);
-    gsap.set(validCards, { 
-      transform: "translate(-50%, -50%)", 
-      clearProps: "opacity" 
+    gsap.set(validCards, {
+      transform: "translate(-50%, -50%)",
+      clearProps: "opacity",
     });
 
     const ctx = gsap.context(() => {
@@ -409,11 +422,13 @@ export const Works = ({
           scrub: true,
           pin: true,
           onUpdate: () => {
-            const windowCenter = typeof window !== "undefined" ? window.innerWidth / 2 : 400;
+            const windowCenter =
+              typeof window !== "undefined" ? window.innerWidth / 2 : 400;
             let closestIdx = -1;
             let minVal = 999999;
             // Wait threshold: Only change when the card is within 18vw of the center of the viewport
-            const threshold = typeof window !== "undefined" ? window.innerWidth * 0.18 : 200;
+            const threshold =
+              typeof window !== "undefined" ? window.innerWidth * 0.18 : 200;
 
             items.forEach((_, idx) => {
               const cardEl = cardsRef.current[idx];
@@ -435,60 +450,84 @@ export const Works = ({
             if (closestIdx !== activeCardRef.current) {
               activeCardRef.current = closestIdx;
               const item = closestIdx !== -1 ? items[closestIdx] : null;
-              window.dispatchEvent(new CustomEvent("active-website", { detail: item }));
+              window.dispatchEvent(
+                new CustomEvent("active-website", { detail: item }),
+              );
             }
-          }
+          },
         },
       });
 
       // Start position: Offscreen to the right (using window.innerWidth)
-      tl.set(horizontalRef.current, { x: () => typeof window !== "undefined" ? window.innerWidth : 1000 });
+      tl.set(horizontalRef.current, {
+        x: () => (typeof window !== "undefined" ? window.innerWidth : 1000),
+      });
 
       // 1. First card slides in from the right (0 to 0.25 of timeline)
-      tl.to(horizontalRef.current, {
-        x: 0,
-        ease: "power2.out",
-        duration: 0.25,
-      }, 0);
+      tl.to(
+        horizontalRef.current,
+        {
+          x: 0,
+          ease: "power2.out",
+          duration: 0.25,
+        },
+        0,
+      );
 
       // 2. Continuous Horizontal Scroll for the rest of the cards (0.25 to 1.0 of timeline)
-      tl.to(horizontalRef.current, {
-        x: () => {
-          if (!horizontalRef.current) return 0;
-          return -(horizontalRef.current.scrollWidth - window.innerWidth);
+      tl.to(
+        horizontalRef.current,
+        {
+          x: () => {
+            if (!horizontalRef.current) return 0;
+            return -(horizontalRef.current.scrollWidth - window.innerWidth);
+          },
+          ease: "none",
+          duration: 0.75,
         },
-        ease: "none",
-        duration: 0.75,
-      }, 0.25);
+        0.25,
+      );
 
       // 1.5 Transition to Dark Theme only when sliding out to Apps
       // This ensures the website section remains white/light, and only fades to dark when transitioning to Apps
       const slideOutStart = 1.0;
       const slideOutDuration = 0.35;
       const darkThemeObj = { progress: 0 };
-      tl.to(darkThemeObj, {
-        progress: 1,
-        ease: "power1.inOut",
-        duration: slideOutDuration,
-        onUpdate: () => {
-          window.dispatchEvent(new CustomEvent("dark-progress", { detail: darkThemeObj.progress }));
-          
-          if (darkThemeObj.progress > 0.2) {
-            document.documentElement.classList.add("dark-theme");
-          } else {
-            document.documentElement.classList.remove("dark-theme");
-          }
-        }
-      }, slideOutStart);
+      tl.to(
+        darkThemeObj,
+        {
+          progress: 1,
+          ease: "power1.inOut",
+          duration: slideOutDuration,
+          onUpdate: () => {
+            window.dispatchEvent(
+              new CustomEvent("dark-progress", {
+                detail: darkThemeObj.progress,
+              }),
+            );
+
+            if (darkThemeObj.progress > 0.2) {
+              document.documentElement.classList.add("dark-theme");
+            } else {
+              document.documentElement.classList.remove("dark-theme");
+            }
+          },
+        },
+        slideOutStart,
+      );
 
       // Slide the dark panel in from the right smoothly
       const darkSlider = document.querySelector(".dark-slider");
       if (darkSlider) {
-        tl.to(darkSlider, {
-          x: "0vw",
-          ease: "power2.inOut",
-          duration: slideOutDuration,
-        }, slideOutStart);
+        tl.to(
+          darkSlider,
+          {
+            x: "0vw",
+            ease: "power2.inOut",
+            duration: slideOutDuration,
+          },
+          slideOutStart,
+        );
       }
 
       // Delayed watermark entrance during the scroll transition
@@ -499,7 +538,7 @@ export const Works = ({
           watermarkChars,
           { yPercent: 100 },
           { yPercent: 0, ease: "power2.out", duration: 0.4, stagger: 0.06 },
-          slideOutStart + 0.45
+          slideOutStart + 0.45,
         );
       }
 
@@ -507,49 +546,68 @@ export const Works = ({
       // Since canvas-container is transparent, this reveals the white body background with fluid simulation on top
       const whiteBg = document.getElementById("white-bg-window");
       if (whiteBg) {
-        tl.to(whiteBg, {
-          opacity: 0,
-          ease: "power2.inOut",
-          duration: 0.25,
-        }, 0);
-        
+        tl.to(
+          whiteBg,
+          {
+            opacity: 0,
+            ease: "power2.inOut",
+            duration: 0.25,
+          },
+          0,
+        );
+
         // Instantly move it off-screen at the end of the fade so pointer events and Algorithms work normally
-        tl.set(whiteBg, {
-          x: "-100vw",
-          opacity: 1,
-        }, 0.25);
+        tl.set(
+          whiteBg,
+          {
+            x: "-100vw",
+            opacity: 1,
+          },
+          0.25,
+        );
       }
 
       // Slide-out phase: From 1.0 to 1.35 in the timeline
-      
+
       // 0. Fade out the category/description text container smoothly
       if (descContainerRef.current) {
-        tl.to(descContainerRef.current, {
-          opacity: 0,
-          ease: "power2.out",
-          duration: 0.2,
-        }, slideOutStart);
+        tl.to(
+          descContainerRef.current,
+          {
+            opacity: 0,
+            ease: "power2.out",
+            duration: 0.2,
+          },
+          slideOutStart,
+        );
       }
 
       // 1. Slide the website window (horizontalRef) to the left completely off-screen with smooth speed
-      tl.to(horizontalRef.current, {
-        x: () => {
-          if (!horizontalRef.current) return 0;
-          return -(horizontalRef.current.scrollWidth + window.innerWidth);
+      tl.to(
+        horizontalRef.current,
+        {
+          x: () => {
+            if (!horizontalRef.current) return 0;
+            return -(horizontalRef.current.scrollWidth + window.innerWidth);
+          },
+          ease: "power1.inOut",
+          duration: slideOutDuration,
         },
-        ease: "power1.inOut",
-        duration: slideOutDuration,
-      }, slideOutStart);
+        slideOutStart,
+      );
 
       // 3. Slide the website watermark (bgWebsiteRef) to the left with smooth speed
       if (bgWebsiteRef.current) {
-        tl.to(bgWebsiteRef.current, {
-          x: "-100vw",
-          ease: "power1.inOut",
-          duration: slideOutDuration,
-        }, slideOutStart);
+        tl.to(
+          bgWebsiteRef.current,
+          {
+            x: "-100vw",
+            ease: "power1.inOut",
+            duration: slideOutDuration,
+          },
+          slideOutStart,
+        );
       }
-
     }, containerRef);
 
     return () => {
@@ -625,13 +683,26 @@ export const Works = ({
                 }}
               >
                 {/* Website Image Container - empty & transparent to reveal WebGL plane behind it */}
-                <div 
-                  style={{ flex: 1, position: "relative", overflow: "hidden", cursor: "pointer" }}
+                <div
+                  style={{
+                    flex: 1,
+                    position: "relative",
+                    overflow: "hidden",
+                    cursor: "pointer",
+                  }}
                   onMouseEnter={() => {
-                    window.dispatchEvent(new CustomEvent("card-hover", { detail: { index: idx, hovered: true } }));
+                    window.dispatchEvent(
+                      new CustomEvent("card-hover", {
+                        detail: { index: idx, hovered: true },
+                      }),
+                    );
                   }}
                   onMouseLeave={() => {
-                    window.dispatchEvent(new CustomEvent("card-hover", { detail: { index: idx, hovered: false } }));
+                    window.dispatchEvent(
+                      new CustomEvent("card-hover", {
+                        detail: { index: idx, hovered: false },
+                      }),
+                    );
                   }}
                 />
               </div>
@@ -684,7 +755,10 @@ export const Works = ({
 const splitTextIntoLetters = (text: string) => {
   return text.split(" ").map((word, wordIdx, wordsArray) => {
     return (
-      <span key={wordIdx} style={{ display: "inline-block", whiteSpace: "nowrap" }}>
+      <span
+        key={wordIdx}
+        style={{ display: "inline-block", whiteSpace: "nowrap" }}
+      >
         {word.split("").map((char, charIdx) => (
           <span
             key={charIdx}
@@ -716,7 +790,10 @@ const splitTextIntoLetters = (text: string) => {
 const splitTextIntoGlitchChars = (text: string) => {
   return text.split(" ").map((word, wordIdx, wordsArray) => {
     return (
-      <span key={wordIdx} style={{ display: "inline-block", whiteSpace: "nowrap" }}>
+      <span
+        key={wordIdx}
+        style={{ display: "inline-block", whiteSpace: "nowrap" }}
+      >
         {word.split("").map((char, charIdx) => (
           <span
             key={charIdx}
@@ -737,27 +814,88 @@ const splitTextIntoGlitchChars = (text: string) => {
   });
 };
 
-const APP_CONTENT = {
+const APP_CONTENT: Record<
+  string,
+  { subheader: string; heading: string; paragraph: string }
+> = {
   home: {
     subheader: "02 / MOBILE SYSTEMS",
     heading: "Next-Gen Apps",
-    paragraph: "We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts."
+    paragraph:
+      "We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts.",
   },
   aether: {
     subheader: "02 / AUDIO CONTROL",
     heading: "Aether Engine",
-    paragraph: "Native iOS spatial controls and real-time audio interface. Connects seamlessly with external studio systems to map frequency nodes in full 3D spatial space."
+    paragraph:
+      "Native iOS spatial controls and real-time audio interface. Connects seamlessly with external studio systems to map frequency nodes in full 3D spatial space.",
   },
   neural: {
     subheader: "02 / AI SYSTEM",
     heading: "Neural Core",
-    paragraph: "Interactive AI graph visualization and model processing dashboard. Displays active tensor flows and nodes with real-time hardware status indicators."
+    paragraph:
+      "Interactive AI graph visualization and model processing dashboard. Displays active tensor flows and nodes with real-time hardware status indicators.",
   },
   vortex: {
     subheader: "02 / SECURE PAY",
     heading: "Vortex Wallet",
-    paragraph: "Secure 3D transactional wallet and decentralized asset tracker. Implements high-speed biometric confirmations and layered cryptographic validations."
-  }
+    paragraph:
+      "Secure 3D transactional wallet and decentralized asset tracker. Implements high-speed biometric confirmations and layered cryptographic validations.",
+  },
+  weather: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  camera: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  wallpaper: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  browser: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  music: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  phone: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  messages: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  notes: {
+    subheader: "02 / EASTER EGG APP",
+    heading: "Custom App",
+    paragraph:
+      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+  },
+  explore: {
+    subheader: "04 / INTERACTIVE OS",
+    heading: "Explore Arvex OS",
+    paragraph:
+      "Your turn. Click around, discover the hidden easter eggs, and try taking a picture with the Camera app before we dive deeper into the core algorithms.",
+  },
 };
 
 export const Apps = ({
@@ -774,8 +912,8 @@ export const Apps = ({
     setMounted(true);
   }, []);
 
-  const [currentApp, setCurrentApp] = useState<"home" | "aether" | "neural" | "vortex">("home");
-  const [renderedApp, setRenderedApp] = useState<"home" | "aether" | "neural" | "vortex">("home");
+  const [currentApp, setCurrentApp] = useState<string>("home");
+  const [renderedApp, setRenderedApp] = useState<string>("home");
   const isPinnedRef = useRef(false);
   const entranceTriggeredRef = useRef(false);
   const [appsProgress, setAppsProgress] = useState(0);
@@ -813,8 +951,16 @@ export const Apps = ({
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
     const animateTextMouse = () => {
-      mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.05);
-      mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.05);
+      mouseRef.current.x = lerp(
+        mouseRef.current.x,
+        mouseRef.current.targetX,
+        0.05,
+      );
+      mouseRef.current.y = lerp(
+        mouseRef.current.y,
+        mouseRef.current.targetY,
+        0.05,
+      );
 
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
@@ -822,7 +968,10 @@ export const Apps = ({
 
       // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone (p >= 0.62)
       const isZooming = p >= 0.62;
-      const activeInfluence = ((isPinnedRef.current || entranceTriggeredRef.current) && !isZooming) ? 1.0 : 0;
+      const activeInfluence =
+        (isPinnedRef.current || entranceTriggeredRef.current) && !isZooming
+          ? 1.0
+          : 0;
 
       if (activeInfluence > 0.01) {
         const textRotY = mx * 8.0 * activeInfluence;
@@ -831,7 +980,7 @@ export const Apps = ({
         const textTransY = -my * 8.0 * activeInfluence;
 
         if (textRef.current) {
-          textRef.current.style.transform = `translateY(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+          textRef.current.style.transform = `translateY(0%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
         }
 
         if (bgAppsRef.current) {
@@ -844,7 +993,7 @@ export const Apps = ({
         }
       } else {
         if (textRef.current) {
-          textRef.current.style.transform = "translateY(-50%)";
+          textRef.current.style.transform = "translateY(0%)";
         }
         if (bgAppsRef.current) {
           bgAppsRef.current.style.transform = "none";
@@ -871,7 +1020,7 @@ export const Apps = ({
 
       const p = (e as CustomEvent).detail;
       const threshold = 0.98; // Trigger right before the dark transition completely finishes (phone is fully settled)
-      
+
       if (p >= threshold && !entranceTriggeredRef.current) {
         entranceTriggeredRef.current = true;
         playEntrance(renderedAppRef.current);
@@ -881,20 +1030,38 @@ export const Apps = ({
       }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
-    return () => window.removeEventListener("dark-progress", handleDarkProgress);
+    return () =>
+      window.removeEventListener("dark-progress", handleDarkProgress);
   }, []);
 
   const playEntrance = (appName: string) => {
     entranceTriggeredRef.current = true;
-    const subHeaderChars = document.querySelectorAll(`.subheader-${appName} .char-inner`);
-    const headingChars = document.querySelectorAll(`.heading-${appName} .char-inner`);
-    const paragraphChars = document.querySelectorAll(`.paragraph-${appName} .char-glitch`);
+    const subHeaderChars = document.querySelectorAll(
+      `.subheader-${appName} .char-inner`,
+    );
+    const headingChars = document.querySelectorAll(
+      `.heading-${appName} .char-inner`,
+    );
+    const paragraphChars = document.querySelectorAll(
+      `.paragraph-${appName} .char-glitch`,
+    );
     const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-title .char-inner",
+    );
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-desc .char-inner",
+    );
 
     // Kill any active tweens on the elements before starting entrance animation
-    gsap.killTweensOf([subHeaderChars, headingChars, paragraphChars, appCards, cardTitles, cardDescs]);
+    gsap.killTweensOf([
+      subHeaderChars,
+      headingChars,
+      paragraphChars,
+      appCards,
+      cardTitles,
+      cardDescs,
+    ]);
     if (textRef.current) gsap.killTweensOf(textRef.current);
 
     // Ensure the main container is visible
@@ -911,37 +1078,89 @@ export const Apps = ({
 
     // Animate text in
     if (subHeaderChars.length > 0) {
-      tl.fromTo(subHeaderChars, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 }, 0);
+      tl.fromTo(
+        subHeaderChars,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 },
+        0,
+      );
     }
     if (headingChars.length > 0) {
-      tl.fromTo(headingChars, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 }, 0.02);
+      tl.fromTo(
+        headingChars,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 },
+        0.02,
+      );
     }
     if (paragraphChars.length > 0) {
-      tl.fromTo(paragraphChars, { opacity: 0 }, { opacity: 1, ease: "power1.inOut", duration: 0.25, stagger: { each: 0.001, from: "random" } }, 0.05);
+      tl.fromTo(
+        paragraphChars,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          ease: "power1.inOut",
+          duration: 0.25,
+          stagger: { each: 0.001, from: "random" },
+        },
+        0.05,
+      );
     }
 
     // Animate cards in
     if (appCards && appCards.length > 0) {
-      tl.fromTo(appCards, { opacity: 0 }, { opacity: 1, ease: "power2.out", duration: 0.3 }, 0.08);
+      tl.fromTo(
+        appCards,
+        { opacity: 0 },
+        { opacity: 1, ease: "power2.out", duration: 0.3 },
+        0.08,
+      );
     }
     if (cardTitles && cardTitles.length > 0) {
-      tl.fromTo(cardTitles, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.003 }, 0.1);
+      tl.fromTo(
+        cardTitles,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.003 },
+        0.1,
+      );
     }
     if (cardDescs && cardDescs.length > 0) {
-      tl.fromTo(cardDescs, { yPercent: 100 }, { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.002 }, 0.12);
+      tl.fromTo(
+        cardDescs,
+        { yPercent: 100 },
+        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.002 },
+        0.12,
+      );
     }
   };
 
   const resetAll = () => {
     entranceTriggeredRef.current = false;
-    const allSubHeaderChars = document.querySelectorAll(`[class^="subheader-"] .char-inner`);
-    const allHeadingChars = document.querySelectorAll(`[class^="heading-"] .char-inner`);
-    const allParagraphChars = document.querySelectorAll(`[class^="paragraph-"] .char-glitch`);
+    const allSubHeaderChars = document.querySelectorAll(
+      `[class^="subheader-"] .char-inner`,
+    );
+    const allHeadingChars = document.querySelectorAll(
+      `[class^="heading-"] .char-inner`,
+    );
+    const allParagraphChars = document.querySelectorAll(
+      `[class^="paragraph-"] .char-glitch`,
+    );
     const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-title .char-inner",
+    );
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-desc .char-inner",
+    );
 
-    gsap.killTweensOf([allSubHeaderChars, allHeadingChars, allParagraphChars, appCards, cardTitles, cardDescs]);
+    gsap.killTweensOf([
+      allSubHeaderChars,
+      allHeadingChars,
+      allParagraphChars,
+      appCards,
+      cardTitles,
+      cardDescs,
+    ]);
     if (textRef.current) gsap.killTweensOf(textRef.current);
 
     gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
@@ -955,50 +1174,96 @@ export const Apps = ({
   };
 
   const fadeOutEntrance = (appName: string, callback?: () => void) => {
-    const subHeaderChars = document.querySelectorAll(`.subheader-${appName} .char-inner`);
-    const headingChars = document.querySelectorAll(`.heading-${appName} .char-inner`);
-    const paragraphChars = document.querySelectorAll(`.paragraph-${appName} .char-glitch`);
+    const subHeaderChars = document.querySelectorAll(
+      `.subheader-${appName} .char-inner`,
+    );
+    const headingChars = document.querySelectorAll(
+      `.heading-${appName} .char-inner`,
+    );
+    const paragraphChars = document.querySelectorAll(
+      `.paragraph-${appName} .char-glitch`,
+    );
     const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+    const cardTitles = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-title .char-inner",
+    );
+    const cardDescs = cardsContainerRef.current?.querySelectorAll(
+      ".app-card-desc .char-inner",
+    );
 
     // Kill any active tweens on the elements before starting exit animation
-    gsap.killTweensOf([subHeaderChars, headingChars, paragraphChars, appCards, cardTitles, cardDescs]);
+    gsap.killTweensOf([
+      subHeaderChars,
+      headingChars,
+      paragraphChars,
+      appCards,
+      cardTitles,
+      cardDescs,
+    ]);
     if (textRef.current) gsap.killTweensOf(textRef.current);
 
     const tl = gsap.timeline({
-      onComplete: callback
+      onComplete: callback,
     });
 
     // Fade out the main container smoothly along with children
     if (textRef.current) {
-      tl.to(textRef.current, { opacity: 0, ease: "power2.inOut", duration: 0.25 }, 0);
+      tl.to(
+        textRef.current,
+        { opacity: 0, ease: "power2.inOut", duration: 0.25 },
+        0,
+      );
     }
 
     if (subHeaderChars.length > 0) {
-      tl.to(subHeaderChars, { yPercent: 100, ease: "power2.in", duration: 0.15 }, 0);
+      tl.to(
+        subHeaderChars,
+        { yPercent: 100, ease: "power2.in", duration: 0.15 },
+        0,
+      );
     }
     if (headingChars.length > 0) {
-      tl.to(headingChars, { yPercent: 100, ease: "power2.in", duration: 0.18 }, 0.02);
+      tl.to(
+        headingChars,
+        { yPercent: 100, ease: "power2.in", duration: 0.18 },
+        0.02,
+      );
     }
     if (paragraphChars.length > 0) {
-      tl.to(paragraphChars, { opacity: 0, ease: "power1.in", duration: 0.15, stagger: { each: 0.001, from: "random" } }, 0.02);
+      tl.to(
+        paragraphChars,
+        {
+          opacity: 0,
+          ease: "power1.in",
+          duration: 0.15,
+          stagger: { each: 0.001, from: "random" },
+        },
+        0.02,
+      );
     }
     if (appCards && appCards.length > 0) {
       tl.to(appCards, { opacity: 0, ease: "power2.in", duration: 0.2 }, 0);
     }
     if (cardTitles && cardTitles.length > 0) {
-      tl.to(cardTitles, { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 }, 0.02);
+      tl.to(
+        cardTitles,
+        { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 },
+        0.02,
+      );
     }
     if (cardDescs && cardDescs.length > 0) {
-      tl.to(cardDescs, { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 }, 0.02);
+      tl.to(
+        cardDescs,
+        { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 },
+        0.02,
+      );
     }
   };
 
   // 1. Listen for active app change event from Canvas3D
   useEffect(() => {
     const handleAppChange = (e: Event) => {
-      const app = (e as CustomEvent).detail as "home" | "aether" | "neural" | "vortex";
+      const app = (e as CustomEvent).detail as string;
       // Ignore transition back to "home" state during the zoom phase (progress >= 0.75)
       // to prevent "Next-Gen Apps" text from displaying on the right panel
       if (progressRef.current < 0.75) {
@@ -1006,16 +1271,23 @@ export const Apps = ({
       }
     };
     window.addEventListener("active-app-change", handleAppChange);
-    return () => window.removeEventListener("active-app-change", handleAppChange);
+    return () =>
+      window.removeEventListener("active-app-change", handleAppChange);
   }, []);
 
   // 2. Play transition exit animation when app changes
   useEffect(() => {
     if (currentApp === renderedApp) return;
 
-    const oldSubHeaderChars = document.querySelectorAll(`.subheader-${renderedApp} .char-inner`);
-    const oldHeadingChars = document.querySelectorAll(`.heading-${renderedApp} .char-inner`);
-    const oldParagraphChars = document.querySelectorAll(`.paragraph-${renderedApp} .char-glitch`);
+    const oldSubHeaderChars = document.querySelectorAll(
+      `.subheader-${renderedApp} .char-inner`,
+    );
+    const oldHeadingChars = document.querySelectorAll(
+      `.heading-${renderedApp} .char-inner`,
+    );
+    const oldParagraphChars = document.querySelectorAll(
+      `.paragraph-${renderedApp} .char-glitch`,
+    );
 
     // Kill active tweens of these characters to prevent overlap clashes
     gsap.killTweensOf([oldSubHeaderChars, oldHeadingChars, oldParagraphChars]);
@@ -1023,25 +1295,48 @@ export const Apps = ({
     const tl = gsap.timeline({
       onComplete: () => {
         setRenderedApp(currentApp);
-      }
+      },
     });
 
     if (oldSubHeaderChars.length > 0) {
-      tl.to(oldSubHeaderChars, { yPercent: 100, ease: "power2.in", duration: 0.12 }, 0);
+      tl.to(
+        oldSubHeaderChars,
+        { yPercent: 100, ease: "power2.in", duration: 0.12 },
+        0,
+      );
     }
     if (oldHeadingChars.length > 0) {
-      tl.to(oldHeadingChars, { yPercent: 100, ease: "power2.in", duration: 0.15 }, 0.02);
+      tl.to(
+        oldHeadingChars,
+        { yPercent: 100, ease: "power2.in", duration: 0.15 },
+        0.02,
+      );
     }
     if (oldParagraphChars.length > 0) {
-      tl.to(oldParagraphChars, { opacity: 0, ease: "power1.in", duration: 0.15, stagger: { each: 0.001, from: "random" } }, 0.02);
+      tl.to(
+        oldParagraphChars,
+        {
+          opacity: 0,
+          ease: "power1.in",
+          duration: 0.15,
+          stagger: { each: 0.001, from: "random" },
+        },
+        0.02,
+      );
     }
   }, [currentApp, renderedApp]);
 
   // 3. Play transition enter animation when rendered app changes
   useEffect(() => {
-    const newSubHeaderChars = document.querySelectorAll(`.subheader-${renderedApp} .char-inner`);
-    const newHeadingChars = document.querySelectorAll(`.heading-${renderedApp} .char-inner`);
-    const newParagraphChars = document.querySelectorAll(`.paragraph-${renderedApp} .char-glitch`);
+    const newSubHeaderChars = document.querySelectorAll(
+      `.subheader-${renderedApp} .char-inner`,
+    );
+    const newHeadingChars = document.querySelectorAll(
+      `.heading-${renderedApp} .char-inner`,
+    );
+    const newParagraphChars = document.querySelectorAll(
+      `.paragraph-${renderedApp} .char-glitch`,
+    );
 
     // Kill active tweens of these characters to prevent overlap clashes
     gsap.killTweensOf([newSubHeaderChars, newHeadingChars, newParagraphChars]);
@@ -1056,7 +1351,7 @@ export const Apps = ({
         newSubHeaderChars,
         { yPercent: 100 },
         { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 },
-        0.0
+        0.0,
       );
     }
 
@@ -1065,7 +1360,7 @@ export const Apps = ({
         newHeadingChars,
         { yPercent: 100 },
         { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 },
-        0.02
+        0.02,
       );
     }
 
@@ -1079,10 +1374,10 @@ export const Apps = ({
           duration: 0.25,
           stagger: {
             each: 0.001,
-            from: "random"
-          }
+            from: "random",
+          },
         },
-        0.05
+        0.05,
       );
     }
   }, [renderedApp]);
@@ -1094,12 +1389,22 @@ export const Apps = ({
 
     const ctx = gsap.context(() => {
       // Set initial states for clean page mount (all apps' texts and cards)
-      const allSubHeaderChars = document.querySelectorAll(`[class^="subheader-"] .char-inner`);
-      const allHeadingChars = document.querySelectorAll(`[class^="heading-"] .char-inner`);
-      const allParagraphChars = document.querySelectorAll(`[class^="paragraph-"] .char-glitch`);
+      const allSubHeaderChars = document.querySelectorAll(
+        `[class^="subheader-"] .char-inner`,
+      );
+      const allHeadingChars = document.querySelectorAll(
+        `[class^="heading-"] .char-inner`,
+      );
+      const allParagraphChars = document.querySelectorAll(
+        `[class^="paragraph-"] .char-glitch`,
+      );
       const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-      const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-      const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
+      const cardTitles = cardsContainerRef.current?.querySelectorAll(
+        ".app-card-title .char-inner",
+      );
+      const cardDescs = cardsContainerRef.current?.querySelectorAll(
+        ".app-card-desc .char-inner",
+      );
 
       gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
       gsap.set(allParagraphChars, { opacity: 0 });
@@ -1117,16 +1422,36 @@ export const Apps = ({
           pin: true,
           onToggle: (self) => {
             isPinnedRef.current = self.isActive;
+            window.dispatchEvent(
+              new CustomEvent("apps-visibility", { detail: self.isActive })
+            );
+            if (textRef.current) {
+              textRef.current.style.display = self.isActive ? "block" : "none";
+            }
             if (self.isActive && !entranceTriggeredRef.current) {
               playEntrance(renderedAppRef.current);
             }
           },
           onLeave: () => {
             fadeOutEntrance(renderedAppRef.current, resetAll);
+            if (bgAppsRef.current) {
+              gsap.to(bgAppsRef.current, { 
+                opacity: 0, 
+                duration: 0.2,
+                onComplete: () => {
+                  if (bgAppsRef.current) bgAppsRef.current.style.display = "none";
+                }
+              });
+            }
           },
           onEnterBack: () => {
             if (!entranceTriggeredRef.current) {
               playEntrance(renderedAppRef.current);
+            }
+            if (bgAppsRef.current) {
+              gsap.killTweensOf(bgAppsRef.current);
+              bgAppsRef.current.style.display = "flex";
+              gsap.to(bgAppsRef.current, { opacity: 0.85, duration: 0.2 });
             }
           },
           onUpdate: (self) => {
@@ -1261,16 +1586,22 @@ export const Apps = ({
 
       // Broadcast apps-progress
       const appsProgressObj = { progress: 0 };
-      tl.to(appsProgressObj, {
-        progress: 1,
-        ease: "none",
-        duration: 1.0,
-        onUpdate: () => {
-          window.dispatchEvent(
-            new CustomEvent("apps-progress", { detail: appsProgressObj.progress })
-          );
+      tl.to(
+        appsProgressObj,
+        {
+          progress: 1,
+          ease: "none",
+          duration: 1.0,
+          onUpdate: () => {
+            window.dispatchEvent(
+              new CustomEvent("apps-progress", {
+                detail: appsProgressObj.progress,
+              }),
+            );
+          },
         },
-      }, 0);
+        0,
+      );
     }, containerRef);
 
     return () => ctx.revert();
@@ -1288,195 +1619,262 @@ export const Apps = ({
         backgroundColor: "transparent",
       }}
     >
-      {mounted && createPortal(
-        <div
-          ref={textRef}
-          style={{
-            maxWidth: "460px",
-            color: "#ffffff",
-            position: "fixed",
-            right: "18vw",
-            top: "59%",
-            transform: "translateY(-50%)",
-            zIndex: 2,
-            pointerEvents: "none",
-            opacity: 0,
-          }}
-        >
-          {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map((appKey) => {
-            const content = APP_CONTENT[appKey];
-            const isActive = renderedApp === appKey;
-
-            return (
-              <div
-                key={appKey}
-                id={`content-${appKey}`}
-                style={{
-                  position: appKey === "home" ? "relative" : "absolute",
-                  top: appKey === "home" ? "auto" : 0,
-                  left: appKey === "home" ? "auto" : 0,
-                  width: "100%",
-                  opacity: isActive ? 1 : 0,
-                  pointerEvents: isActive ? "auto" : "none",
-                  transition: "opacity 0.3s ease",
-                }}
-              >
-                <span
-                  className={`subheader-${appKey}`}
-                  style={{
-                    fontSize: "0.75rem",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.25em",
-                    color: "var(--text-muted, #94a3b8)",
-                    display: "block",
-                    marginBottom: "1rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  {splitTextIntoLetters(content.subheader)}
-                </span>
-                <h2
-                  className={`heading-${appKey}`}
-                  style={{
-                    fontSize: "clamp(2rem, 4vw, 3rem)",
-                    fontWeight: 800,
-                    marginBottom: "1.5rem",
-                    color: "#ffffff",
-                    WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
-                    letterSpacing: "-0.02em",
-                    lineHeight: 1.1,
-                  }}
-                >
-                  {splitTextIntoLetters(content.heading)}
-                </h2>
-                <p
-                  className={`paragraph-${appKey}`}
-                  style={{
-                    fontSize: "0.95rem",
-                    color: "#94a3b8",
-                    WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
-                    lineHeight: 1.7,
-                    marginBottom: "2rem",
-                  }}
-                >
-                  {splitTextIntoGlitchChars(content.paragraph)}
-                </p>
-              </div>
-            );
-          })}
-
+      {mounted &&
+        createPortal(
           <div
-            ref={cardsContainerRef}
+            ref={textRef}
             style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "1.25rem",
-              pointerEvents: "auto",
-              WebkitMaskImage:
-                "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+              maxWidth: "460px",
+              color: "#ffffff",
+              position: "fixed",
+              right: "18vw",
+              top: "41vh",
+              transform: "translateY(0%)",
+              zIndex: 2,
+              pointerEvents: "none",
+              opacity: 0,
             }}
           >
-            {[
-              {
-                id: "aether",
-                name: "AETHER APP",
-                desc: "Native iOS spatial controls & real-time interface",
-                start: 0.10,
-                end: 0.28,
-              },
-              {
-                id: "neural",
-                name: "NEURAL MOBILE",
-                desc: "Interactive AI graph nodes & visualization",
-                start: 0.28,
-                end: 0.46,
-              },
-              {
-                id: "vortex",
-                name: "VORTEX PAY",
-                desc: "Secure 3D transactional wallet & dashboard",
-                start: 0.46,
-                end: 0.62,
-              },
-            ].map((app, idx) => {
-              const isActive = renderedApp === app.id;
-              const isAnyActive = renderedApp !== "home";
-              const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
+            {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map(
+              (appKey) => {
+                const content = APP_CONTENT[appKey];
+                const isActive = renderedApp === appKey;
 
-              // Compute per-app scroll progress (0.0 to 1.0)
-              const rawAppP = (appsProgress - app.start) / (app.end - app.start);
-              const appP = Math.max(0, Math.min(1, rawAppP));
-              const fillHeightPercentage = (appP * 100).toFixed(1);
-
-              return (
-                <div
-                  key={idx}
-                  className="app-card"
-                  style={{
-                    position: "relative",
-                    paddingLeft: "1.25rem",
-                    transition: "opacity 0.4s ease",
-                    opacity: opacity,
-                  }}
-                >
-                  {/* Vertical Scroll Progress Line Indicator */}
+                return (
                   <div
+                    key={appKey}
+                    id={`content-${appKey}`}
                     style={{
-                      position: "absolute",
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: "2px",
-                      borderRadius: "1px",
-                      background: "rgba(255, 255, 255, 0.15)",
-                      overflow: "hidden",
+                      position: appKey === "home" ? "relative" : "absolute",
+                      top: appKey === "home" ? "auto" : 0,
+                      left: appKey === "home" ? "auto" : 0,
+                      width: "100%",
+                      opacity: isActive ? 1 : 0,
+                      pointerEvents: isActive ? "auto" : "none",
+                      transition: "opacity 0.3s ease",
                     }}
                   >
+                    <span
+                      className={`subheader-${appKey}`}
+                      style={{
+                        fontSize: "0.75rem",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.25em",
+                        color: "var(--text-muted, #94a3b8)",
+                        display: "block",
+                        marginBottom: "1rem",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {splitTextIntoLetters(content.subheader)}
+                    </span>
+                    <h2
+                      className={`heading-${appKey}`}
+                      style={{
+                        fontSize: "clamp(2rem, 4vw, 3rem)",
+                        fontWeight: 800,
+                        marginBottom: "1.5rem",
+                        color: "#ffffff",
+                        WebkitMaskImage:
+                          "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+                        letterSpacing: "-0.02em",
+                        lineHeight: 1.1,
+                      }}
+                    >
+                      {splitTextIntoLetters(content.heading)}
+                    </h2>
+                    <p
+                      className={`paragraph-${appKey}`}
+                      style={{
+                        fontSize: "0.95rem",
+                        color: "#94a3b8",
+                        WebkitMaskImage:
+                          "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+                        lineHeight: 1.7,
+                        marginBottom: "2rem",
+                      }}
+                    >
+                      {splitTextIntoGlitchChars(content.paragraph)}
+                    </p>
+                  </div>
+                );
+              },
+            )}
+
+            <div
+              ref={cardsContainerRef}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "1.25rem",
+                pointerEvents: "auto",
+                WebkitMaskImage:
+                  "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+              }}
+            >
+              {[
+                {
+                  id: "aether",
+                  name: "AETHER APP",
+                  desc: "Native iOS spatial controls & real-time interface",
+                  start: 0.1,
+                  end: 0.28,
+                },
+                {
+                  id: "neural",
+                  name: "NEURAL MOBILE",
+                  desc: "Interactive AI graph nodes & visualization",
+                  start: 0.28,
+                  end: 0.46,
+                },
+                {
+                  id: "vortex",
+                  name: "VORTEX PAY",
+                  desc: "Secure 3D transactional wallet & dashboard",
+                  start: 0.46,
+                  end: 0.64,
+                },
+                {
+                  id: "explore",
+                  name: "INTERACTIVE MODE",
+                  desc: "Explore Arvex OS freely before moving on",
+                  start: 0.64,
+                  end: 0.82,
+                },
+              ].map((app, idx) => {
+                const isActive = renderedApp === app.id;
+                const isAnyActive = renderedApp !== "home";
+                const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
+
+                // Compute per-app scroll progress (0.0 to 1.0)
+                const rawAppP =
+                  (appsProgress - app.start) / (app.end - app.start);
+                const appP = Math.max(0, Math.min(1, rawAppP));
+                const fillHeightPercentage = (appP * 100).toFixed(1);
+
+                return (
+                  <div
+                    key={idx}
+                    className="app-card"
+                    style={{
+                      position: "relative",
+                      paddingLeft: "1.25rem",
+                      transition: "opacity 0.4s ease",
+                      opacity: opacity,
+                    }}
+                  >
+                    {/* Vertical Scroll Progress Line Indicator */}
                     <div
-                      id={`progress-fill-${app.id}`}
+                      className="app-card-progress-line"
                       style={{
                         position: "absolute",
                         left: 0,
                         top: 0,
-                        width: "100%",
-                        height: `${fillHeightPercentage}%`,
-                        background: "#ffffff",
-                        boxShadow: isActive ? "0 0 8px rgba(255, 255, 255, 0.8)" : "none",
+                        bottom: 0,
+                        width: "2px",
+                        borderRadius: "1px",
+                        background: "rgba(255, 255, 255, 0.15)",
+                        overflow: "hidden",
+                        transition: "opacity 0.3s ease",
+                      }}
+                    >
+                      <div
+                        id={`progress-fill-${app.id}`}
+                        style={{
+                          position: "absolute",
+                          left: 0,
+                          top: 0,
+                          width: "100%",
+                          height: `${fillHeightPercentage}%`,
+                          background: "#ffffff",
+                          boxShadow: isActive
+                            ? "0 0 8px rgba(255, 255, 255, 0.8)"
+                            : "none",
+                        }}
+                      />
+                    </div>
+
+                    <span
+                      className="app-card-title"
+                      style={{
+                        fontSize: "0.85rem",
+                        fontWeight: 700,
+                        color: "#ffffff",
+                        display: "block",
+                        letterSpacing: "0.05em",
+                      }}
+                    >
+                      {splitTextIntoLetters(app.name)}
+                    </span>
+
+                    <span
+                      className="app-card-desc"
+                      style={{
+                        fontSize: "0.75rem",
+                        color: "#64748b",
+                        display: "block",
+                        marginTop: "3px",
+                      }}
+                    >
+                      {splitTextIntoLetters(app.desc)}
+                    </span>
+                  </div>
+                );
+              })}
+
+              {renderedApp !== "home" &&
+                !["aether", "neural", "vortex"].includes(renderedApp) && (
+                  <div
+                    className="app-card"
+                    style={{
+                      position: "relative",
+                      paddingLeft: "1.25rem",
+                      transition: "all 0.4s ease",
+                      opacity: 1.0,
+                      marginTop: "0.25rem",
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: "2px",
+                        borderRadius: "1px",
+                        background: "#38bdf8",
+                        boxShadow: "0 0 10px #38bdf8",
                       }}
                     />
+                    <span
+                      className="app-card-title"
+                      style={{
+                        fontSize: "0.85rem",
+                        fontWeight: 700,
+                        color: "#38bdf8",
+                        display: "block",
+                        letterSpacing: "0.05em",
+                      }}
+                    >
+                      CUSTOM APP
+                    </span>
+                    <span
+                      className="app-card-desc"
+                      style={{
+                        fontSize: "0.75rem",
+                        color: "rgba(255, 255, 255, 0.7)",
+                        display: "block",
+                        marginTop: "3px",
+                      }}
+                    >
+                      Interactive easter egg application
+                    </span>
                   </div>
-
-                  <span
-                    className="app-card-title"
-                    style={{
-                      fontSize: "0.85rem",
-                      fontWeight: 700,
-                      color: "#ffffff",
-                      display: "block",
-                      letterSpacing: "0.05em",
-                    }}
-                  >
-                    {splitTextIntoLetters(app.name)}
-                  </span>
-
-                  <span
-                    className="app-card-desc"
-                    style={{
-                      fontSize: "0.75rem",
-                      color: "#64748b",
-                      display: "block",
-                      marginTop: "3px",
-                    }}
-                  >
-                    {splitTextIntoLetters(app.desc)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>,
-        document.body
-      )}
+                )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };
@@ -1494,7 +1892,8 @@ export const About = () => {
         backdropFilter: "blur(10px)",
         borderTop: "1px solid var(--about-border)",
         borderBottom: "1px solid var(--about-border)",
-        transition: "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
+        transition:
+          "background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >
       <div className="container">
@@ -1533,7 +1932,9 @@ export const Footer = () => {
   const [activated, setActivated] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
-  const [linkPositions, setLinkPositions] = useState<{ x: number; y: number }[]>([]);
+  const [linkPositions, setLinkPositions] = useState<
+    { x: number; y: number }[]
+  >([]);
   const footerRef = useRef<HTMLElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const taglineRef = useRef<HTMLDivElement>(null);
@@ -1552,27 +1953,42 @@ export const Footer = () => {
     // ScrollTrigger refresh to ensure footer layout is calculated correctly after pinning
     ScrollTrigger.refresh();
 
+    const darkSlider = document.querySelector(".dark-slider");
+
     const trigger = ScrollTrigger.create({
       trigger: footerRef.current,
       start: "top bottom",
-      end: "bottom top",
+      end: "top 20%",
+      scrub: true,
       onEnter: () => {
+        document.documentElement.classList.remove("dark-theme");
         window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
       },
+      onLeaveBack: () => {
+        document.documentElement.classList.add("dark-theme");
+        window.dispatchEvent(
+          new CustomEvent("footer-contact-click", { detail: false }),
+        );
+        window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
+        if (darkSlider) {
+          gsap.set(darkSlider, { x: "0vw" });
+        }
+      },
       onUpdate: (self) => {
+        if (darkSlider) {
+          gsap.set(darkSlider, { x: `${-self.progress * 100}vw` });
+        }
         if (self.direction === -1) {
-          const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          const maxScroll =
+            document.documentElement.scrollHeight - window.innerHeight;
           if (window.scrollY < maxScroll - 15) {
             setActivated(false);
-            window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+            window.dispatchEvent(
+              new CustomEvent("footer-contact-click", { detail: false }),
+            );
           }
         }
       },
-      onLeaveBack: () => {
-        setActivated(false);
-        window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
-        window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
-      }
     });
 
     return () => {
@@ -1647,7 +2063,9 @@ export const Footer = () => {
           onClick={() => {
             if (!activated) {
               setActivated(true);
-              window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: true }));
+              window.dispatchEvent(
+                new CustomEvent("footer-contact-click", { detail: true }),
+              );
             }
           }}
           style={{
@@ -1664,7 +2082,9 @@ export const Footer = () => {
               if (activated) {
                 e.stopPropagation();
                 setActivated(false);
-                window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+                window.dispatchEvent(
+                  new CustomEvent("footer-contact-click", { detail: false }),
+                );
               }
             }}
             style={{
@@ -1706,7 +2126,9 @@ export const Footer = () => {
               if (activated) {
                 e.stopPropagation();
                 setActivated(false);
-                window.dispatchEvent(new CustomEvent("footer-contact-click", { detail: false }));
+                window.dispatchEvent(
+                  new CustomEvent("footer-contact-click", { detail: false }),
+                );
               }
             }}
             style={{
@@ -1731,8 +2153,12 @@ export const Footer = () => {
           <div
             style={{
               marginTop: "clamp(1.5rem, 3vw, 2.5rem)",
-              opacity: activated ? 0 : (hovered ? 1 : 0.5),
-              transform: activated ? "translateY(30px) scale(0.9)" : (hovered ? "translateY(-5px) scale(1.05)" : "translateY(0) scale(1)"),
+              opacity: activated ? 0 : hovered ? 1 : 0.5,
+              transform: activated
+                ? "translateY(30px) scale(0.9)"
+                : hovered
+                  ? "translateY(-5px) scale(1.05)"
+                  : "translateY(0) scale(1)",
               transition: "all 0.5s cubic-bezier(0.25, 1, 0.5, 1)",
               fontSize: "clamp(0.65rem, 1vw, 0.75rem)",
               fontWeight: 700,
@@ -1749,11 +2175,13 @@ export const Footer = () => {
               pointerEvents: "none",
             }}
           >
-            <span style={{ 
-              fontSize: "1.1em", 
-              transform: hovered ? "rotate(45deg)" : "rotate(0deg)", 
-              transition: "transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)" 
-            }}>
+            <span
+              style={{
+                fontSize: "1.1em",
+                transform: hovered ? "rotate(45deg)" : "rotate(0deg)",
+                transition: "transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)",
+              }}
+            >
               +
             </span>
             <span style={{ paddingTop: "0.1em" }}>CLICK TO CONNECT</span>
@@ -1894,7 +2322,8 @@ export const Footer = () => {
               fontFamily: "Outfit, monospace, sans-serif",
               color: "#0a0a0c",
               opacity: hoveredLabel ? 1 : 0,
-              transition: "opacity 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)",
+              transition:
+                "opacity 0.35s cubic-bezier(0.25, 1, 0.5, 1), transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)",
               pointerEvents: "none",
               zIndex: 50,
               whiteSpace: "nowrap",

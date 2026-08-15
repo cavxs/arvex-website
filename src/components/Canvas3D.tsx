@@ -9,7 +9,7 @@ import ShapeMorpher from "./particles/ShapeMorpher";
 import GPUShapeMorpher from "./particles/gpu/GPUShapeMorpher";
 import { generateAndAlignShapes, generateFilledSVGPoints } from "./particles/generators";
 import { Point3D } from "./particles/types";
-import { AetherApp, NeuralApp, VortexApp } from "./PhoneApps";
+import { AetherApp, NeuralApp, VortexApp, WeatherApp, CameraApp, WallpaperApp, BrowserApp, MusicApp, PhoneDialerApp, MessagesApp, NotesApp } from "./PhoneApps";
 import ScreenShaderOverlay from "./ScreenShaderOverlay";
 import FluidDevMenu from "./FluidDevMenu";
 
@@ -232,7 +232,7 @@ const ParticleText = ({
 
   const teamYOffsetRef = useRef(0.0);
   const teamYRef = useRef(0.0);
-  const teamXRef = useRef(-1.6);
+  const teamXRef = useRef(-0.9);
   const teamOpacityTargetRef = useRef(0.0);
   const teamOpacityRef = useRef(0.0);
   const teamScatterRef = useRef(0.0);
@@ -256,7 +256,7 @@ const ParticleText = ({
       if (detail) {
         if (detail.active) {
           const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
-          teamXRef.current = isMobile ? 0 : -1.6;
+          teamXRef.current = isMobile ? 0 : -0.9;
           teamYRef.current = detail.yOffset || 0;
         }
         setIsTeamMode(detail.active);
@@ -286,7 +286,7 @@ const ParticleText = ({
     };
   }, []);
 
-  const [rasterize, setRasterize] = useState(false);
+  const [rasterize, setRasterize] = useState(true);
   const [footerContactActive, setFooterContactActive] = useState(false);
   const isFirstRender = useRef(true);
 
@@ -530,7 +530,7 @@ const ParticleText = ({
     const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
     
     const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : 0) : 0;
-    const targetX = (inFooter && scrollDir === "down") ? 0 : ((isTeamMode) ? (isMobile ? 0 : -1.6) : -darkProgress * 6.0);
+    const targetX = (inFooter && scrollDir === "down") ? 0 : ((isTeamMode) ? (isMobile ? 0 : -0.85) : -darkProgress * 6.0);
     const targetOpacity = (isTeamMode || inFooter) ? 0.95 : 0;
     const targetScatter = isTeamMode ? teamScatterTargetRef.current : 0;
     const targetFooterColor = (inFooter && scrollDir === "down") ? footerProgressRef.current : 0.0;
@@ -546,9 +546,14 @@ const ParticleText = ({
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
 
-    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, 0.08);
-    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, 0.08);
-    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, 0.08);
+    // Snap position immediately when entering Team mode so particles don't lag from -6.0 off-screen left
+    if (isTeamMode && teamXRef.current < -2.5) {
+      teamXRef.current = targetX;
+    }
+
+    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, 0.15);
+    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, 0.15);
+    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, 0.15);
     teamScatterRef.current = THREE.MathUtils.lerp(teamScatterRef.current, targetScatter, 0.1);
     teamFooterColorRef.current = THREE.MathUtils.lerp(teamFooterColorRef.current, targetFooterColor, 0.08);
 
@@ -1121,7 +1126,6 @@ const PhoneHTML = () => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const subpixelRef = useRef<HTMLDivElement>(null);
   const binaryOverlayRef = useRef<HTMLDivElement>(null);
-  const blackoutRef = useRef<HTMLDivElement>(null);
   const bezelRef = useRef<HTMLDivElement>(null);
   const bezelHighlightRef = useRef<HTMLDivElement>(null);
   const glareRef = useRef<HTMLDivElement>(null);
@@ -1132,8 +1136,30 @@ const PhoneHTML = () => {
   const appsProgressRef = useRef(0);
   const darkProgressRef = useRef(0);
   const [activeApp, setActiveApp] = useState<
-    "home" | "aether" | "neural" | "vortex"
+    "home" | "aether" | "neural" | "vortex" | string
   >("home");
+  const [currentWallpaper, setCurrentWallpaper] = useState<string>("/phone-bg.png");
+
+  useEffect(() => {
+    const handleSetWallpaper = (e: Event) => {
+      const bg = (e as CustomEvent).detail;
+      if (bg) {
+        setCurrentWallpaper(bg);
+      }
+    };
+    const handleOpenAppDirect = (e: Event) => {
+      const app = (e as CustomEvent).detail;
+      if (app) {
+        handleIconClick(app);
+      }
+    };
+    window.addEventListener("set-wallpaper", handleSetWallpaper);
+    window.addEventListener("open-app-direct", handleOpenAppDirect);
+    return () => {
+      window.removeEventListener("set-wallpaper", handleSetWallpaper);
+      window.removeEventListener("open-app-direct", handleOpenAppDirect);
+    };
+  }, []);
   const [statusBarTime, setStatusBarTime] = useState("9:41");
   const [widgetTime, setWidgetTime] = useState("9:41");
   const [widgetDate, setWidgetDate] = useState("Sunday, Jul 19");
@@ -1151,35 +1177,35 @@ const PhoneHTML = () => {
       mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
 
-      if (wrapperRef.current) {
-        const rect = wrapperRef.current.getBoundingClientRect();
-        const isOver =
-          e.clientX >= rect.left - 20 &&
-          e.clientX <= rect.right + 20 &&
-          e.clientY >= rect.top - 20 &&
-          e.clientY <= rect.bottom + 20;
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+      const phoneW = 384;
+      const phoneH = 744;
+      const left = winW / 2 - phoneW / 2;
+      const top = winH / 2 - phoneH / 2;
 
-        isOverPhoneRef.current = isOver;
+      const isOver =
+        e.clientX >= left - 20 &&
+        e.clientX <= left + phoneW + 20 &&
+        e.clientY >= top - 20 &&
+        e.clientY <= top + phoneH + 20;
 
-        if (isOver) {
-          const phoneCenterX = rect.left + rect.width / 2;
-          const phoneCenterY = rect.top + rect.height / 2;
-          localMouseRef.current.targetX = (e.clientX - phoneCenterX) / (rect.width / 2);
-          localMouseRef.current.targetY = -(e.clientY - phoneCenterY) / (rect.height / 2);
-        }
+      isOverPhoneRef.current = isOver;
+
+      if (isOver) {
+        const phoneCenterX = winW / 2;
+        const phoneCenterY = winH / 2;
+        localMouseRef.current.targetX = (e.clientX - phoneCenterX) / (phoneW / 2);
+        localMouseRef.current.targetY = -(e.clientY - phoneCenterY) / (phoneH / 2);
       }
 
-      if (screenRef.current) {
-        const sRect = screenRef.current.getBoundingClientRect();
-        const px = e.clientX - sRect.left;
-        const py = e.clientY - sRect.top;
-
-        if (lensRef.current) {
-          lensRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0px) translate(-50%, -50%)`;
-        }
+      if (lensRef.current) {
+        const px = e.clientX - left;
+        const py = e.clientY - top;
+        lensRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0px) translate(-50%, -50%)`;
       }
     };
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
@@ -1205,13 +1231,25 @@ const PhoneHTML = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleIconClick = (
-    appName: "home" | "aether" | "neural" | "vortex",
-  ) => {
-    setActiveApp(appName);
-    window.dispatchEvent(
-      new CustomEvent("active-app-change", { detail: appName }),
-    );
+  // Controlled direct transition manager:
+  const currentAppRef = useRef<string>("home");
+  const scrollAppRef = useRef<string>("home");
+
+  const openApp = useCallback(
+    (targetApp: string) => {
+      if (currentAppRef.current === targetApp) return;
+
+      setActiveApp(targetApp);
+      currentAppRef.current = targetApp;
+      window.dispatchEvent(
+        new CustomEvent("active-app-change", { detail: targetApp })
+      );
+    },
+    []
+  );
+
+  const handleIconClick = (appName: string) => {
+    openApp(appName);
   };
 
   useEffect(() => {
@@ -1219,23 +1257,21 @@ const PhoneHTML = () => {
       const p = (e as CustomEvent).detail;
       appsProgressRef.current = p;
 
-      let nextApp: "home" | "aether" | "neural" | "vortex" = "home";
+      let nextApp = "home";
       if (p >= 0.10 && p < 0.28) {
         nextApp = "aether";
       } else if (p >= 0.28 && p < 0.46) {
         nextApp = "neural";
-      } else if (p >= 0.46 && p < 0.62) {
+      } else if (p >= 0.46 && p < 0.64) {
         nextApp = "vortex";
       } else {
-        // Clean Home screen settled before zoom begins
         nextApp = "home";
       }
 
-      if (nextApp !== activeApp) {
-        setActiveApp(nextApp);
-        window.dispatchEvent(
-          new CustomEvent("active-app-change", { detail: nextApp }),
-        );
+      // If the scroll section fundamentally changed, update the app
+      if (scrollAppRef.current !== nextApp) {
+        scrollAppRef.current = nextApp;
+        openApp(nextApp);
       }
     };
     const handleDarkProgress = (e: Event) => {
@@ -1248,7 +1284,7 @@ const PhoneHTML = () => {
       window.removeEventListener("apps-progress", handleAppsProgress);
       window.removeEventListener("dark-progress", handleDarkProgress);
     };
-  }, [activeApp]);
+  }, [openApp]);
 
   useEffect(() => {
     let animId: number;
@@ -1259,12 +1295,44 @@ const PhoneHTML = () => {
       const progress = appsProgressRef.current;
       const darkProgress = darkProgressRef.current;
 
-      const isVisible =
-        (progress > 0.001 || darkProgress > 0.001) && progress < 0.998;
+      const isTop = typeof window !== "undefined" && window.scrollY <= 10;
+      const currentProgress = isTop ? 0.0 : progress;
 
-      if (wrapperRef.current) {
-        wrapperRef.current.style.display = isVisible ? "block" : "none";
+      // 1. Entry Phase
+      // Smooth phone entrance starting right as websites slide past (~0.12)
+      const phoneDarkEntry = Math.min(
+        1.0,
+        Math.max(0.0, (darkProgress - 0.12) / 0.88),
+      );
+      const entryProgress = Math.min(
+        1.0,
+        Math.max(phoneDarkEntry, currentProgress / 0.12),
+      );
+      const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
+
+      // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
+      const zoomProgress = currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
+      const smoothedZoom = Math.pow(zoomProgress, 1.6);
+
+      const isVisible =
+        (progress > 0.001 || darkProgress > 0.001) && zoomProgress < 1.0;
+
+      if (!isVisible) {
+        if (wrapperRef.current) wrapperRef.current.style.display = "none";
       }
+
+      // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
+      const shaderZoomP = progress > 0.62 ? zoomProgress : 0.0;
+      const shaderMatrixP =
+        progress > 0.62 && zoomProgress > 0.90
+          ? (zoomProgress - 0.90) / 0.10
+          : 0.0;
+
+      window.dispatchEvent(
+        new CustomEvent("shader-progress", {
+          detail: { zoom: shaderZoomP, matrix: shaderMatrixP },
+        })
+      );
 
       if (isVisible) {
         const time = performance.now() / 1000;
@@ -1276,26 +1344,6 @@ const PhoneHTML = () => {
 
         const mx = mouseRef.current.x;
         const my = mouseRef.current.y;
-
-        const isTop = typeof window !== "undefined" && window.scrollY <= 10;
-        const currentProgress = isTop ? 0.0 : progress;
-        const currentDarkProgress = isTop ? 0.0 : darkProgress;
-
-        // 1. Entry Phase
-        // Smooth phone entrance starting right as websites slide past (~0.12)
-        const phoneDarkEntry = Math.min(
-          1.0,
-          Math.max(0.0, (currentDarkProgress - 0.12) / 0.88),
-        );
-        const entryProgress = Math.min(
-          1.0,
-          Math.max(phoneDarkEntry, currentProgress / 0.12),
-        );
-        const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
-
-        // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
-        const zoomProgress = currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
-        const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
         // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone
         const isZooming = zoomProgress > 0 || currentProgress >= 0.62;
@@ -1439,19 +1487,6 @@ const PhoneHTML = () => {
           leftControlsRef.current.style.opacity = housingOpacity.toFixed(2);
           leftControlsRef.current.style.transform = `translateX(${(-6 * (1 - faceFactor)).toFixed(2)}px)`;
         }
-
-        // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
-        const shaderZoomP = progress > 0.62 ? zoomProgress : 0.0;
-        const shaderMatrixP =
-          progress > 0.62 && zoomProgress > 0.90
-            ? (zoomProgress - 0.90) / 0.10
-            : 0.0;
-
-        window.dispatchEvent(
-          new CustomEvent("shader-progress", {
-            detail: { zoom: shaderZoomP, matrix: shaderMatrixP },
-          })
-        );
       }
 
       animId = requestAnimationFrame(update);
@@ -1475,6 +1510,7 @@ const PhoneHTML = () => {
         pointerEvents: "none",
         zIndex: 10,
         display: "none",
+        willChange: "transform",
       }}
     >
       <div
@@ -1945,43 +1981,54 @@ const PhoneHTML = () => {
                   padding: "20px 16px 24px 16px",
                   boxSizing: "border-box",
                   transition:
-                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+                    "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "home" ? 1 : 0,
                   transform: activeApp === "home" ? "scale(1)" : "scale(0.92)",
                   visibility: activeApp === "home" ? "visible" : "hidden",
                   pointerEvents: activeApp === "home" ? "auto" : "none",
                   zIndex: activeApp === "home" ? 10 : 1,
-                  background:
-                    "radial-gradient(circle at 50% -20%, #1e1b4b 0%, #03000a 80%)",
+                  backgroundImage: currentWallpaper.includes("gradient") ? currentWallpaper : `url(${currentWallpaper})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
                 }}
               >
-                {/* Wallpaper Glowing blobs */}
+                {/* Wallpaper Typography Overlay */}
                 <div
                   style={{
                     position: "absolute",
-                    top: "10%",
-                    left: "10%",
-                    width: "150px",
-                    height: "150px",
-                    borderRadius: "50%",
-                    background: "rgba(124, 58, 237, 0.18)",
-                    filter: "blur(40px)",
+                    top: "54%",
+                    left: "50%",
+                    transform: "translate(-50%, -50%)",
+                    textAlign: "center",
                     pointerEvents: "none",
+                    zIndex: 1,
+                    width: "100%",
                   }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    bottom: "25%",
-                    right: "10%",
-                    width: "180px",
-                    height: "180px",
-                    borderRadius: "50%",
-                    background: "rgba(37, 99, 235, 0.14)",
-                    filter: "blur(50px)",
-                    pointerEvents: "none",
-                  }}
-                />
+                >
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: "500",
+                      letterSpacing: "3px",
+                      color: "rgba(255, 255, 255, 0.45)",
+                      textTransform: "uppercase",
+                      marginBottom: "4px",
+                    }}
+                  >
+                    Click through me
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "26px",
+                      fontWeight: "900",
+                      letterSpacing: "8px",
+                      color: "rgba(255, 255, 255, 0.85)",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    ARVEX
+                  </div>
+                </div>
 
                 <div
                   style={{
@@ -1996,21 +2043,23 @@ const PhoneHTML = () => {
                   <div
                     style={{
                       background: "rgba(255, 255, 255, 0.05)",
-                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      backdropFilter: "blur(12px)",
+                      WebkitBackdropFilter: "blur(12px)",
+                      border: "1px solid rgba(255, 255, 255, 0.1)",
                       borderRadius: "20px",
-                      padding: "14px 18px",
+                      padding: "16px 20px",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
                       boxShadow:
-                        "0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1)",
+                        "0 10px 40px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
                     }}
                   >
                     <div>
                       <div
                         style={{
-                          fontSize: "32px",
-                          fontWeight: "300",
+                          fontSize: "36px",
+                          fontWeight: "200",
                           letterSpacing: "-1px",
                           lineHeight: "1.0",
                           color: "#ffffff",
@@ -2020,91 +2069,62 @@ const PhoneHTML = () => {
                       </div>
                       <div
                         style={{
-                          fontSize: "10px",
-                          fontWeight: "600",
+                          fontSize: "11px",
+                          fontWeight: "500",
                           textTransform: "uppercase",
-                          letterSpacing: "1px",
-                          color: "rgba(255,255,255,0.5)",
-                          marginTop: "6px",
+                          letterSpacing: "1.5px",
+                          color: "rgba(255,255,255,0.7)",
+                          marginTop: "8px",
                         }}
                       >
                         {widgetDate}
                       </div>
                     </div>
 
-                    {/* Mini Widget on Right: System Status */}
+                    {/* Mini Widget on Right: Weather */}
                     <div
                       style={{
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "flex-end",
-                        gap: "4px",
+                        gap: "2px",
+                        cursor: "pointer",
                       }}
+                      onClick={() => handleIconClick("weather")}
                     >
                       <div
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: "6px",
+                          gap: "5px",
                         }}
                       >
-                        <div
-                          style={{
-                            width: "6px",
-                            height: "6px",
-                            borderRadius: "50%",
-                            backgroundColor: "#10b981",
-                            boxShadow: "0 0 8px #10b981",
-                          }}
-                        />
+                        <span style={{ fontSize: "14px" }}>☀️</span>
                         <span
                           style={{
-                            fontSize: "9px",
-                            fontWeight: "bold",
-                            letterSpacing: "0.5px",
-                            color: "#10b981",
-                            fontFamily: "monospace",
+                            fontSize: "16px",
+                            fontWeight: "600",
+                            color: "#ffffff",
+                            letterSpacing: "-0.5px",
                           }}
                         >
-                          SYS OK
+                          72°F
                         </span>
                       </div>
                       <div
                         style={{
                           fontSize: "10px",
-                          color: "rgba(255,255,255,0.6)",
+                          color: "rgba(255,255,255,0.7)",
                           fontWeight: "500",
                         }}
                       >
-                        ARVEX OS
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "8px",
-                          color: "rgba(255,255,255,0.3)",
-                          fontFamily: "monospace",
-                        }}
-                      >
-                        v4.2.5
+                        San Francisco
                       </div>
                     </div>
                   </div>
 
                   {/* App Icon Grid */}
                   <div>
-                    <div
-                      style={{
-                        fontSize: "10px",
-                        fontWeight: "700",
-                        textTransform: "uppercase",
-                        letterSpacing: "1.5px",
-                        color: "rgba(255,255,255,0.4)",
-                        marginBottom: "12px",
-                        paddingLeft: "4px",
-                      }}
-                    >
-                      SYSTEMS
-                    </div>
                     <div
                       style={{
                         display: "grid",
@@ -2333,15 +2353,16 @@ const PhoneHTML = () => {
                         </span>
                       </div>
 
-                      {/* Weather Icon (Decorative) */}
+                      {/* Weather Icon (Active) */}
                       <div
                         style={{
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
                           gap: "6px",
-                          opacity: 0.45,
+                          cursor: "pointer",
                         }}
+                        onClick={() => handleIconClick("weather")}
                       >
                         <div
                           style={{
@@ -2353,8 +2374,15 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(2, 132, 199, 0.15)",
+                            boxShadow: "0 8px 16px rgba(2, 132, 199, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
                         >
                           <svg
                             width="24"
@@ -2371,22 +2399,24 @@ const PhoneHTML = () => {
                         <span
                           style={{
                             fontSize: "10px",
-                            color: "rgba(255,255,255,0.7)",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
                           }}
                         >
                           Weather
                         </span>
                       </div>
 
-                      {/* Safari Icon (Decorative) */}
+                      {/* Browser Icon (Active) */}
                       <div
                         style={{
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
                           gap: "6px",
-                          opacity: 0.45,
+                          cursor: "pointer",
                         }}
+                        onClick={() => handleIconClick("browser")}
                       >
                         <div
                           style={{
@@ -2398,8 +2428,15 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(8, 145, 178, 0.15)",
+                            boxShadow: "0 8px 16px rgba(8, 145, 178, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
                         >
                           <svg
                             width="24"
@@ -2421,22 +2458,24 @@ const PhoneHTML = () => {
                         <span
                           style={{
                             fontSize: "10px",
-                            color: "rgba(255,255,255,0.7)",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
                           }}
                         >
                           Browser
                         </span>
                       </div>
 
-                      {/* Settings Icon (Decorative) */}
+                      {/* Camera Icon (Active) */}
                       <div
                         style={{
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
                           gap: "6px",
-                          opacity: 0.45,
+                          cursor: "pointer",
                         }}
+                        onClick={() => handleIconClick("camera")}
                       >
                         <div
                           style={{
@@ -2444,57 +2483,19 @@ const PhoneHTML = () => {
                             height: "56px",
                             borderRadius: "14px",
                             background:
-                              "linear-gradient(135deg, #64748b 0%, #334155 100%)",
+                              "linear-gradient(135deg, #475569 0%, #0f172a 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(51, 65, 85, 0.15)",
+                            boxShadow: "0 8px 16px rgba(15, 23, 42, 0.4), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
-                        >
-                          <svg
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#ffffff"
-                            strokeWidth="2"
-                          >
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                          </svg>
-                        </div>
-                        <span
-                          style={{
-                            fontSize: "10px",
-                            color: "rgba(255,255,255,0.7)",
-                          }}
-                        >
-                          Settings
-                        </span>
-                      </div>
-
-                      {/* Camera Icon (Decorative) */}
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: "6px",
-                          opacity: 0.45,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: "56px",
-                            height: "56px",
-                            borderRadius: "14px",
-                            background:
-                              "linear-gradient(135deg, #475569 0%, #1e293b 100%)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(30, 41, 59, 0.15)",
-                          }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
                         >
                           <svg
                             width="24"
@@ -2511,22 +2512,24 @@ const PhoneHTML = () => {
                         <span
                           style={{
                             fontSize: "10px",
-                            color: "rgba(255,255,255,0.7)",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
                           }}
                         >
                           Camera
                         </span>
                       </div>
 
-                      {/* Mail Icon (Decorative) */}
+                      {/* Wallpaper Icon (Active) */}
                       <div
                         style={{
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
                           gap: "6px",
-                          opacity: 0.45,
+                          cursor: "pointer",
                         }}
+                        onClick={() => handleIconClick("wallpaper")}
                       >
                         <div
                           style={{
@@ -2534,12 +2537,19 @@ const PhoneHTML = () => {
                             height: "56px",
                             borderRadius: "14px",
                             background:
-                              "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                              "linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(5, 150, 105, 0.15)",
+                            boxShadow: "0 8px 16px rgba(236, 72, 153, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.transform = "scale(1.08)")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.transform = "scale(1)")
+                          }
                         >
                           <svg
                             width="24"
@@ -2549,17 +2559,19 @@ const PhoneHTML = () => {
                             stroke="#ffffff"
                             strokeWidth="2"
                           >
-                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                            <polyline points="22,6 12,13 2,6" />
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" fill="#ffffff" />
+                            <polyline points="21 15 16 10 5 21" />
                           </svg>
                         </div>
                         <span
                           style={{
                             fontSize: "10px",
-                            color: "rgba(255,255,255,0.7)",
+                            fontWeight: "600",
+                            color: "rgba(255,255,255,0.85)",
                           }}
                         >
-                          Mail
+                          Wallpaper
                         </span>
                       </div>
                     </div>
@@ -2583,6 +2595,7 @@ const PhoneHTML = () => {
                     zIndex: 5,
                   }}
                 >
+                  {/* Phone Icon */}
                   <div
                     style={{
                       width: "48px",
@@ -2593,8 +2606,17 @@ const PhoneHTML = () => {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      opacity: 0.8,
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
+                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
+                    onClick={() => handleIconClick("phone")}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.08)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
                   >
                     <svg
                       width="20"
@@ -2607,6 +2629,8 @@ const PhoneHTML = () => {
                       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                     </svg>
                   </div>
+
+                  {/* Messages Icon */}
                   <div
                     style={{
                       width: "48px",
@@ -2617,8 +2641,17 @@ const PhoneHTML = () => {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      opacity: 0.8,
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(59, 130, 246, 0.3)",
+                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
+                    onClick={() => handleIconClick("messages")}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.08)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
                   >
                     <svg
                       width="20"
@@ -2631,6 +2664,8 @@ const PhoneHTML = () => {
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     </svg>
                   </div>
+
+                  {/* Music Icon */}
                   <div
                     style={{
                       width: "48px",
@@ -2641,8 +2676,17 @@ const PhoneHTML = () => {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      opacity: 0.8,
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(225, 29, 72, 0.3)",
+                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
+                    onClick={() => handleIconClick("music")}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.08)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
                   >
                     <svg
                       width="20"
@@ -2657,6 +2701,8 @@ const PhoneHTML = () => {
                       <circle cx="18" cy="16" r="3" />
                     </svg>
                   </div>
+
+                  {/* Notes Icon */}
                   <div
                     style={{
                       width: "48px",
@@ -2667,8 +2713,17 @@ const PhoneHTML = () => {
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      opacity: 0.8,
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(217, 119, 6, 0.3)",
+                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
+                    onClick={() => handleIconClick("notes")}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.transform = "scale(1.08)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.transform = "scale(1)")
+                    }
                   >
                     <svg
                       width="20"
@@ -2680,6 +2735,9 @@ const PhoneHTML = () => {
                     >
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                       <polyline points="14 2 14 8 20 8" />
+                      <line x1="16" y1="13" x2="8" y2="13" />
+                      <line x1="16" y1="17" x2="8" y2="17" />
+                      <line x1="10" y1="9" x2="8" y2="9" />
                     </svg>
                   </div>
                 </div>
@@ -2691,13 +2749,13 @@ const PhoneHTML = () => {
                   position: "absolute",
                   inset: 0,
                   transition:
-                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "aether" ? 1 : 0,
                   transform: activeApp === "aether" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "20% 28%",
                   visibility: activeApp === "aether" ? "visible" : "hidden",
                   pointerEvents: activeApp === "aether" ? "auto" : "none",
-                  zIndex: activeApp === "aether" ? 10 : 2,
+                  zIndex: activeApp === "aether" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -2711,13 +2769,13 @@ const PhoneHTML = () => {
                   position: "absolute",
                   inset: 0,
                   transition:
-                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "neural" ? 1 : 0,
                   transform: activeApp === "neural" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "43% 28%",
                   visibility: activeApp === "neural" ? "visible" : "hidden",
                   pointerEvents: activeApp === "neural" ? "auto" : "none",
-                  zIndex: activeApp === "neural" ? 10 : 2,
+                  zIndex: activeApp === "neural" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -2731,18 +2789,178 @@ const PhoneHTML = () => {
                   position: "absolute",
                   inset: 0,
                   transition:
-                    "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "vortex" ? 1 : 0,
                   transform: activeApp === "vortex" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "66% 28%",
                   visibility: activeApp === "vortex" ? "visible" : "hidden",
                   pointerEvents: activeApp === "vortex" ? "auto" : "none",
-                  zIndex: activeApp === "vortex" ? 10 : 2,
+                  zIndex: activeApp === "vortex" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
               >
                 <VortexApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── WEATHER DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "weather" ? 1 : 0,
+                  transform: activeApp === "weather" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "88% 28%",
+                  visibility: activeApp === "weather" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "weather" ? "auto" : "none",
+                  zIndex: activeApp === "weather" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <WeatherApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── CAMERA DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "camera" ? 1 : 0,
+                  transform: activeApp === "camera" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "20% 45%",
+                  visibility: activeApp === "camera" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "camera" ? "auto" : "none",
+                  zIndex: activeApp === "camera" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <CameraApp onBack={() => handleIconClick("home")} onOpenApp={(app) => handleIconClick(app)} isActive={activeApp === "camera"} />
+              </div>
+
+              {/* ─── WALLPAPER DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "wallpaper" ? 1 : 0,
+                  transform: activeApp === "wallpaper" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "43% 45%",
+                  visibility: activeApp === "wallpaper" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "wallpaper" ? "auto" : "none",
+                  zIndex: activeApp === "wallpaper" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <WallpaperApp onBack={() => handleIconClick("home")} onOpenApp={(app) => handleIconClick(app)} isActive={activeApp === "wallpaper"} />
+              </div>
+
+              {/* ─── BROWSER DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "browser" ? 1 : 0,
+                  transform: activeApp === "browser" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "12% 45%",
+                  visibility: activeApp === "browser" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "browser" ? "auto" : "none",
+                  zIndex: activeApp === "browser" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <BrowserApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── MUSIC DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "music" ? 1 : 0,
+                  transform: activeApp === "music" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "60% 90%",
+                  visibility: activeApp === "music" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "music" ? "auto" : "none",
+                  zIndex: activeApp === "music" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <MusicApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── PHONE DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "phone" ? 1 : 0,
+                  transform: activeApp === "phone" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "20% 90%",
+                  visibility: activeApp === "phone" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "phone" ? "auto" : "none",
+                  zIndex: activeApp === "phone" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <PhoneDialerApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── MESSAGES DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "messages" ? 1 : 0,
+                  transform: activeApp === "messages" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "40% 90%",
+                  visibility: activeApp === "messages" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "messages" ? "auto" : "none",
+                  zIndex: activeApp === "messages" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <MessagesApp onBack={() => handleIconClick("home")} />
+              </div>
+
+              {/* ─── NOTES DETAIL ─── */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  transition:
+                    "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
+                  opacity: activeApp === "notes" ? 1 : 0,
+                  transform: activeApp === "notes" ? "scale(1)" : "scale(0.1)",
+                  transformOrigin: "80% 90%",
+                  visibility: activeApp === "notes" ? "visible" : "hidden",
+                  pointerEvents: activeApp === "notes" ? "auto" : "none",
+                  zIndex: activeApp === "notes" ? 10 : 1,
+                  borderRadius: "32px",
+                  overflow: "hidden",
+                }}
+              >
+                <NotesApp onBack={() => handleIconClick("home")} />
               </div>
             </div>
 
@@ -3199,11 +3417,18 @@ export default function Canvas3D({
   logoDamping?: number;
 }) {
   const [eventSource, setEventSource] = useState<HTMLElement | undefined>(undefined);
+  const [isAppsVisible, setIsAppsVisible] = useState(true);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
       setEventSource(document.body);
     }
+    
+    const handleVisibility = (e: Event) => {
+      setIsAppsVisible((e as CustomEvent).detail);
+    };
+    window.addEventListener("apps-visibility", handleVisibility);
+    return () => window.removeEventListener("apps-visibility", handleVisibility);
   }, []);
 
   return (
@@ -3212,6 +3437,7 @@ export default function Canvas3D({
         id="canvas-container"
         style={{
           position: "fixed",
+          display: "block",
           top: 0,
           left: 0,
           width: "100%",
@@ -3288,6 +3514,7 @@ export default function Canvas3D({
           splatRadius={0.0007}
         />
         <Canvas
+          frameloop="always"
           eventSource={eventSource}
           eventPrefix="client"
           camera={{
@@ -3357,6 +3584,7 @@ export default function Canvas3D({
         id="phone-container"
         style={{
           position: "fixed",
+          display: isAppsVisible ? "block" : "none",
           top: 0,
           left: 0,
           width: "100%",

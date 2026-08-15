@@ -131,7 +131,8 @@ export const Algorithms = ({
 
           if (headingRef.current) {
             const scaleVal = 0.2 + 3.3 * tP;
-            const headingOpacity = tP > 0.4 ? Math.min(1, (tP - 0.4) / 0.5) : 0;
+            // Delay the start of the fade-in to p=0.45 and make it last until p=1.0
+            const headingOpacity = p > 0.45 ? Math.min(1, (p - 0.45) / 0.55) : 0;
             gsap.set(headingRef.current, {
               scale: scaleVal,
               opacity: headingOpacity,
@@ -195,10 +196,10 @@ export const Algorithms = ({
           if (self.isActive) {
             window.dispatchEvent(new CustomEvent("particles-hidden", { detail: true }));
           } else {
+            window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
             if (self.direction === -1) {
               window.dispatchEvent(new CustomEvent("matrix-mode", { detail: false }));
               lastMatrixMode = false;
-              window.dispatchEvent(new CustomEvent("particles-hidden", { detail: false }));
             }
           }
         }
