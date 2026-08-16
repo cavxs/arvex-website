@@ -198,7 +198,7 @@ export const Hero = ({
     <section
       ref={sectionRef}
       style={{
-        height: "100vh",
+        height: "100dvh",
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
@@ -625,7 +625,7 @@ export const Works = ({
       ref={containerRef}
       style={{
         position: "relative",
-        height: "100vh",
+        height: "100dvh",
         width: "100%",
         overflow: "hidden",
         backgroundColor: "transparent",
@@ -1433,6 +1433,8 @@ export const Apps = ({
           end: "+=1800%",
           scrub: true,
           pin: true,
+          invalidateOnRefresh: true,
+          anticipatePin: 1,
           onToggle: (self) => {
             isPinnedRef.current = self.isActive;
             window.dispatchEvent(
@@ -1627,7 +1629,7 @@ export const Apps = ({
       ref={containerRef}
       style={{
         position: "relative",
-        height: "100vh",
+        height: "100dvh",
         width: "100%",
         overflow: "hidden",
         backgroundColor: "transparent",

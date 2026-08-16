@@ -158,12 +158,38 @@ p {
     letter-spacing: 0.2em !important;
   }
 
-  /* Apps Section Mobile Layout */
+  /* Apps Section & Phone Mockup Responsive Mobile Rules */
+  #apps {
+    min-height: 100dvh !important;
+    height: auto !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+
+  #phone-container {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 1rem !important;
+    padding-top: calc(7vh + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(2vh + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #phone-wrapper {
+    width: 100% !important;
+    max-width: 70vw !important;
+    max-height: 50dvh !important;
+    aspect-ratio: 9 / 19.5 !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
   .bg-apps-title {
     left: 50% !important;
-    top: 6vh !important;
+    top: calc(3vh + env(safe-area-inset-top, 0px)) !important;
     transform: translateX(-50%) !important;
-    font-size: clamp(2.5rem, 11vw, 4.5rem) !important;
+    font-size: clamp(2.2rem, 9vw, 3.8rem) !important;
     justify-content: center !important;
     width: 100% !important;
     text-align: center !important;
@@ -175,30 +201,33 @@ p {
     right: auto !important;
     left: 50% !important;
     top: auto !important;
-    bottom: 9vh !important;
+    bottom: calc(1.5vh + env(safe-area-inset-bottom, 0px)) !important;
     transform: translateX(-50%) !important;
-    max-width: 90vw !important;
-    width: 90vw !important;
+    max-width: 92vw !important;
+    width: 92vw !important;
+    max-height: 48dvh !important;
     text-align: center !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 0.2rem !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container h2 {
-    font-size: clamp(1rem, 4vw, 1.6rem) !important;
-    margin-bottom: 0.5rem !important;
+    font-size: clamp(0.95rem, 3.8vw, 1.4rem) !important;
+    margin-bottom: 0.35rem !important;
     text-align: center !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container p {
-    font-size: 0.8rem !important;
-    line-height: 1.4 !important;
-    margin-bottom: 0.8rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.35 !important;
+    margin-bottom: 0.5rem !important;
     text-align: center !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
@@ -209,6 +238,7 @@ p {
   }
 
   .apps-text-container .app-card {
+    padding-left: 0.75rem !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }

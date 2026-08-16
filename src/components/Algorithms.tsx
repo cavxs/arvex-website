@@ -215,7 +215,7 @@ export const Algorithms = ({
       id="algorithms"
       style={{
         position: "relative",
-        height: "100vh",
+        height: "100dvh",
         width: "100%",
         overflow: "hidden",
         backgroundColor: "#030306",

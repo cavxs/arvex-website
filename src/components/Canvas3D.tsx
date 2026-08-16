@@ -1315,7 +1315,7 @@ const PhoneHTML = () => {
       const winW = window.innerWidth;
       const winH = window.innerHeight;
       const isMobilePhone = winW < 768;
-      const mobileScaleMult = isMobilePhone ? 0.65 : 1.0;
+      const mobileScaleMult = isMobilePhone ? 0.48 : 1.0;
       const phoneW = 384 * mobileScaleMult;
       const phoneH = 744 * mobileScaleMult;
       const left = winW / 2 - phoneW / 2;
@@ -1553,13 +1553,13 @@ const PhoneHTML = () => {
             pushX;
 
         const targetY = isMobilePhoneView
-          ? lerp(lerp(-3, -11, smoothedEntry), 0, smoothedZoom) +
+          ? lerp(lerp(-3, -18, smoothedEntry), 0, smoothedZoom) +
             mouseParallaxY +
             pushY
           : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
-        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.65 : 1.0;
+        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.48 : 1.0;
         const baseScale =
           (0.65 + 0.35 * smoothedEntry) *
           (1.0 + 0.03 * hoverProximity) *
@@ -1692,6 +1692,7 @@ const PhoneHTML = () => {
 
   return (
     <div
+      id="phone-wrapper"
       ref={wrapperRef}
       style={{
         position: "absolute",
