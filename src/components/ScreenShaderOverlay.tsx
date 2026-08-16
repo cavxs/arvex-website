@@ -91,7 +91,8 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
       const detail = (e as CustomEvent).detail;
       if (detail) {
         if (typeof detail.zoom === "number") zoomRef.current = detail.zoom;
-        if (typeof detail.matrix === "number") matrixRef.current = detail.matrix;
+        if (typeof detail.matrix === "number")
+          matrixRef.current = detail.matrix;
       }
     };
 
@@ -117,12 +118,20 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext("webgl", {
+      alpha: true,
+      antialias: false,
+      powerPreference: "high-performance",
+    });
     if (!gl) return;
     glRef.current = gl;
 
     // Helper: Compile Shader
-    const createShader = (glCtx: WebGLRenderingContext, type: number, source: string) => {
+    const createShader = (
+      glCtx: WebGLRenderingContext,
+      type: number,
+      source: string,
+    ) => {
       const shader = glCtx.createShader(type);
       if (!shader) return null;
       glCtx.shaderSource(shader, source);
@@ -136,7 +145,11 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     };
 
     const vertShader = createShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
-    const fragShader = createShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
+    const fragShader = createShader(
+      gl,
+      gl.FRAGMENT_SHADER,
+      FRAGMENT_SHADER_SOURCE,
+    );
     if (!vertShader || !fragShader) return;
 
     const program = gl.createProgram();
@@ -159,7 +172,7 @@ export const ScreenShaderOverlay: React.FC<ScreenShaderOverlayProps> = ({
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
+      gl.STATIC_DRAW,
     );
 
     const positionLoc = gl.getAttribLocation(program, "position");

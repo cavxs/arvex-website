@@ -120,7 +120,7 @@ export default function Loader({
         duration: 0.95,
         ease: "expo.inOut",
       },
-      "<"
+      "<",
     );
 
     // 3. Slide up dark curtain
@@ -135,7 +135,7 @@ export default function Loader({
           onComplete();
         },
       },
-      "-=0.25"
+      "-=0.25",
     );
   };
 

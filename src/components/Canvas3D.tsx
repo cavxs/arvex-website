@@ -7,12 +7,26 @@ import FluidSimulation from "./FluidSimulation";
 import { SITE_CONFIG } from "@/config/site";
 import ShapeMorpher from "./particles/ShapeMorpher";
 import GPUShapeMorpher from "./particles/gpu/GPUShapeMorpher";
-import { generateAndAlignShapes, generateFilledSVGPoints } from "./particles/generators";
+import {
+  generateAndAlignShapes,
+  generateFilledSVGPoints,
+} from "./particles/generators";
 import { Point3D } from "./particles/types";
-import { AetherApp, NeuralApp, VortexApp, WeatherApp, CameraApp, WallpaperApp, BrowserApp, MusicApp, PhoneDialerApp, MessagesApp, NotesApp } from "./PhoneApps";
+import {
+  AetherApp,
+  NeuralApp,
+  VortexApp,
+  WeatherApp,
+  CameraApp,
+  WallpaperApp,
+  BrowserApp,
+  MusicApp,
+  PhoneDialerApp,
+  MessagesApp,
+  NotesApp,
+} from "./PhoneApps";
 import ScreenShaderOverlay from "./ScreenShaderOverlay";
 import FluidDevMenu from "./FluidDevMenu";
-
 
 const iconShapesCache = new Map<string, any>();
 
@@ -151,8 +165,6 @@ function InteractiveSocialLink({
   );
 }
 
-
-
 interface ParticleTextProps {
   loading: boolean;
   position?: [number, number, number];
@@ -255,11 +267,15 @@ const ParticleText = ({
       const detail = (e as CustomEvent).detail;
       if (detail) {
         if (detail.active) {
-          const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
-          const initialY = isMobile ? 0.75 : (detail.yOffset || 0);
+          const isMobile =
+            typeof window !== "undefined" ? window.innerWidth < 900 : false;
+          const initialY = isMobile ? 0.75 : detail.yOffset || 0;
           teamXRef.current = isMobile ? 0 : -0.9;
           teamYRef.current = initialY;
-          if (detail.scatterProgress !== undefined && detail.scatterProgress >= 0) {
+          if (
+            detail.scatterProgress !== undefined &&
+            detail.scatterProgress >= 0
+          ) {
             teamScatterRef.current = detail.scatterProgress;
             teamScatterTargetRef.current = detail.scatterProgress;
           }
@@ -278,7 +294,10 @@ const ParticleText = ({
         if (detail.yOffset !== undefined) {
           teamYOffsetRef.current = detail.yOffset;
         }
-        if (detail.scatterProgress !== undefined && detail.scatterProgress >= 0) {
+        if (
+          detail.scatterProgress !== undefined &&
+          detail.scatterProgress >= 0
+        ) {
           teamScatterTargetRef.current = detail.scatterProgress;
         }
       }
@@ -296,7 +315,10 @@ const ParticleText = ({
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("particles-hidden", handleParticlesHidden);
       window.removeEventListener("team-particles", handleTeamParticles);
-      window.removeEventListener("footer-contact-click", handleFooterContactClick);
+      window.removeEventListener(
+        "footer-contact-click",
+        handleFooterContactClick,
+      );
       window.removeEventListener("in-footer", handleInFooter);
     };
   }, []);
@@ -304,8 +326,6 @@ const ParticleText = ({
   const [rasterize, setRasterize] = useState(false);
   const [footerContactActive, setFooterContactActive] = useState(false);
   const isFirstRender = useRef(true);
-
-
 
   // 1. Initialize shapes state with base shapes (arvex, dispersed, line) generated synchronously
   const [shapes, setShapes] = useState<Record<string, Point3D[]>>(() => {
@@ -337,11 +357,9 @@ const ParticleText = ({
           rangeZ: [-0.15, 0.15],
         },
       },
-      "arvex"
+      "arvex",
     );
   });
-
-
 
   useEffect(() => {
     const handleToggleRasterizer = (e: Event) => {
@@ -406,7 +424,10 @@ const ParticleText = ({
               type: "custom",
               generator: () => {
                 const pts: Point3D[] = [];
-                const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
+                const isMobile =
+                  typeof window !== "undefined"
+                    ? window.innerWidth < 900
+                    : false;
                 const widthRange = isMobile ? 6.5 : 7.5;
                 const heightRange = isMobile ? 1.3 : 0.6;
                 const baseCenterY = isMobile ? -1.65 : -1.35;
@@ -421,13 +442,17 @@ const ParticleText = ({
               },
             },
           },
-          "arvex"
+          "arvex",
         );
-        window.dispatchEvent(new CustomEvent("loading-progress", { detail: 85 }));
+        window.dispatchEvent(
+          new CustomEvent("loading-progress", { detail: 85 }),
+        );
         setShapes(allShapes);
 
         requestAnimationFrame(() => {
-          window.dispatchEvent(new CustomEvent("loading-progress", { detail: 100 }));
+          window.dispatchEvent(
+            new CustomEvent("loading-progress", { detail: 100 }),
+          );
           window.dispatchEvent(new CustomEvent("canvas-ready"));
         });
       }, 50);
@@ -457,8 +482,6 @@ const ParticleText = ({
       0.08,
     );
     const sProgress = scrollProgress.current;
-    
-
 
     if (sProgress < 0.99) {
       return {
@@ -484,12 +507,18 @@ const ParticleText = ({
 
   useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
-    
-    const docHeight = typeof window !== "undefined" ? document.documentElement.scrollHeight : 999999;
+
+    const docHeight =
+      typeof window !== "undefined"
+        ? document.documentElement.scrollHeight
+        : 999999;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const maxScroll = docHeight - vh;
 
-    const canvasContainer = typeof document !== "undefined" ? document.getElementById("canvas-container") : null;
+    const canvasContainer =
+      typeof document !== "undefined"
+        ? document.getElementById("canvas-container")
+        : null;
     if (canvasContainer && canvasContainer.style.display === "none") {
       canvasContainer.style.display = "block";
     }
@@ -502,7 +531,10 @@ const ParticleText = ({
         if (rect.top < vh + 100) {
           inFooter = true;
           // Progress goes from 0 (at vh+100) to 1.0 (at top=0)
-          footerProgressRef.current = Math.max(0.0, Math.min(1.0, 1.0 - (rect.top / (vh + 100))));
+          footerProgressRef.current = Math.max(
+            0.0,
+            Math.min(1.0, 1.0 - rect.top / (vh + 100)),
+          );
         } else {
           footerProgressRef.current = 0;
         }
@@ -533,12 +565,31 @@ const ParticleText = ({
     const darkProgress = darkProgressRef.current;
 
     // Smooth lerping of team mode transforms
-    const isMobile = typeof window !== "undefined" ? window.innerWidth < 900 : false;
-    
-    const targetY = (isTeamMode || inFooter) ? (teamYOffsetRef.current !== 0 ? teamYOffsetRef.current : (isMobile ? (isTeamMode ? 0.75 : (footerContactActive ? 0.15 : -0.70)) : 0)) : 0;
-    const targetX = inFooter ? 0 : ((isTeamMode) ? (isMobile ? 0 : -0.85) : -darkProgress * 6.0);
-    const targetOpacity = (isTeamMode || inFooter) ? 0.95 : 0;
-    const targetScatter = isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
+    const isMobile =
+      typeof window !== "undefined" ? window.innerWidth < 900 : false;
+
+    const targetY =
+      isTeamMode || inFooter
+        ? teamYOffsetRef.current !== 0
+          ? teamYOffsetRef.current
+          : isMobile
+            ? isTeamMode
+              ? 0.75
+              : footerContactActive
+                ? 0.15
+                : -0.7
+            : 0
+        : 0;
+    const targetX = inFooter
+      ? 0
+      : isTeamMode
+        ? isMobile
+          ? 0
+          : -0.85
+        : -darkProgress * 6.0;
+    const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
+    const targetScatter =
+      isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
     const targetFooterColor = inFooter ? 1.0 : 0.0;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
@@ -546,24 +597,55 @@ const ParticleText = ({
     // Disable parallax rotation and offsets when in the footer
     const targetMouseX = (isTeamMode || inFooter) && !inFooter ? rawMx : 0;
     const targetMouseY = (isTeamMode || inFooter) && !inFooter ? rawMy : 0;
-    teamMouseXRef.current = THREE.MathUtils.lerp(teamMouseXRef.current, targetMouseX, 0.05);
-    teamMouseYRef.current = THREE.MathUtils.lerp(teamMouseYRef.current, targetMouseY, 0.05);
+    teamMouseXRef.current = THREE.MathUtils.lerp(
+      teamMouseXRef.current,
+      targetMouseX,
+      0.05,
+    );
+    teamMouseYRef.current = THREE.MathUtils.lerp(
+      teamMouseYRef.current,
+      targetMouseY,
+      0.05,
+    );
 
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
 
     // Snap position immediately when entering Team mode so particles don't lag from -6.0 off-screen left or bottom
-    if (isTeamMode && (teamXRef.current < -2.5 || Math.abs(teamYRef.current - targetY) > 0.4)) {
+    if (
+      isTeamMode &&
+      (teamXRef.current < -2.5 || Math.abs(teamYRef.current - targetY) > 0.4)
+    ) {
       teamXRef.current = targetX;
       teamYRef.current = targetY;
     }
 
-    const lerpSpeed = isMobile ? 0.35 : 0.20;
-    teamYRef.current = THREE.MathUtils.lerp(teamYRef.current, targetY, lerpSpeed);
-    teamXRef.current = THREE.MathUtils.lerp(teamXRef.current, targetX, lerpSpeed);
-    teamOpacityRef.current = THREE.MathUtils.lerp(teamOpacityRef.current, targetOpacity, lerpSpeed);
-    teamScatterRef.current = THREE.MathUtils.lerp(teamScatterRef.current, targetScatter, lerpSpeed);
-    teamFooterColorRef.current = THREE.MathUtils.lerp(teamFooterColorRef.current, targetFooterColor, 0.15);
+    const lerpSpeed = isMobile ? 0.35 : 0.2;
+    teamYRef.current = THREE.MathUtils.lerp(
+      teamYRef.current,
+      targetY,
+      lerpSpeed,
+    );
+    teamXRef.current = THREE.MathUtils.lerp(
+      teamXRef.current,
+      targetX,
+      lerpSpeed,
+    );
+    teamOpacityRef.current = THREE.MathUtils.lerp(
+      teamOpacityRef.current,
+      targetOpacity,
+      lerpSpeed,
+    );
+    teamScatterRef.current = THREE.MathUtils.lerp(
+      teamScatterRef.current,
+      targetScatter,
+      lerpSpeed,
+    );
+    teamFooterColorRef.current = THREE.MathUtils.lerp(
+      teamFooterColorRef.current,
+      targetFooterColor,
+      0.15,
+    );
 
     if (parentGroupRef.current && groupRef.current) {
       if (isTeamMode || inFooter || teamOpacityRef.current > 0.005) {
@@ -571,22 +653,47 @@ const ParticleText = ({
         parentGroupRef.current.position.x = teamXRef.current + tmx * 0.45;
         parentGroupRef.current.rotation.y = tmx * 0.28;
         parentGroupRef.current.rotation.x = -tmy * 0.18;
-        const mobileScaleFactor = typeof window !== "undefined" ? Math.min(1.0, Math.max(0.18, (window.innerWidth / 900) * 0.40)) : 1.0;
+        const mobileScaleFactor =
+          typeof window !== "undefined"
+            ? Math.min(1.0, Math.max(0.18, (window.innerWidth / 900) * 0.4))
+            : 1.0;
         const targetScale = inFooter
-          ? (footerContactActive ? (isMobile ? 0.32 : 0.70) : (isMobile ? 0.62 : 0.70))
-          : (isTeamMode ? (isMobile ? 0.58 : 0.70) : 0.70);
+          ? footerContactActive
+            ? isMobile
+              ? 0.32
+              : 0.7
+            : isMobile
+              ? 0.62
+              : 0.7
+          : isTeamMode
+            ? isMobile
+              ? 0.58
+              : 0.7
+            : 0.7;
         parentGroupRef.current.scale.setScalar(targetScale);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
         if (pointsMesh) {
           const material = pointsMesh.material as any;
           const fc = teamFooterColorRef.current;
-          
+
           if (material.uniforms) {
             if (material.uniforms.u_color) {
-              material.uniforms.u_color.value.r = THREE.MathUtils.lerp(1.0, 0.04, fc);
-              material.uniforms.u_color.value.g = THREE.MathUtils.lerp(1.0, 0.04, fc);
-              material.uniforms.u_color.value.b = THREE.MathUtils.lerp(1.0, 0.05, fc);
+              material.uniforms.u_color.value.r = THREE.MathUtils.lerp(
+                1.0,
+                0.04,
+                fc,
+              );
+              material.uniforms.u_color.value.g = THREE.MathUtils.lerp(
+                1.0,
+                0.04,
+                fc,
+              );
+              material.uniforms.u_color.value.b = THREE.MathUtils.lerp(
+                1.0,
+                0.05,
+                fc,
+              );
             }
             if (material.uniforms.u_opacity) {
               material.uniforms.u_opacity.value = teamOpacityRef.current;
@@ -610,7 +717,8 @@ const ParticleText = ({
           const material = pointsMesh.material as any;
           if (particlesHiddenRef.current) {
             if (material.uniforms) {
-              if (material.uniforms.u_opacity) material.uniforms.u_opacity.value = 0;
+              if (material.uniforms.u_opacity)
+                material.uniforms.u_opacity.value = 0;
             } else {
               material.opacity = 0;
             }
@@ -618,13 +726,16 @@ const ParticleText = ({
             const lerpedColor = new THREE.Color().setRGB(
               THREE.MathUtils.lerp(0.039, 1.0, darkProgress),
               THREE.MathUtils.lerp(0.039, 1.0, darkProgress),
-              THREE.MathUtils.lerp(0.047, 1.0, darkProgress)
+              THREE.MathUtils.lerp(0.047, 1.0, darkProgress),
             );
-            const lerpedOpacity = 0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
+            const lerpedOpacity =
+              0.95 * (1.0 - sProgress) * (1.0 - darkProgress);
 
             if (material.uniforms) {
-              if (material.uniforms.u_color) material.uniforms.u_color.value.copy(lerpedColor);
-              if (material.uniforms.u_opacity) material.uniforms.u_opacity.value = lerpedOpacity;
+              if (material.uniforms.u_color)
+                material.uniforms.u_color.value.copy(lerpedColor);
+              if (material.uniforms.u_opacity)
+                material.uniforms.u_opacity.value = lerpedOpacity;
             } else {
               material.color.copy(lerpedColor);
               material.opacity = lerpedOpacity;
@@ -641,7 +752,7 @@ const ParticleText = ({
         [-3.0, 1.8, 0],
         [-1.0, 1.8, 0],
         [1.0, 1.8, 0],
-        [3.0, 1.8, 0]
+        [3.0, 1.8, 0],
       ];
       const projected = localPositions.map((pos) => {
         tempV.set(pos[0], pos[1], pos[2]);
@@ -652,15 +763,19 @@ const ParticleText = ({
           y: (1.0 - (tempV.y * 0.5 + 0.5)) * 100,
         };
       });
-      window.dispatchEvent(new CustomEvent("social-links-positions", { detail: projected }));
+      window.dispatchEvent(
+        new CustomEvent("social-links-positions", { detail: projected }),
+      );
     }
   });
 
   const activeShapeResolved = footerContactActive
     ? undefined
-    : (inFooterState 
-        ? "idle" 
-        : (isTeamMode ? teamActiveShape : undefined));
+    : inFooterState
+      ? "idle"
+      : isTeamMode
+        ? teamActiveShape
+        : undefined;
 
   return (
     <group ref={parentGroupRef} position={[position[0], 0, position[2]]}>
@@ -724,9 +839,16 @@ const ParticleText = ({
 };
 
 // ─── FLYWEIGHT PATTERN CACHE FOR STAR PARTICLES ───────────────────────────
-const starParticleFlyweightCache = new Map<string, { x: number; y: number; z: number }[]>();
+const starParticleFlyweightCache = new Map<
+  string,
+  { x: number; y: number; z: number }[]
+>();
 
-const getStarParticleFlyweightData = (density: number, scale: number, count: number) => {
+const getStarParticleFlyweightData = (
+  density: number,
+  scale: number,
+  count: number,
+) => {
   const cacheKey = `${density}_${scale}_${count}`;
   if (starParticleFlyweightCache.has(cacheKey)) {
     return starParticleFlyweightCache.get(cacheKey)!;
@@ -1150,7 +1272,8 @@ const PhoneHTML = () => {
   const [activeApp, setActiveApp] = useState<
     "home" | "aether" | "neural" | "vortex" | string
   >("home");
-  const [currentWallpaper, setCurrentWallpaper] = useState<string>("/phone-bg.png");
+  const [currentWallpaper, setCurrentWallpaper] =
+    useState<string>("/phone-bg.png");
 
   useEffect(() => {
     const handleSetWallpaper = (e: Event) => {
@@ -1209,8 +1332,10 @@ const PhoneHTML = () => {
       if (isOver) {
         const phoneCenterX = winW / 2;
         const phoneCenterY = winH / 2;
-        localMouseRef.current.targetX = (e.clientX - phoneCenterX) / (phoneW / 2);
-        localMouseRef.current.targetY = -(e.clientY - phoneCenterY) / (phoneH / 2);
+        localMouseRef.current.targetX =
+          (e.clientX - phoneCenterX) / (phoneW / 2);
+        localMouseRef.current.targetY =
+          -(e.clientY - phoneCenterY) / (phoneH / 2);
       }
 
       if (lensRef.current) {
@@ -1249,18 +1374,15 @@ const PhoneHTML = () => {
   const currentAppRef = useRef<string>("home");
   const scrollAppRef = useRef<string>("home");
 
-  const openApp = useCallback(
-    (targetApp: string) => {
-      if (currentAppRef.current === targetApp) return;
+  const openApp = useCallback((targetApp: string) => {
+    if (currentAppRef.current === targetApp) return;
 
-      setActiveApp(targetApp);
-      currentAppRef.current = targetApp;
-      window.dispatchEvent(
-        new CustomEvent("active-app-change", { detail: targetApp })
-      );
-    },
-    []
-  );
+    setActiveApp(targetApp);
+    currentAppRef.current = targetApp;
+    window.dispatchEvent(
+      new CustomEvent("active-app-change", { detail: targetApp }),
+    );
+  }, []);
 
   const handleIconClick = (appName: string) => {
     openApp(appName);
@@ -1272,7 +1394,7 @@ const PhoneHTML = () => {
       appsProgressRef.current = p;
 
       let nextApp = "home";
-      if (p >= 0.10 && p < 0.28) {
+      if (p >= 0.1 && p < 0.28) {
         nextApp = "aether";
       } else if (p >= 0.28 && p < 0.46) {
         nextApp = "neural";
@@ -1325,7 +1447,8 @@ const PhoneHTML = () => {
       const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
       // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
-      const zoomProgress = currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
+      const zoomProgress =
+        currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
       const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
       const isVisible =
@@ -1338,14 +1461,14 @@ const PhoneHTML = () => {
       // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
       const shaderZoomP = progress > 0.62 ? zoomProgress : 0.0;
       const shaderMatrixP =
-        progress > 0.62 && zoomProgress > 0.90
-          ? (zoomProgress - 0.90) / 0.10
+        progress > 0.62 && zoomProgress > 0.9
+          ? (zoomProgress - 0.9) / 0.1
           : 0.0;
 
       window.dispatchEvent(
         new CustomEvent("shader-progress", {
           detail: { zoom: shaderZoomP, matrix: shaderMatrixP },
-        })
+        }),
       );
 
       if (isVisible) {
@@ -1353,8 +1476,16 @@ const PhoneHTML = () => {
         const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
 
         // Smooth lerp mouse coordinates
-        mouseRef.current.x = lerp(mouseRef.current.x, mouseRef.current.targetX, 0.06);
-        mouseRef.current.y = lerp(mouseRef.current.y, mouseRef.current.targetY, 0.06);
+        mouseRef.current.x = lerp(
+          mouseRef.current.x,
+          mouseRef.current.targetX,
+          0.06,
+        );
+        mouseRef.current.y = lerp(
+          mouseRef.current.y,
+          mouseRef.current.targetY,
+          0.06,
+        );
 
         const mx = mouseRef.current.x;
         const my = mouseRef.current.y;
@@ -1364,12 +1495,25 @@ const PhoneHTML = () => {
         const mouseInfluence = isZooming ? 0 : Math.min(1.0, smoothedEntry);
 
         // Spacetime distortion parameters on direct phone hover
-        const targetHover = (isOverPhoneRef.current && mouseInfluence > 0.01) ? 1.0 : 0.0;
-        hoverProximityRef.current = lerp(hoverProximityRef.current, targetHover, 0.1);
+        const targetHover =
+          isOverPhoneRef.current && mouseInfluence > 0.01 ? 1.0 : 0.0;
+        hoverProximityRef.current = lerp(
+          hoverProximityRef.current,
+          targetHover,
+          0.1,
+        );
         const hoverProximity = hoverProximityRef.current;
 
-        localMouseRef.current.x = lerp(localMouseRef.current.x, localMouseRef.current.targetX, 0.1);
-        localMouseRef.current.y = lerp(localMouseRef.current.y, localMouseRef.current.targetY, 0.1);
+        localMouseRef.current.x = lerp(
+          localMouseRef.current.x,
+          localMouseRef.current.targetX,
+          0.1,
+        );
+        localMouseRef.current.y = lerp(
+          localMouseRef.current.y,
+          localMouseRef.current.targetY,
+          0.1,
+        );
         const lx = localMouseRef.current.x;
         const ly = localMouseRef.current.y;
         const localDist = Math.sqrt(lx * lx + ly * ly);
@@ -1378,7 +1522,8 @@ const PhoneHTML = () => {
         const targetZ = -12.0 * hoverProximity;
 
         // 2. Liquid wave ripple
-        const waveRipple = Math.sin(time * 4.0 - localDist * 6.0) * 0.3 * hoverProximity;
+        const waveRipple =
+          Math.sin(time * 4.0 - localDist * 6.0) * 0.3 * hoverProximity;
 
         // 3. Dynamic magnetic push & hover tilt
         const pushX = lx * 1.5 * hoverProximity;
@@ -1395,27 +1540,37 @@ const PhoneHTML = () => {
         const mouseParallaxX = mx * 2.0 * mouseInfluence;
         const mouseParallaxY = -my * 2.0 * mouseInfluence;
 
-        const isMobilePhoneView = typeof window !== "undefined" && window.innerWidth < 768;
+        const isMobilePhoneView =
+          typeof window !== "undefined" && window.innerWidth < 768;
 
         // Translation: Center phone horizontally and shift vertically on mobile, leave PC unchanged
         const targetX = isMobilePhoneView
-          ? lerp(lerp(-70, 0, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX
-          : lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) + mouseParallaxX + pushX;
+          ? lerp(lerp(-70, 0, smoothedEntry), 0, smoothedZoom) +
+            mouseParallaxX +
+            pushX
+          : lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) +
+            mouseParallaxX +
+            pushX;
 
         const targetY = isMobilePhoneView
-          ? lerp(lerp(-3, -11, smoothedEntry), 0, smoothedZoom) + mouseParallaxY + pushY
+          ? lerp(lerp(-3, -11, smoothedEntry), 0, smoothedZoom) +
+            mouseParallaxY +
+            pushY
           : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
         const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.65 : 1.0;
-        const baseScale = (0.65 + 0.35 * smoothedEntry) * (1.0 + 0.03 * hoverProximity) * mobilePhoneScaleMultiplier;
+        const baseScale =
+          (0.65 + 0.35 * smoothedEntry) *
+          (1.0 + 0.03 * hoverProximity) *
+          mobilePhoneScaleMultiplier;
         const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
         // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
         const isHome = activeApp === "home";
         const isAppDisplayPhase = currentProgress < 0.62;
-        const targetYDest = (isHome && isAppDisplayPhase) ? 27 : 0;
-        const targetXDest = (isHome && isAppDisplayPhase) ? 3 : 0;
+        const targetYDest = isHome && isAppDisplayPhase ? 27 : 0;
+        const targetXDest = isHome && isAppDisplayPhase ? 3 : 0;
         const targetZDest = 0;
 
         let baseTargetRotY = lerp(216, targetYDest, smoothedEntry) + mouseTiltY;
@@ -1437,7 +1592,8 @@ const PhoneHTML = () => {
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
 
         if (wrapperRef.current) {
-          wrapperRef.current.style.willChange = zoomProgress > 0 ? "transform" : "auto";
+          wrapperRef.current.style.willChange =
+            zoomProgress > 0 ? "transform" : "auto";
           wrapperRef.current.style.transform = `
             translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), ${targetZ.toFixed(2)}px)
             scale(${targetScale.toFixed(3)})
@@ -1473,8 +1629,16 @@ const PhoneHTML = () => {
             const x6 = (-6 * (1 - faceFactor)).toFixed(2);
 
             const shadowX = (-12 * (1 - faceFactor) + pushX * 2).toFixed(2);
-            const shadowY = (25 - 10 * faceFactor + ly * 15 * hoverProximity).toFixed(2);
-            const shadowBlur = (50 - 20 * faceFactor + hoverProximity * 20).toFixed(2);
+            const shadowY = (
+              25 -
+              10 * faceFactor +
+              ly * 15 * hoverProximity
+            ).toFixed(2);
+            const shadowBlur = (
+              50 -
+              20 * faceFactor +
+              hoverProximity * 20
+            ).toFixed(2);
 
             bezelRef.current.style.boxShadow = `
               ${x1}px 0px 0px #3f3f46,
@@ -1490,19 +1654,27 @@ const PhoneHTML = () => {
         }
 
         if (bezelHighlightRef.current) {
-          bezelHighlightRef.current.style.opacity = (faceFactor * housingOpacity).toFixed(2);
+          bezelHighlightRef.current.style.opacity = (
+            faceFactor * housingOpacity
+          ).toFixed(2);
         }
 
         if (glareRef.current) {
-          const glareOpacity = (0.12 - 0.04 * faceFactor + hoverProximity * 0.16) * housingOpacity;
-          const glareShift = (-40 * faceFactor + lx * 70 * hoverProximity).toFixed(1);
+          const glareOpacity =
+            (0.12 - 0.04 * faceFactor + hoverProximity * 0.16) * housingOpacity;
+          const glareShift = (
+            -40 * faceFactor +
+            lx * 70 * hoverProximity
+          ).toFixed(1);
           glareRef.current.style.opacity = glareOpacity.toFixed(2);
           glareRef.current.style.transform = `skewX(${20 - 30 * faceFactor}deg) translateX(${glareShift}px)`;
         }
 
         if (lensRef.current) {
           const isOverScreen = isOverPhoneRef.current && mouseInfluence > 0.01;
-          lensRef.current.style.opacity = isOverScreen ? hoverProximity.toFixed(2) : "0";
+          lensRef.current.style.opacity = isOverScreen
+            ? hoverProximity.toFixed(2)
+            : "0";
         }
 
         if (leftControlsRef.current) {
@@ -1849,8 +2021,21 @@ const PhoneHTML = () => {
             }}
           >
             {/* SVG Spacetime Distortion Filter for Localized App Screen Lens */}
-            <svg style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}>
-              <filter id="phone-app-spacetime" x="-50%" y="-50%" width="200%" height="200%">
+            <svg
+              style={{
+                position: "absolute",
+                width: 0,
+                height: 0,
+                pointerEvents: "none",
+              }}
+            >
+              <filter
+                id="phone-app-spacetime"
+                x="-50%"
+                y="-50%"
+                width="200%"
+                height="200%"
+              >
                 <feTurbulence
                   type="fractalNoise"
                   baseFrequency="0.045 0.045"
@@ -1882,8 +2067,10 @@ const PhoneHTML = () => {
                 opacity: 0,
                 backdropFilter: "url(#phone-app-spacetime)",
                 WebkitBackdropFilter: "url(#phone-app-spacetime)",
-                maskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
-                WebkitMaskImage: "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
+                maskImage:
+                  "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
+                WebkitMaskImage:
+                  "radial-gradient(circle, rgba(0,0,0,1) 0%, rgba(0,0,0,0.6) 45%, rgba(0,0,0,0) 70%)",
                 border: "none",
                 boxShadow: "none",
                 willChange: "transform, opacity",
@@ -2009,7 +2196,9 @@ const PhoneHTML = () => {
                   visibility: activeApp === "home" ? "visible" : "hidden",
                   pointerEvents: activeApp === "home" ? "auto" : "none",
                   zIndex: activeApp === "home" ? 10 : 1,
-                  backgroundImage: currentWallpaper.includes("gradient") ? currentWallpaper : `url(${currentWallpaper})`,
+                  backgroundImage: currentWallpaper.includes("gradient")
+                    ? currentWallpaper
+                    : `url(${currentWallpaper})`,
                   backgroundSize: "cover",
                   backgroundPosition: "center",
                 }}
@@ -2396,8 +2585,10 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(2, 132, 199, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
-                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                            boxShadow:
+                              "0 8px 16px rgba(2, 132, 199, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
                           onMouseEnter={(e) =>
                             (e.currentTarget.style.transform = "scale(1.08)")
@@ -2450,8 +2641,10 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(8, 145, 178, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
-                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                            boxShadow:
+                              "0 8px 16px rgba(8, 145, 178, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
                           onMouseEnter={(e) =>
                             (e.currentTarget.style.transform = "scale(1.08)")
@@ -2509,8 +2702,10 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(15, 23, 42, 0.4), inset 0 1px 0 rgba(255,255,255,0.2)",
-                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                            boxShadow:
+                              "0 8px 16px rgba(15, 23, 42, 0.4), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
                           onMouseEnter={(e) =>
                             (e.currentTarget.style.transform = "scale(1.08)")
@@ -2563,8 +2758,10 @@ const PhoneHTML = () => {
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            boxShadow: "0 8px 16px rgba(236, 72, 153, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
-                            transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                            boxShadow:
+                              "0 8px 16px rgba(236, 72, 153, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                            transition:
+                              "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
                           onMouseEnter={(e) =>
                             (e.currentTarget.style.transform = "scale(1.08)")
@@ -2581,7 +2778,14 @@ const PhoneHTML = () => {
                             stroke="#ffffff"
                             strokeWidth="2"
                           >
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <rect
+                              x="3"
+                              y="3"
+                              width="18"
+                              height="18"
+                              rx="2"
+                              ry="2"
+                            />
                             <circle cx="8.5" cy="8.5" r="1.5" fill="#ffffff" />
                             <polyline points="21 15 16 10 5 21" />
                           </svg>
@@ -2630,7 +2834,8 @@ const PhoneHTML = () => {
                       justifyContent: "center",
                       cursor: "pointer",
                       boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
-                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                      transition:
+                        "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
                     onClick={() => handleIconClick("phone")}
                     onMouseEnter={(e) =>
@@ -2665,7 +2870,8 @@ const PhoneHTML = () => {
                       justifyContent: "center",
                       cursor: "pointer",
                       boxShadow: "0 4px 12px rgba(59, 130, 246, 0.3)",
-                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                      transition:
+                        "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
                     onClick={() => handleIconClick("messages")}
                     onMouseEnter={(e) =>
@@ -2700,7 +2906,8 @@ const PhoneHTML = () => {
                       justifyContent: "center",
                       cursor: "pointer",
                       boxShadow: "0 4px 12px rgba(225, 29, 72, 0.3)",
-                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                      transition:
+                        "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
                     onClick={() => handleIconClick("music")}
                     onMouseEnter={(e) =>
@@ -2737,7 +2944,8 @@ const PhoneHTML = () => {
                       justifyContent: "center",
                       cursor: "pointer",
                       boxShadow: "0 4px 12px rgba(217, 119, 6, 0.3)",
-                      transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                      transition:
+                        "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
                     onClick={() => handleIconClick("notes")}
                     onMouseEnter={(e) =>
@@ -2833,7 +3041,8 @@ const PhoneHTML = () => {
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "weather" ? 1 : 0,
-                  transform: activeApp === "weather" ? "scale(1)" : "scale(0.1)",
+                  transform:
+                    activeApp === "weather" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "88% 28%",
                   visibility: activeApp === "weather" ? "visible" : "hidden",
                   pointerEvents: activeApp === "weather" ? "auto" : "none",
@@ -2862,7 +3071,11 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <CameraApp onBack={() => handleIconClick("home")} onOpenApp={(app) => handleIconClick(app)} isActive={activeApp === "camera"} />
+                <CameraApp
+                  onBack={() => handleIconClick("home")}
+                  onOpenApp={(app) => handleIconClick(app)}
+                  isActive={activeApp === "camera"}
+                />
               </div>
 
               {/* ─── WALLPAPER DETAIL ─── */}
@@ -2873,7 +3086,8 @@ const PhoneHTML = () => {
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "wallpaper" ? 1 : 0,
-                  transform: activeApp === "wallpaper" ? "scale(1)" : "scale(0.1)",
+                  transform:
+                    activeApp === "wallpaper" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "43% 45%",
                   visibility: activeApp === "wallpaper" ? "visible" : "hidden",
                   pointerEvents: activeApp === "wallpaper" ? "auto" : "none",
@@ -2882,7 +3096,11 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <WallpaperApp onBack={() => handleIconClick("home")} onOpenApp={(app) => handleIconClick(app)} isActive={activeApp === "wallpaper"} />
+                <WallpaperApp
+                  onBack={() => handleIconClick("home")}
+                  onOpenApp={(app) => handleIconClick(app)}
+                  isActive={activeApp === "wallpaper"}
+                />
               </div>
 
               {/* ─── BROWSER DETAIL ─── */}
@@ -2893,7 +3111,8 @@ const PhoneHTML = () => {
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "browser" ? 1 : 0,
-                  transform: activeApp === "browser" ? "scale(1)" : "scale(0.1)",
+                  transform:
+                    activeApp === "browser" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "12% 45%",
                   visibility: activeApp === "browser" ? "visible" : "hidden",
                   pointerEvents: activeApp === "browser" ? "auto" : "none",
@@ -2953,7 +3172,8 @@ const PhoneHTML = () => {
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
                   opacity: activeApp === "messages" ? 1 : 0,
-                  transform: activeApp === "messages" ? "scale(1)" : "scale(0.1)",
+                  transform:
+                    activeApp === "messages" ? "scale(1)" : "scale(0.1)",
                   transformOrigin: "40% 90%",
                   visibility: activeApp === "messages" ? "visible" : "hidden",
                   pointerEvents: activeApp === "messages" ? "auto" : "none",
@@ -3438,19 +3658,22 @@ export default function Canvas3D({
   logoSpringGrowth?: number;
   logoDamping?: number;
 }) {
-  const [eventSource, setEventSource] = useState<HTMLElement | undefined>(undefined);
+  const [eventSource, setEventSource] = useState<HTMLElement | undefined>(
+    undefined,
+  );
   const [isAppsVisible, setIsAppsVisible] = useState(true);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
       setEventSource(document.body);
     }
-    
+
     const handleVisibility = (e: Event) => {
       setIsAppsVisible((e as CustomEvent).detail);
     };
     window.addEventListener("apps-visibility", handleVisibility);
-    return () => window.removeEventListener("apps-visibility", handleVisibility);
+    return () =>
+      window.removeEventListener("apps-visibility", handleVisibility);
   }, []);
 
   return (
@@ -3483,7 +3706,8 @@ export default function Canvas3D({
             fontSize: "clamp(6.4rem, 17.6vw, 12.16rem)",
             color: "#ffffff",
             opacity: 0.85,
-            WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 100%)",
             pointerEvents: "none",
             zIndex: -4, // Behind white-bg-window
             fontWeight: "800",
@@ -3621,7 +3845,7 @@ export default function Canvas3D({
 
       {/* Fixed Full-Screen WebGL Subpixel & Matrix Shader Overlay */}
       <ScreenShaderOverlay zoomProgress={0} matrixProgress={0} />
-      
+
       {/* Dev Menu */}
       <FluidDevMenu />
     </>

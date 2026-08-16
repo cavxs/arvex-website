@@ -21,7 +21,12 @@ interface GlyphFlyweights {
 const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   const size = Math.ceil(fontSize * 3.0);
 
-  const makeSprite = (char: string, color: string, glowColor?: string, blur = 0): HTMLCanvasElement => {
+  const makeSprite = (
+    char: string,
+    color: string,
+    glowColor?: string,
+    blur = 0,
+  ): HTMLCanvasElement => {
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
@@ -113,7 +118,12 @@ interface VelocityCell {
 }
 
 // Helper: Binary User Avatar Icon pixel-mask check with distinct round head, neck gap & curved shoulders
-const isInsideUserIcon = (ax: number, ay: number, cx: number, cy: number): { hit: boolean; isHead: boolean; isCore: boolean } => {
+const isInsideUserIcon = (
+  ax: number,
+  ay: number,
+  cx: number,
+  cy: number,
+): { hit: boolean; isHead: boolean; isCore: boolean } => {
   const iconSize = 85; // total screen size in pixels
   const relX = (cx - ax) / iconSize; // -0.5 to 0.5
   const relY = (cy - ay) / iconSize; // -0.5 to 0.5
@@ -123,7 +133,7 @@ const isInsideUserIcon = (ax: number, ay: number, cx: number, cy: number): { hit
   }
 
   // 1. Distinct Round Head: center at (0, -0.22), radius = 0.18
-  const headDist = Math.hypot(relX, relY - (-0.22));
+  const headDist = Math.hypot(relX, relY - -0.22);
   if (headDist <= 0.18) {
     return { hit: true, isHead: true, isCore: headDist <= 0.08 };
   }
@@ -135,10 +145,14 @@ const isInsideUserIcon = (ax: number, ay: number, cx: number, cy: number): { hit
 
   // 3. Smooth Curved Shoulders / Torso: from relY = 0.04 to relY = 0.44
   if (relY >= 0.04 && relY <= 0.44) {
-    const progress = (relY - 0.04) / 0.40; // 0 to 1
+    const progress = (relY - 0.04) / 0.4; // 0 to 1
     const shoulderW = 0.42 * Math.sin(progress * Math.PI * 0.85); // smooth curved silhouette
     if (Math.abs(relX) <= shoulderW) {
-      return { hit: true, isHead: false, isCore: Math.abs(relX) <= shoulderW * 0.40 };
+      return {
+        hit: true,
+        isHead: false,
+        isCore: Math.abs(relX) <= shoulderW * 0.4,
+      };
     }
   }
 
@@ -151,151 +165,191 @@ let cachedWidth = 0;
 let cachedHeight = 0;
 
 const getFlightsData = (width: number, height: number) => {
-    if (cachedFlightsData && cachedWidth === width && cachedHeight === height) {
-        return cachedFlightsData;
-    }
-    
-    const isMobile = width < 768;
-
-    const clusters = isMobile
-      ? [
-          // West Cluster (Americas)
-          [
-            { cx: width * 0.18, cy: height * 0.38 },
-            { cx: width * 0.28, cy: height * 0.32 },
-            { cx: width * 0.34, cy: height * 0.44 },
-            { cx: width * 0.22, cy: height * 0.50 }
-          ],
-          // Central Cluster (Europe / MidEast / Africa)
-          [
-            { cx: width * 0.44, cy: height * 0.56 },
-            { cx: width * 0.58, cy: height * 0.52 },
-            { cx: width * 0.54, cy: height * 0.66 },
-            { cx: width * 0.40, cy: height * 0.62 }
-          ],
-          // East Cluster (Asia / Pacific)
-          [
-            { cx: width * 0.72, cy: height * 0.38 },
-            { cx: width * 0.85, cy: height * 0.32 },
-            { cx: width * 0.82, cy: height * 0.44 },
-            { cx: width * 0.68, cy: height * 0.50 }
-          ]
-        ]
-      : [
-          [
-            { cx: width * 0.18, cy: height * 0.38 },
-            { cx: width * 0.28, cy: height * 0.28 },
-            { cx: width * 0.34, cy: height * 0.42 },
-            { cx: width * 0.22, cy: height * 0.50 }
-          ],
-          [
-            { cx: width * 0.45, cy: height * 0.75 },
-            { cx: width * 0.58, cy: height * 0.70 },
-            { cx: width * 0.52, cy: height * 0.88 },
-            { cx: width * 0.38, cy: height * 0.85 }
-          ],
-          [
-            { cx: width * 0.72, cy: height * 0.35 },
-            { cx: width * 0.85, cy: height * 0.28 },
-            { cx: width * 0.82, cy: height * 0.45 },
-            { cx: width * 0.68, cy: height * 0.50 }
-          ]
-        ];
-    
-    const rawConns: any[] = [];
-    const addIntraCluster = (cIdx: number, startP: number, endP: number) => {
-        const cluster = clusters[cIdx];
-        for (let i = 0; i < cluster.length; i++) {
-            for (let j = i + 1; j < cluster.length; j++) {
-                rawConns.push({
-                    p0: cluster[i], p1: cluster[j], 
-                    startP: startP + (i + j) * 0.015,
-                    endP, 
-                    curvature: 0.15
-                });
-            }
-        }
-    };
-
-    addIntraCluster(0, 0.0, 0.15);
-    rawConns.push({ p0: clusters[0][2], p1: clusters[1][0], startP: 0.10, endP: 0.25, curvature: 0.25 });
-    rawConns.push({ p0: clusters[0][3], p1: clusters[1][3], startP: 0.15, endP: 0.30, curvature: 0.25 });
-    addIntraCluster(1, 0.20, 0.40);
-    rawConns.push({ p0: clusters[1][1], p1: clusters[2][0], startP: 0.35, endP: 0.50, curvature: 0.25 });
-    rawConns.push({ p0: clusters[1][2], p1: clusters[2][2], startP: 0.40, endP: 0.55, curvature: 0.25 });
-    addIntraCluster(2, 0.45, 0.60);
-    rawConns.push({ p0: clusters[2][3], p1: clusters[0][1], startP: 0.50, endP: 0.60, curvature: 0.3 });
-
-    const arcs = rawConns.map(c => {
-        const dx = c.p1.cx - c.p0.cx;
-        const dy = c.p1.cy - c.p0.cy;
-        const L = Math.hypot(dx, dy);
-        
-        let nx = -dy / L;
-        let ny = dx / L;
-        if (ny < 0) { nx = -nx; ny = -ny; }
-        
-        const H = L * c.curvature;
-        const R = (0.25 * L * L + H * H) / (2 * H);
-        
-        const mx = c.p0.cx + dx / 2;
-        const my = c.p0.cy + dy / 2;
-        const cx = mx + nx * (R - H);
-        const cy = my + ny * (R - H);
-        
-        const theta0 = Math.atan2(c.p0.cy - cy, c.p0.cx - cx);
-        const theta1 = Math.atan2(c.p1.cy - cy, c.p1.cx - cx);
-        
-        let dTheta = theta1 - theta0;
-        while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
-        while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
-        
-        return { ...c, cx, cy, R, theta0, dTheta, L };
-    });
-    
-    cachedFlightsData = { clusters, arcs };
-    cachedWidth = width;
-    cachedHeight = height;
+  if (cachedFlightsData && cachedWidth === width && cachedHeight === height) {
     return cachedFlightsData;
+  }
+
+  const isMobile = width < 768;
+
+  const clusters = isMobile
+    ? [
+        // West Cluster (Americas)
+        [
+          { cx: width * 0.18, cy: height * 0.38 },
+          { cx: width * 0.28, cy: height * 0.32 },
+          { cx: width * 0.34, cy: height * 0.44 },
+          { cx: width * 0.22, cy: height * 0.5 },
+        ],
+        // Central Cluster (Europe / MidEast / Africa)
+        [
+          { cx: width * 0.44, cy: height * 0.56 },
+          { cx: width * 0.58, cy: height * 0.52 },
+          { cx: width * 0.54, cy: height * 0.66 },
+          { cx: width * 0.4, cy: height * 0.62 },
+        ],
+        // East Cluster (Asia / Pacific)
+        [
+          { cx: width * 0.72, cy: height * 0.38 },
+          { cx: width * 0.85, cy: height * 0.32 },
+          { cx: width * 0.82, cy: height * 0.44 },
+          { cx: width * 0.68, cy: height * 0.5 },
+        ],
+      ]
+    : [
+        [
+          { cx: width * 0.18, cy: height * 0.38 },
+          { cx: width * 0.28, cy: height * 0.28 },
+          { cx: width * 0.34, cy: height * 0.42 },
+          { cx: width * 0.22, cy: height * 0.5 },
+        ],
+        [
+          { cx: width * 0.45, cy: height * 0.75 },
+          { cx: width * 0.58, cy: height * 0.7 },
+          { cx: width * 0.52, cy: height * 0.88 },
+          { cx: width * 0.38, cy: height * 0.85 },
+        ],
+        [
+          { cx: width * 0.72, cy: height * 0.35 },
+          { cx: width * 0.85, cy: height * 0.28 },
+          { cx: width * 0.82, cy: height * 0.45 },
+          { cx: width * 0.68, cy: height * 0.5 },
+        ],
+      ];
+
+  const rawConns: any[] = [];
+  const addIntraCluster = (cIdx: number, startP: number, endP: number) => {
+    const cluster = clusters[cIdx];
+    for (let i = 0; i < cluster.length; i++) {
+      for (let j = i + 1; j < cluster.length; j++) {
+        rawConns.push({
+          p0: cluster[i],
+          p1: cluster[j],
+          startP: startP + (i + j) * 0.015,
+          endP,
+          curvature: 0.15,
+        });
+      }
+    }
+  };
+
+  addIntraCluster(0, 0.0, 0.15);
+  rawConns.push({
+    p0: clusters[0][2],
+    p1: clusters[1][0],
+    startP: 0.1,
+    endP: 0.25,
+    curvature: 0.25,
+  });
+  rawConns.push({
+    p0: clusters[0][3],
+    p1: clusters[1][3],
+    startP: 0.15,
+    endP: 0.3,
+    curvature: 0.25,
+  });
+  addIntraCluster(1, 0.2, 0.4);
+  rawConns.push({
+    p0: clusters[1][1],
+    p1: clusters[2][0],
+    startP: 0.35,
+    endP: 0.5,
+    curvature: 0.25,
+  });
+  rawConns.push({
+    p0: clusters[1][2],
+    p1: clusters[2][2],
+    startP: 0.4,
+    endP: 0.55,
+    curvature: 0.25,
+  });
+  addIntraCluster(2, 0.45, 0.6);
+  rawConns.push({
+    p0: clusters[2][3],
+    p1: clusters[0][1],
+    startP: 0.5,
+    endP: 0.6,
+    curvature: 0.3,
+  });
+
+  const arcs = rawConns.map((c) => {
+    const dx = c.p1.cx - c.p0.cx;
+    const dy = c.p1.cy - c.p0.cy;
+    const L = Math.hypot(dx, dy);
+
+    let nx = -dy / L;
+    let ny = dx / L;
+    if (ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    const H = L * c.curvature;
+    const R = (0.25 * L * L + H * H) / (2 * H);
+
+    const mx = c.p0.cx + dx / 2;
+    const my = c.p0.cy + dy / 2;
+    const cx = mx + nx * (R - H);
+    const cy = my + ny * (R - H);
+
+    const theta0 = Math.atan2(c.p0.cy - cy, c.p0.cx - cx);
+    const theta1 = Math.atan2(c.p1.cy - cy, c.p1.cx - cx);
+
+    let dTheta = theta1 - theta0;
+    while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+    while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+
+    return { ...c, cx, cy, R, theta0, dTheta, L };
+  });
+
+  cachedFlightsData = { clusters, arcs };
+  cachedWidth = width;
+  cachedHeight = height;
+  return cachedFlightsData;
 };
 
 let cachedCandlesData: any = null;
 const getCandlesData = (width: number, height: number) => {
-    if (cachedCandlesData && cachedWidth === width && cachedHeight === height) {
-        return cachedCandlesData;
-    }
-    
-    const candles = [];
-    const candleWidth = 32;
-    const numCandles = Math.floor(width * 2 / candleWidth); // Generate enough to scroll
-    
-    let currentPrice = height * 0.5;
-    
-    // Generate right to left (index 0 is left-most, meaning oldest)
-    // Actually, we'll just generate an array and scroll it leftwards.
-    for (let i = 0; i < numCandles; i++) {
-        const move = (Math.random() - 0.45) * height * 0.25; 
-        const close = currentPrice - move; 
-        const open = currentPrice;
-        
-        const high = Math.min(open, close) - Math.random() * height * 0.15;
-        const low = Math.max(open, close) + Math.random() * height * 0.15;
-        
-        const isBullish = close < open;
-        
-        candles.push({
-            open, close, high, low, isBullish
-        });
-        
-        currentPrice = close;
-        
-        // Keep price bounded between 0.28 and 0.72 so it doesn't overlap text at 0.85
-        if (currentPrice < height * 0.28) currentPrice = height * 0.28 + Math.random() * 40;
-        if (currentPrice > height * 0.72) currentPrice = height * 0.72 - Math.random() * 40;
-    }
-    
-    cachedCandlesData = candles;
-    return candles;
+  if (cachedCandlesData && cachedWidth === width && cachedHeight === height) {
+    return cachedCandlesData;
+  }
+
+  const candles = [];
+  const candleWidth = 32;
+  const numCandles = Math.floor((width * 2) / candleWidth); // Generate enough to scroll
+
+  let currentPrice = height * 0.5;
+
+  // Generate right to left (index 0 is left-most, meaning oldest)
+  // Actually, we'll just generate an array and scroll it leftwards.
+  for (let i = 0; i < numCandles; i++) {
+    const move = (Math.random() - 0.45) * height * 0.25;
+    const close = currentPrice - move;
+    const open = currentPrice;
+
+    const high = Math.min(open, close) - Math.random() * height * 0.15;
+    const low = Math.max(open, close) + Math.random() * height * 0.15;
+
+    const isBullish = close < open;
+
+    candles.push({
+      open,
+      close,
+      high,
+      low,
+      isBullish,
+    });
+
+    currentPrice = close;
+
+    // Keep price bounded between 0.28 and 0.72 so it doesn't overlap text at 0.85
+    if (currentPrice < height * 0.28)
+      currentPrice = height * 0.28 + Math.random() * 40;
+    if (currentPrice > height * 0.72)
+      currentPrice = height * 0.72 - Math.random() * 40;
+  }
+
+  cachedCandlesData = candles;
+  return candles;
 };
 const getTopAnimatedHUDMask = (
   stage: number,
@@ -307,8 +361,12 @@ const getTopAnimatedHUDMask = (
   time: number,
   clockAngle: number,
   clockVelocity: number,
-  clockTrailLength: number
-): { isHUD: boolean; isAccent: boolean; colorType: "emerald" | "cyan" | "bright" } => {
+  clockTrailLength: number,
+): {
+  isHUD: boolean;
+  isAccent: boolean;
+  colorType: "emerald" | "cyan" | "bright";
+} => {
   const topY = height * 0.18;
 
   if (stage === 1) {
@@ -316,14 +374,14 @@ const getTopAnimatedHUDMask = (
     const cx = width / 2;
     const cy = height / 2;
     const r = Math.min(width, height) * 0.38; // Giant radius
-    
+
     const dx = x - cx;
     const dy = y - cy;
     const dist = Math.hypot(dx, dy);
 
     const isMobile = width < 768;
     const textZoneH = isMobile ? 55 : 45;
-    const textZoneW = width * (isMobile ? 0.44 : 0.40);
+    const textZoneW = width * (isMobile ? 0.44 : 0.4);
     const inTextZone = Math.abs(dy) < textZoneH && Math.abs(dx) < textZoneW;
 
     if (inTextZone) {
@@ -332,88 +390,99 @@ const getTopAnimatedHUDMask = (
 
     // Dotted Crosshairs (Background structural lines)
     if (dist > 45 && dist < r * 1.15) {
-       if (Math.abs(dx) <= 1.5 || Math.abs(dy) <= 1.5) {
-           if ((dist % 24) < 12) {
-               return { isHUD: true, isAccent: false, colorType: "emerald" };
-           }
-       }
+      if (Math.abs(dx) <= 1.5 || Math.abs(dy) <= 1.5) {
+        if (dist % 24 < 12) {
+          return { isHUD: true, isAccent: false, colorType: "emerald" };
+        }
+      }
     }
 
     if (dist <= r + 15) {
-       // High-Tech Outer Ring
-       if (Math.abs(dist - r) <= 4.5) {
-           const angle = Math.atan2(dy, dx);
-           const tick = Math.abs(Math.sin(angle * 12)); 
-           if (tick > 0.85) return { isHUD: true, isAccent: true, colorType: "bright" };
-           return { isHUD: true, isAccent: false, colorType: "emerald" };
-       }
+      // High-Tech Outer Ring
+      if (Math.abs(dist - r) <= 4.5) {
+        const angle = Math.atan2(dy, dx);
+        const tick = Math.abs(Math.sin(angle * 12));
+        if (tick > 0.85)
+          return { isHUD: true, isAccent: true, colorType: "bright" };
+        return { isHUD: true, isAccent: false, colorType: "emerald" };
+      }
 
-       // Inner Track 1 (Fast rotating cyan dashes)
-       const r1 = r * 0.85;
-       if (Math.abs(dist - r1) <= 3) {
-           const angle = Math.atan2(dy, dx);
-           if (Math.sin(angle * 24 - time * 2.5) > 0.4) return { isHUD: true, isAccent: false, colorType: "cyan" };
-       }
+      // Inner Track 1 (Fast rotating cyan dashes)
+      const r1 = r * 0.85;
+      if (Math.abs(dist - r1) <= 3) {
+        const angle = Math.atan2(dy, dx);
+        if (Math.sin(angle * 24 - time * 2.5) > 0.4)
+          return { isHUD: true, isAccent: false, colorType: "cyan" };
+      }
 
-       // Inner Track 2 (Slow counter-rotating thick emerald dashes)
-       const r2 = r * 0.60;
-       if (Math.abs(dist - r2) <= 5.5) {
-           const angle = Math.atan2(dy, dx);
-           if (Math.sin(angle * 8 + time * 1.0) > 0.6) return { isHUD: true, isAccent: true, colorType: "emerald" };
-       }
-       
-       // Center Core Structure
-       if (dist <= 10) return { isHUD: true, isAccent: true, colorType: "bright" };
-       if (Math.abs(dist - 20) <= 2.5) {
-           const angle = Math.atan2(dy, dx);
-           if (Math.sin(angle * 6 + time * 3.0) > 0.0) return { isHUD: true, isAccent: true, colorType: "cyan" };
-       }
+      // Inner Track 2 (Slow counter-rotating thick emerald dashes)
+      const r2 = r * 0.6;
+      if (Math.abs(dist - r2) <= 5.5) {
+        const angle = Math.atan2(dy, dx);
+        if (Math.sin(angle * 8 + time * 1.0) > 0.6)
+          return { isHUD: true, isAccent: true, colorType: "emerald" };
+      }
 
-       const targetAngle = clockAngle;
-       const cellAngle = Math.atan2(dy, dx);
+      // Center Core Structure
+      if (dist <= 10)
+        return { isHUD: true, isAccent: true, colorType: "bright" };
+      if (Math.abs(dist - 20) <= 2.5) {
+        const angle = Math.atan2(dy, dx);
+        if (Math.sin(angle * 6 + time * 3.0) > 0.0)
+          return { isHUD: true, isAccent: true, colorType: "cyan" };
+      }
 
-       // Dynamic Radar sweep trailing the clock hand
-       let angleDiff = targetAngle - cellAngle;
-       const isClockwise = clockVelocity >= 0;
-       
-       if (isClockwise) {
-           angleDiff = ((angleDiff % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-       } else {
-           angleDiff = -angleDiff;
-           angleDiff = ((angleDiff % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-       }
-       
-       const trailLength = clockTrailLength;
-       const innerTrailR = 25;
-       const outerTrailR = r * 0.98;
-       
-       if (trailLength > 0.02 && dist > innerTrailR && dist < outerTrailR && angleDiff > 0 && angleDiff < trailLength) {
-           const cellNoise = (x * 17 + y * 31) % 100 / 100;
-           if (cellNoise < ((trailLength - angleDiff) / trailLength) * 0.70) {
-               return { isHUD: true, isAccent: false, colorType: "cyan" };
-           }
-       }
+      const targetAngle = clockAngle;
+      const cellAngle = Math.atan2(dy, dx);
 
-       // Main Targeting Hand (tracks mouse directly)
-       const minCos = Math.cos(targetAngle);
-       const minSin = Math.sin(targetAngle);
-       const minProj = dx * minCos + dy * minSin;
-       const minPerp = Math.abs(dx * -minSin + dy * minCos);
+      // Dynamic Radar sweep trailing the clock hand
+      let angleDiff = targetAngle - cellAngle;
+      const isClockwise = clockVelocity >= 0;
 
-       if (minProj > 0 && minProj <= r * 0.95 && minPerp <= 3.5) {
-           return { isHUD: true, isAccent: true, colorType: "bright" };
-       }
+      if (isClockwise) {
+        angleDiff = ((angleDiff % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      } else {
+        angleDiff = -angleDiff;
+        angleDiff = ((angleDiff % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      }
 
-       // Secondary Sweeping Hand (Hour hand)
-       const hrAngle = time * 0.35;
-       const hrCos = Math.cos(hrAngle);
-       const hrSin = Math.sin(hrAngle);
-       const hrProj = dx * hrCos + dy * hrSin;
-       const hrPerp = Math.abs(dx * -hrSin + dy * hrCos);
+      const trailLength = clockTrailLength;
+      const innerTrailR = 25;
+      const outerTrailR = r * 0.98;
 
-       if (hrProj > 0 && hrProj <= r * 0.55 && hrPerp <= 5) {
-           return { isHUD: true, isAccent: true, colorType: "emerald" };
-       }
+      if (
+        trailLength > 0.02 &&
+        dist > innerTrailR &&
+        dist < outerTrailR &&
+        angleDiff > 0 &&
+        angleDiff < trailLength
+      ) {
+        const cellNoise = ((x * 17 + y * 31) % 100) / 100;
+        if (cellNoise < ((trailLength - angleDiff) / trailLength) * 0.7) {
+          return { isHUD: true, isAccent: false, colorType: "cyan" };
+        }
+      }
+
+      // Main Targeting Hand (tracks mouse directly)
+      const minCos = Math.cos(targetAngle);
+      const minSin = Math.sin(targetAngle);
+      const minProj = dx * minCos + dy * minSin;
+      const minPerp = Math.abs(dx * -minSin + dy * minCos);
+
+      if (minProj > 0 && minProj <= r * 0.95 && minPerp <= 3.5) {
+        return { isHUD: true, isAccent: true, colorType: "bright" };
+      }
+
+      // Secondary Sweeping Hand (Hour hand)
+      const hrAngle = time * 0.35;
+      const hrCos = Math.cos(hrAngle);
+      const hrSin = Math.sin(hrAngle);
+      const hrProj = dx * hrCos + dy * hrSin;
+      const hrPerp = Math.abs(dx * -hrSin + dy * hrCos);
+
+      if (hrProj > 0 && hrProj <= r * 0.55 && hrPerp <= 5) {
+        return { isHUD: true, isAccent: true, colorType: "emerald" };
+      }
     }
   } else if (stage === 0) {
     // ─── STAGE 0: ALGORITHMS ───
@@ -428,96 +497,120 @@ const getTopAnimatedHUDMask = (
     const ringR = isMobile ? 16 : 26;
     const pulseBaseR = isMobile ? 19 : 30;
     const maxDist = isMobile ? 22 : 36;
-    
+
     // Render airports (nodes / terminals)
     for (let c = 0; c < clusters.length; c++) {
-        for (let i = 0; i < clusters[c].length; i++) {
-            const ap = clusters[c][i];
-            const dist = Math.hypot(x - ap.cx, y - ap.cy);
-            
-            const activeThresh = c === 0 ? 0.0 : c === 1 ? 0.20 : 0.45;
-            const isActive = stageProgress >= activeThresh;
-            
-            if (dist <= maxDist) {
-                // Bright white center core
-                if (dist <= coreR) {
-                    return { isHUD: true, isAccent: isActive, colorType: isActive ? "bright" : "emerald" };
-                }
-                // Solid glowing cyan body fill across the entire terminal hub!
-                if (dist <= bodyR) {
-                    return { isHUD: true, isAccent: false, colorType: isActive ? "cyan" : "emerald" };
-                }
-                // Accent ring around the hub
-                if (Math.abs(dist - ringR) <= (isMobile ? 2 : 3)) {
-                    return { isHUD: true, isAccent: isActive, colorType: isActive ? "bright" : "emerald" };
-                }
-                // Outer dynamic pulse halo
-                const pulseR = pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 2 : 3);
-                if (Math.abs(dist - pulseR) <= (isMobile ? 1.5 : 2)) {
-                    return { isHUD: true, isAccent: false, colorType: isActive ? "cyan" : "emerald" };
-                }
-            }
+      for (let i = 0; i < clusters[c].length; i++) {
+        const ap = clusters[c][i];
+        const dist = Math.hypot(x - ap.cx, y - ap.cy);
+
+        const activeThresh = c === 0 ? 0.0 : c === 1 ? 0.2 : 0.45;
+        const isActive = stageProgress >= activeThresh;
+
+        if (dist <= maxDist) {
+          // Bright white center core
+          if (dist <= coreR) {
+            return {
+              isHUD: true,
+              isAccent: isActive,
+              colorType: isActive ? "bright" : "emerald",
+            };
+          }
+          // Solid glowing cyan body fill across the entire terminal hub!
+          if (dist <= bodyR) {
+            return {
+              isHUD: true,
+              isAccent: false,
+              colorType: isActive ? "cyan" : "emerald",
+            };
+          }
+          // Accent ring around the hub
+          if (Math.abs(dist - ringR) <= (isMobile ? 2 : 3)) {
+            return {
+              isHUD: true,
+              isAccent: isActive,
+              colorType: isActive ? "bright" : "emerald",
+            };
+          }
+          // Outer dynamic pulse halo
+          const pulseR =
+            pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 2 : 3);
+          if (Math.abs(dist - pulseR) <= (isMobile ? 1.5 : 2)) {
+            return {
+              isHUD: true,
+              isAccent: false,
+              colorType: isActive ? "cyan" : "emerald",
+            };
+          }
         }
+      }
     }
 
     // Render circular flight paths (arcs)
     for (let i = 0; i < arcs.length; i++) {
-        const arc = arcs[i];
-        if (stageProgress > arc.startP) {
-            const flightProgress = Math.min(1.0, (stageProgress - arc.startP) / (arc.endP - arc.startP));
-            
-            const dxC = x - arc.cx;
-            const dyC = y - arc.cy;
-            const dist = Math.hypot(dxC, dyC);
-            
-            if (Math.abs(dist - arc.R) <= (isMobile ? 4 : 6)) {
-                const theta = Math.atan2(dyC, dxC);
-                let cellDTheta = theta - arc.theta0;
-                while (cellDTheta > Math.PI) cellDTheta -= 2 * Math.PI;
-                while (cellDTheta < -Math.PI) cellDTheta += 2 * Math.PI;
-                
-                let t = cellDTheta / arc.dTheta;
-                
-                if (t >= -0.05 && t <= flightProgress) {
-                    const arcDist = t * Math.abs(arc.dTheta) * arc.R;
-                    const currentArcLen = flightProgress * Math.abs(arc.dTheta) * arc.R;
-                    
-                    const dashPos = arcDist - time * 180;
-                    if ((dashPos % 180 + 180) % 180 < 45) {
-                        return { isHUD: false, isAccent: false, colorType: "emerald" };
-                    }
+      const arc = arcs[i];
+      if (stageProgress > arc.startP) {
+        const flightProgress = Math.min(
+          1.0,
+          (stageProgress - arc.startP) / (arc.endP - arc.startP),
+        );
 
-                    if (currentArcLen - arcDist < 25 && currentArcLen - arcDist >= -5) {
-                        return { isHUD: true, isAccent: true, colorType: "bright" };
-                    }
-                    
-                    if (Math.abs(dist - arc.R) <= 3) {
-                        return { isHUD: true, isAccent: false, colorType: "cyan" };
-                    }
-                }
+        const dxC = x - arc.cx;
+        const dyC = y - arc.cy;
+        const dist = Math.hypot(dxC, dyC);
+
+        if (Math.abs(dist - arc.R) <= (isMobile ? 4 : 6)) {
+          const theta = Math.atan2(dyC, dxC);
+          let cellDTheta = theta - arc.theta0;
+          while (cellDTheta > Math.PI) cellDTheta -= 2 * Math.PI;
+          while (cellDTheta < -Math.PI) cellDTheta += 2 * Math.PI;
+
+          let t = cellDTheta / arc.dTheta;
+
+          if (t >= -0.05 && t <= flightProgress) {
+            const arcDist = t * Math.abs(arc.dTheta) * arc.R;
+            const currentArcLen = flightProgress * Math.abs(arc.dTheta) * arc.R;
+
+            const dashPos = arcDist - time * 180;
+            if (((dashPos % 180) + 180) % 180 < 45) {
+              return { isHUD: false, isAccent: false, colorType: "emerald" };
             }
+
+            if (currentArcLen - arcDist < 25 && currentArcLen - arcDist >= -5) {
+              return { isHUD: true, isAccent: true, colorType: "bright" };
+            }
+
+            if (Math.abs(dist - arc.R) <= 3) {
+              return { isHUD: true, isAccent: false, colorType: "cyan" };
+            }
+          }
         }
+      }
     }
   } else if (stage === 3) {
     // ─── STAGE 3: MARKET ANALYZER - Clean Quant Sine Wave & Bounded Laser Scanner ───
     const midLineY = height * 0.48;
 
     // 2. Clean Quant Sine Wave Line
-    const maY = midLineY + Math.sin(x * 0.008 + time * 2.0) * (height * 0.16) + Math.cos(x * 0.016 - time * 2.8) * 12;
+    const maY =
+      midLineY +
+      Math.sin(x * 0.008 + time * 2.0) * (height * 0.16) +
+      Math.cos(x * 0.016 - time * 2.8) * 12;
     if (Math.abs(y - maY) <= 2.5) {
-       return { isHUD: true, isAccent: true, colorType: "bright" };
+      return { isHUD: true, isAccent: true, colorType: "bright" };
     }
 
     // 3. Laser Scanner (Sweeps strictly from topLineY [0.28] to bottomLineY [0.68])
-    const laserY = midLineY + Math.sin(time * 1.2) * (height * 0.20);
+    const laserY = midLineY + Math.sin(time * 1.2) * (height * 0.2);
     const isLaser = Math.abs(y - laserY) <= 1.5;
 
     // Laser crosshair reticle line (vertical beam at scanner focal point)
-    const focalX = (width * 0.5) + Math.sin(time * 1.4) * width * 0.35;
-    const isLaserCrosshair = Math.abs(x - focalX) <= 1.5 && Math.abs(y - laserY) <= 25;
+    const focalX = width * 0.5 + Math.sin(time * 1.4) * width * 0.35;
+    const isLaserCrosshair =
+      Math.abs(x - focalX) <= 1.5 && Math.abs(y - laserY) <= 25;
 
     if (isLaser || isLaserCrosshair) {
-        return { isHUD: true, isAccent: true, colorType: "bright" };
+      return { isHUD: true, isAccent: true, colorType: "bright" };
     }
   }
 
@@ -594,7 +687,12 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
   // Mouse fluid interaction
   useEffect(() => {
-    const injectFluidSplats = (x: number, y: number, vx: number, vy: number) => {
+    const injectFluidSplats = (
+      x: number,
+      y: number,
+      vx: number,
+      vy: number,
+    ) => {
       const speed = Math.hypot(vx, vy);
       const cols = velColsRef.current;
       const rows = velRowsRef.current;
@@ -607,8 +705,16 @@ export const MatrixBinaryCanvas: React.FC = () => {
         const centerR = Math.floor(y / gridH);
         const radiusCells = 5;
 
-        for (let r = Math.max(0, centerR - radiusCells); r <= Math.min(rows - 1, centerR + radiusCells); r++) {
-          for (let c = Math.max(0, centerC - radiusCells); c <= Math.min(cols - 1, centerC + radiusCells); c++) {
+        for (
+          let r = Math.max(0, centerR - radiusCells);
+          r <= Math.min(rows - 1, centerR + radiusCells);
+          r++
+        ) {
+          for (
+            let c = Math.max(0, centerC - radiusCells);
+            c <= Math.min(cols - 1, centerC + radiusCells);
+            c++
+          ) {
             const cx = (c + 0.5) * gridW;
             const cy = (r + 0.5) * gridH;
             const dist = Math.hypot(cx - x, cy - y);
@@ -619,7 +725,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
               if (grid[idx]) {
                 grid[idx].vx += vx * 0.45 * falloff;
                 grid[idx].vy += vy * 0.45 * falloff;
-                grid[idx].density = Math.min(1.0, grid[idx].density + (0.45 + Math.min(0.55, speed * 0.04)) * falloff);
+                grid[idx].density = Math.min(
+                  1.0,
+                  grid[idx].density +
+                    (0.45 + Math.min(0.55, speed * 0.04)) * falloff,
+                );
               }
             }
           }
@@ -629,7 +739,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
       // Spawn dynamic fluid 0/1 particles (heavily reduced)
       const particles = particlesRef.current;
       const maxParticles = 40;
-      
+
       // Spawn at most 1 particle per motion step, and only 35% of the time
       if (Math.random() < 0.35 && particles.length < maxParticles) {
         const angle = Math.random() * Math.PI * 2;
@@ -642,7 +752,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
         const pVy = vy * 0.15 + Math.sin(angle) * splatSpeed;
 
         const randType = Math.random();
-        const type = randType < 0.65 ? "emerald" : randType < 0.85 ? "cyan" : "bright";
+        const type =
+          randType < 0.65 ? "emerald" : randType < 0.85 ? "cyan" : "bright";
 
         particles.push({
           x: px,
@@ -714,89 +825,97 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const getTitleLines = (title: string, isMobile: boolean): string[] => {
         if (!isMobile) return [title];
         if (title === "EMPLOYEE SCHEDULING") return ["EMPLOYEE", "SCHEDULING"];
-        if (title === "FLIGHT & TRIP PLANNING") return ["FLIGHT & TRIP", "PLANNING"];
+        if (title === "FLIGHT & TRIP PLANNING")
+          return ["FLIGHT & TRIP", "PLANNING"];
         if (title === "MARKET ANALYZER") return ["MARKET", "ANALYZER"];
         return [title];
       };
 
       // Build Mask Canvases for stage titles only
-      const maskDatas: (Uint8ClampedArray | null)[] = STAGES_DATA.map((item, idx) => {
-        const maskCanvas = document.createElement("canvas");
-        maskCanvas.width = width;
-        maskCanvas.height = height;
-        const maskCtx = maskCanvas.getContext("2d");
-        if (!maskCtx) return null;
+      const maskDatas: (Uint8ClampedArray | null)[] = STAGES_DATA.map(
+        (item, idx) => {
+          const maskCanvas = document.createElement("canvas");
+          maskCanvas.width = width;
+          maskCanvas.height = height;
+          const maskCtx = maskCanvas.getContext("2d");
+          if (!maskCtx) return null;
 
-        maskCtx.fillStyle = "#ffffff";
-        maskCtx.textBaseline = "middle";
-        maskCtx.textAlign = "center";
+          maskCtx.fillStyle = "#ffffff";
+          maskCtx.textBaseline = "middle";
+          maskCtx.textAlign = "center";
 
-        const fontStack = `'Inter', 'Outfit', 'Montserrat', 'Arial Black', system-ui, sans-serif`;
+          const fontStack = `'Inter', 'Outfit', 'Montserrat', 'Arial Black', system-ui, sans-serif`;
 
-        const lines = getTitleLines(item.title, isMobile);
+          const lines = getTitleLines(item.title, isMobile);
 
-        let algoFontSize = isMobile
-          ? lines.length > 1 ? Math.floor(width * 0.115) : Math.floor(width * 0.13)
-          : Math.floor(width * 0.085);
+          let algoFontSize = isMobile
+            ? lines.length > 1
+              ? Math.floor(width * 0.115)
+              : Math.floor(width * 0.13)
+            : Math.floor(width * 0.085);
 
-        maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
-
-        if ("letterSpacing" in maskCtx) {
-          (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
-        }
-
-        const targetWidth = width * (isMobile ? 0.90 : 0.82);
-
-        let maxMeasured = 0;
-        lines.forEach((l) => {
-          const w = maskCtx.measureText(l).width;
-          if (w > maxMeasured) maxMeasured = w;
-        });
-
-        if (maxMeasured > 0) {
-          const scaleFactor = targetWidth / maxMeasured;
-          algoFontSize = Math.min(algoFontSize, Math.floor(algoFontSize * scaleFactor));
           maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
+
           if ("letterSpacing" in maskCtx) {
             (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
           }
-        }
 
-        let titleY = height / 2;
-        if (idx === 2) {
-          titleY = height * 0.15; // Flight & trip planning at top
-        } else if (idx === 3) {
-          titleY = height * 0.85; // Market Analyzer at bottom
-        }
+          const targetWidth = width * (isMobile ? 0.9 : 0.82);
 
-        if (lines.length === 1) {
-          maskCtx.fillText(lines[0], width / 2, titleY);
-        } else {
-          const lineHeight = algoFontSize * 1.18;
-          const startY = titleY - lineHeight / 2 + algoFontSize * 0.05;
-          maskCtx.fillText(lines[0], width / 2, startY);
-          maskCtx.fillText(lines[1], width / 2, startY + lineHeight);
-        }
+          let maxMeasured = 0;
+          lines.forEach((l) => {
+            const w = maskCtx.measureText(l).width;
+            if (w > maxMeasured) maxMeasured = w;
+          });
 
-        if ("letterSpacing" in maskCtx) {
-          (maskCtx as any).letterSpacing = "0px";
-        }
-
-        if (item.scrollText) {
-          const scrollFontSize = isMobile ? Math.floor(width * 0.09) : 96;
-          maskCtx.font = `900 ${scrollFontSize}px ${fontStack}`;
-          if ("letterSpacing" in maskCtx) {
-            (maskCtx as any).letterSpacing = isMobile ? "5px" : "14px";
+          if (maxMeasured > 0) {
+            const scaleFactor = targetWidth / maxMeasured;
+            algoFontSize = Math.min(
+              algoFontSize,
+              Math.floor(algoFontSize * scaleFactor),
+            );
+            maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
+            if ("letterSpacing" in maskCtx) {
+              (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
+            }
           }
-          const scrollY = height * (isMobile ? 0.72 : 0.84);
-          maskCtx.fillText(item.scrollText, width / 2, scrollY);
+
+          let titleY = height / 2;
+          if (idx === 2) {
+            titleY = height * 0.15; // Flight & trip planning at top
+          } else if (idx === 3) {
+            titleY = height * 0.85; // Market Analyzer at bottom
+          }
+
+          if (lines.length === 1) {
+            maskCtx.fillText(lines[0], width / 2, titleY);
+          } else {
+            const lineHeight = algoFontSize * 1.18;
+            const startY = titleY - lineHeight / 2 + algoFontSize * 0.05;
+            maskCtx.fillText(lines[0], width / 2, startY);
+            maskCtx.fillText(lines[1], width / 2, startY + lineHeight);
+          }
+
           if ("letterSpacing" in maskCtx) {
             (maskCtx as any).letterSpacing = "0px";
           }
-        }
 
-        return maskCtx.getImageData(0, 0, width, height).data;
-      });
+          if (item.scrollText) {
+            const scrollFontSize = isMobile ? Math.floor(width * 0.09) : 96;
+            maskCtx.font = `900 ${scrollFontSize}px ${fontStack}`;
+            if ("letterSpacing" in maskCtx) {
+              (maskCtx as any).letterSpacing = isMobile ? "5px" : "14px";
+            }
+            const scrollY = height * (isMobile ? 0.72 : 0.84);
+            maskCtx.fillText(item.scrollText, width / 2, scrollY);
+            if ("letterSpacing" in maskCtx) {
+              (maskCtx as any).letterSpacing = "0px";
+            }
+          }
+
+          return maskCtx.getImageData(0, 0, width, height).data;
+        },
+      );
 
       const checkMask = (maskIdx: number, x: number, y: number): boolean => {
         const data = maskDatas[maskIdx];
@@ -843,7 +962,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             });
           } else {
             if (Math.random() < 0.55) {
-              const bgThreshold = 0.20 + Math.random() * 0.60;
+              const bgThreshold = 0.2 + Math.random() * 0.6;
               bgCells.push({
                 x: cx,
                 y: cy,
@@ -923,7 +1042,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const isMobile = width < 768;
       const centerX = width / 2;
       const centerY = height / 2;
-      const algoFontSize = isMobile ? Math.floor(width * 0.12) : Math.floor(width * 0.095);
+      const algoFontSize = isMobile
+        ? Math.floor(width * 0.12)
+        : Math.floor(width * 0.095);
       const halfTextW = (width * (isMobile ? 0.94 : 0.84)) / 2;
       const halfTextH = algoFontSize / 2;
       const maxTextDist = Math.max(height * 0.45, 260);
@@ -983,20 +1104,23 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const mCy = height / 2;
       let mouseTargetAngle = currentTime * 0.5;
       if (mouseRef.current.active && mouseRef.current.x !== -999) {
-          mouseTargetAngle = Math.atan2(mouseRef.current.y - mCy, mouseRef.current.x - mCx);
+        mouseTargetAngle = Math.atan2(
+          mouseRef.current.y - mCy,
+          mouseRef.current.x - mCx,
+        );
       }
-      
+
       let diff = mouseTargetAngle - mouseRef.current.clockAngle;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
-      
+
       const newVel = diff * 0.12;
       const newDir = newVel >= 0 ? 1 : -1;
 
       // Reset trail to 0 when direction flips
       if (mouseRef.current.clockDir !== newDir && Math.abs(newVel) > 0.001) {
-          mouseRef.current.clockDir = newDir;
-          mouseRef.current.clockTrailLength = 0;
+        mouseRef.current.clockDir = newDir;
+        mouseRef.current.clockTrailLength = 0;
       }
 
       mouseRef.current.clockVelocity = newVel;
@@ -1005,16 +1129,23 @@ export const MatrixBinaryCanvas: React.FC = () => {
       // Target trail length scales smoothly with rotational speed
       const speed = Math.abs(newVel);
       const targetTrailLength = Math.min(1.5, speed * 22.0);
-      mouseRef.current.clockTrailLength += (targetTrailLength - mouseRef.current.clockTrailLength) * 0.08;
-      
+      mouseRef.current.clockTrailLength +=
+        (targetTrailLength - mouseRef.current.clockTrailLength) * 0.08;
+
       // Decay linear velocity slightly each frame so it doesn't get stuck if mouse stops
       mouseRef.current.vx *= 0.85;
       mouseRef.current.vy *= 0.85;
 
       const drawBgCell = (cell: GridCell) => {
         if (progress >= cell.threshold) {
-          const cCol = Math.min(cols - 1, Math.max(0, Math.floor(cell.x / gridW)));
-          const cRow = Math.min(rows - 1, Math.max(0, Math.floor(cell.y / gridH)));
+          const cCol = Math.min(
+            cols - 1,
+            Math.max(0, Math.floor(cell.x / gridW)),
+          );
+          const cRow = Math.min(
+            rows - 1,
+            Math.max(0, Math.floor(cell.y / gridH)),
+          );
           const gCell = vGrid[cRow * cols + cCol];
 
           const density = gCell ? gCell.density : 0;
@@ -1032,7 +1163,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             currentTime,
             mouseRef.current.clockAngle,
             mouseRef.current.clockVelocity,
-            mouseRef.current.clockTrailLength
+            mouseRef.current.clockTrailLength,
           );
 
           const dx = Math.max(0, Math.abs(cell.x - centerX) - halfTextW * 0.95);
@@ -1040,7 +1171,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
           const distToText = Math.hypot(dx, dy);
           const falloff = Math.max(0.18, 1.0 - distToText / maxTextDist);
 
-          let baseAlpha = Math.min(0.48, (progress - cell.threshold) * 3.0) * falloff;
+          let baseAlpha =
+            Math.min(0.48, (progress - cell.threshold) * 3.0) * falloff;
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;
@@ -1048,13 +1180,13 @@ export const MatrixBinaryCanvas: React.FC = () => {
           if (currentStage === 0) {
             stageFade = tp < 0.07 ? 1.0 : Math.max(0, 1.0 - (tp - 0.07) / 0.03);
           } else if (currentStage === 1) {
-            if (tp < 0.10) stageFade = 0;
-            else if (tp < 0.14) stageFade = (tp - 0.10) / 0.04;
+            if (tp < 0.1) stageFade = 0;
+            else if (tp < 0.14) stageFade = (tp - 0.1) / 0.04;
             else if (tp < 0.26) stageFade = 1.0;
             else stageFade = Math.max(0, 1.0 - (tp - 0.26) / 0.04);
           } else if (currentStage === 2) {
-            if (tp < 0.30) stageFade = 0;
-            else if (tp < 0.34) stageFade = (tp - 0.30) / 0.04;
+            if (tp < 0.3) stageFade = 0;
+            else if (tp < 0.34) stageFade = (tp - 0.3) / 0.04;
             else if (tp < 0.51) stageFade = 1.0;
             else stageFade = Math.max(0, 1.0 - (tp - 0.51) / 0.04);
           } else if (currentStage === 3) {
@@ -1064,10 +1196,13 @@ export const MatrixBinaryCanvas: React.FC = () => {
           }
 
           if (hudState.isHUD && stageFade > 0.02) {
-            baseAlpha = Math.min(0.95, baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade);
+            baseAlpha = Math.min(
+              0.95,
+              baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade,
+            );
             cell.timer += 2;
           } else if (density > 0.01) {
-            baseAlpha = Math.min(0.90, baseAlpha + density * 0.60);
+            baseAlpha = Math.min(0.9, baseAlpha + density * 0.6);
             cell.timer += 2;
           } else {
             cell.timer++;
@@ -1086,16 +1221,29 @@ export const MatrixBinaryCanvas: React.FC = () => {
             let sprite: HTMLCanvasElement;
             if (hudState.isHUD) {
               if (hudState.colorType === "bright") {
-                sprite = cell.currentChar === "0" ? flyweights.fluidZeroBright : flyweights.fluidOneBright;
+                sprite =
+                  cell.currentChar === "0"
+                    ? flyweights.fluidZeroBright
+                    : flyweights.fluidOneBright;
               } else if (hudState.colorType === "cyan") {
-                sprite = cell.currentChar === "0" ? flyweights.fluidZeroCyan : flyweights.fluidOneCyan;
+                sprite =
+                  cell.currentChar === "0"
+                    ? flyweights.fluidZeroCyan
+                    : flyweights.fluidOneCyan;
               } else {
-                sprite = cell.currentChar === "0" ? flyweights.fluidZeroEmerald : flyweights.fluidOneEmerald;
+                sprite =
+                  cell.currentChar === "0"
+                    ? flyweights.fluidZeroEmerald
+                    : flyweights.fluidOneEmerald;
               }
             } else if (density > 0.15) {
-              sprite = cell.currentChar === "0" ? flyweights.fluidZeroEmerald : flyweights.fluidOneEmerald;
+              sprite =
+                cell.currentChar === "0"
+                  ? flyweights.fluidZeroEmerald
+                  : flyweights.fluidOneEmerald;
             } else {
-              sprite = cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
+              sprite =
+                cell.currentChar === "0" ? flyweights.bgZero : flyweights.bgOne;
             }
             ctx.drawImage(sprite, renderX - halfSize, renderY - halfSize);
           }
@@ -1146,11 +1294,20 @@ export const MatrixBinaryCanvas: React.FC = () => {
           ctx.globalAlpha = pAlpha;
           let sprite: HTMLCanvasElement;
           if (p.type === "cyan") {
-            sprite = p.char === "0" ? flyweights.fluidZeroCyan : flyweights.fluidOneCyan;
+            sprite =
+              p.char === "0"
+                ? flyweights.fluidZeroCyan
+                : flyweights.fluidOneCyan;
           } else if (p.type === "bright") {
-            sprite = p.char === "0" ? flyweights.fluidZeroBright : flyweights.fluidOneBright;
+            sprite =
+              p.char === "0"
+                ? flyweights.fluidZeroBright
+                : flyweights.fluidOneBright;
           } else {
-            sprite = p.char === "0" ? flyweights.fluidZeroEmerald : flyweights.fluidOneEmerald;
+            sprite =
+              p.char === "0"
+                ? flyweights.fluidZeroEmerald
+                : flyweights.fluidOneEmerald;
           }
           ctx.drawImage(sprite, p.x - halfSize, p.y - halfSize);
         }
@@ -1160,22 +1317,24 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const tp = totalProgressRef.current;
       for (let i = 0; i < algoCells.length; i++) {
         const cell = algoCells[i];
-        
+
         let maxIntensity = 0;
         for (let s = 0; s < 4; s++) {
           if (cell.isTargetMasks[s]) {
             let sIntensity = 0;
             if (s === 0) {
               if (tp < 0.07) sIntensity = 1.0;
-              else if (tp < 0.10) sIntensity = 1.0 - (tp - 0.07) / 0.03;
+              else if (tp < 0.1) sIntensity = 1.0 - (tp - 0.07) / 0.03;
             } else if (s === 1) {
-              if (tp >= 0.10 && tp < 0.14) sIntensity = (tp - 0.10) / 0.04;
+              if (tp >= 0.1 && tp < 0.14) sIntensity = (tp - 0.1) / 0.04;
               else if (tp >= 0.14 && tp < 0.26) sIntensity = 1.0;
-              else if (tp >= 0.26 && tp < 0.30) sIntensity = 1.0 - (tp - 0.26) / 0.04;
+              else if (tp >= 0.26 && tp < 0.3)
+                sIntensity = 1.0 - (tp - 0.26) / 0.04;
             } else if (s === 2) {
-              if (tp >= 0.30 && tp < 0.34) sIntensity = (tp - 0.30) / 0.04;
+              if (tp >= 0.3 && tp < 0.34) sIntensity = (tp - 0.3) / 0.04;
               else if (tp >= 0.34 && tp < 0.51) sIntensity = 1.0;
-              else if (tp >= 0.51 && tp < 0.55) sIntensity = 1.0 - (tp - 0.51) / 0.04;
+              else if (tp >= 0.51 && tp < 0.55)
+                sIntensity = 1.0 - (tp - 0.51) / 0.04;
             } else if (s === 3) {
               if (tp >= 0.55 && tp < 0.59) sIntensity = (tp - 0.55) / 0.04;
               else if (tp >= 0.59) sIntensity = 1.0;
@@ -1194,14 +1353,23 @@ export const MatrixBinaryCanvas: React.FC = () => {
               cell.timer = 0;
             }
 
-            const entranceAlpha = Math.min(1.0, (progress - cell.threshold) / 0.05);
+            const entranceAlpha = Math.min(
+              1.0,
+              (progress - cell.threshold) / 0.05,
+            );
             ctx.globalAlpha = entranceAlpha;
 
             let sprite: HTMLCanvasElement;
             if (cell.isAccent) {
-              sprite = cell.currentChar === "0" ? flyweights.algoZeroAccent : flyweights.algoOneAccent;
+              sprite =
+                cell.currentChar === "0"
+                  ? flyweights.algoZeroAccent
+                  : flyweights.algoOneAccent;
             } else {
-              sprite = cell.currentChar === "0" ? flyweights.algoZero : flyweights.algoOne;
+              sprite =
+                cell.currentChar === "0"
+                  ? flyweights.algoZero
+                  : flyweights.algoOne;
             }
             ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
           }
@@ -1232,7 +1400,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
         height: "100vh",
         pointerEvents: "none",
         zIndex: 7,
-        filter: "drop-shadow(0 0 8px #10b981) drop-shadow(0 0 22px rgba(16, 185, 129, 0.65))",
+        filter:
+          "drop-shadow(0 0 8px #10b981) drop-shadow(0 0 22px rgba(16, 185, 129, 0.65))",
       }}
     />
   );

@@ -18,7 +18,8 @@ const ScrollIndicator = () => {
   useEffect(() => {
     const handleScroll = () => {
       const scrollY = window.scrollY;
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const maxScroll =
+        document.documentElement.scrollHeight - window.innerHeight;
       if (maxScroll > 0) {
         setProgress(scrollY / maxScroll);
       }
@@ -43,16 +44,18 @@ const ScrollIndicator = () => {
         pointerEvents: "none",
       }}
     >
-      <div style={{
-        fontSize: '0.6rem',
-        fontWeight: 700,
-        letterSpacing: '0.2em',
-        color: progress > 0.01 ? 'transparent' : 'var(--nav-color)',
-        transition: 'color 0.3s ease',
-        transform: 'rotate(90deg)',
-        marginBottom: '2rem',
-        whiteSpace: 'nowrap'
-      }}>
+      <div
+        style={{
+          fontSize: "0.6rem",
+          fontWeight: 700,
+          letterSpacing: "0.2em",
+          color: progress > 0.01 ? "transparent" : "var(--nav-color)",
+          transition: "color 0.3s ease",
+          transform: "rotate(90deg)",
+          marginBottom: "2rem",
+          whiteSpace: "nowrap",
+        }}
+      >
         SCROLL
       </div>
       <div
@@ -92,7 +95,8 @@ const ContactButton = ({
 
   useEffect(() => {
     const checkTheme = () => {
-      const hasDarkClass = document.documentElement.classList.contains("dark-theme");
+      const hasDarkClass =
+        document.documentElement.classList.contains("dark-theme");
       setIsDark(hasDarkClass);
     };
 
@@ -221,7 +225,7 @@ export default function Home() {
       gsap.fromTo(
         ".header-nav",
         { y: -20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1.2, ease: "power3.out", delay: 0.3 }
+        { y: 0, opacity: 1, duration: 1.2, ease: "power3.out", delay: 0.3 },
       );
     }
   }, [loading]);
@@ -249,7 +253,11 @@ export default function Home() {
 
   useEffect(() => {
     const GLYPHS = "!@#$%^&*()_+{}|:<>?-=[]\\;',./ABCDEFGH0123456789";
-    const scrambleText = (element: SVGTextElement, targetText: string, durationMs = 500) => {
+    const scrambleText = (
+      element: SVGTextElement,
+      targetText: string,
+      durationMs = 500,
+    ) => {
       const startTime = performance.now();
       const length = targetText.length;
       let animId: number;
@@ -289,7 +297,7 @@ export default function Home() {
     const handleActiveWebsite = (e: Event) => {
       const item = (e as CustomEvent).detail;
       const title = item ? item.title : SITE_CONFIG.hero.finalWord;
-      
+
       if (textRef.current) {
         if (cancelPrevScramble.current) {
           cancelPrevScramble.current();
@@ -312,23 +320,37 @@ export default function Home() {
       <div
         ref={bgWebsiteRef}
         style={{
-          position: 'fixed',
-          left: '50%',
-          top: '22%',
-          transform: 'translate(-50%, -50%) scale(5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 'clamp(2rem, 5.5vw, 3.8rem)',
-          color: '#ffffff',
-          mixBlendMode: 'difference',
+          position: "fixed",
+          left: "50%",
+          top: "22%",
+          transform: "translate(-50%, -50%) scale(5)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: "clamp(2rem, 5.5vw, 3.8rem)",
+          color: "#ffffff",
+          mixBlendMode: "difference",
           opacity: 0,
-          pointerEvents: 'none',
+          pointerEvents: "none",
           zIndex: 0,
         }}
       >
-        <svg viewBox="0 0 400 100" style={{ width: '4em', height: '1em', overflow: 'visible' }}>
-          <text ref={textRef} x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fill="currentColor" fontWeight="800" fontSize="85" letterSpacing="-0.03em" fontFamily="inherit">
+        <svg
+          viewBox="0 0 400 100"
+          style={{ width: "4em", height: "1em", overflow: "visible" }}
+        >
+          <text
+            ref={textRef}
+            x="50%"
+            y="50%"
+            dominantBaseline="central"
+            textAnchor="middle"
+            fill="currentColor"
+            fontWeight="800"
+            fontSize="85"
+            letterSpacing="-0.03em"
+            fontFamily="inherit"
+          >
             {SITE_CONFIG.hero.finalWord}
           </text>
         </svg>
@@ -360,7 +382,9 @@ export default function Home() {
       </div>
 
       <SmoothScroll>
-        {loading && <Loader ready={canvasReady} onComplete={handleLoaderComplete} />}
+        {loading && (
+          <Loader ready={canvasReady} onComplete={handleLoaderComplete} />
+        )}
 
         {/* 3D Canvas Background */}
         <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
@@ -393,13 +417,42 @@ export default function Home() {
         </div>
 
         {/* Footer wrapper */}
-        <div style={{ position: "relative", width: "100%", backgroundColor: "#ffffff" }}>
+        <div
+          style={{
+            position: "relative",
+            width: "100%",
+            backgroundColor: "#ffffff",
+          }}
+        >
           {/* White background layer (in front of darkSlider at zIndex 1, behind canvas at zIndex 10) */}
-          <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", backgroundColor: "#ffffff", zIndex: 1 }} />
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              backgroundColor: "#ffffff",
+              zIndex: 1,
+            }}
+          />
 
           {/* Dark Slider Background */}
-          <div className="dark-slider" style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", backgroundColor: "#050508", zIndex: -3, transform: "translateX(100vw)", pointerEvents: "none" }} />
-          
+          <div
+            className="dark-slider"
+            style={{
+              position: "fixed",
+              top: 0,
+              left: 0,
+              width: "100vw",
+              height: "100vh",
+              backgroundColor: "#050508",
+              zIndex: -3,
+              transform: "translateX(100vw)",
+              pointerEvents: "none",
+            }}
+          />
+
           {/* Footer content (transparent background in front of canvas at zIndex 20) */}
           <div style={{ position: "relative", zIndex: 20 }}>
             <Footer />
