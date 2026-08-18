@@ -1492,10 +1492,6 @@ export const Footer = () => {
   }, []);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
-      ScrollTrigger.refresh();
-    });
-
     const darkSlider = document.querySelector(".dark-slider");
 
     let lastInFooter = false;

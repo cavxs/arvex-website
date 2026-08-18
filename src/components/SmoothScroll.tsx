@@ -27,7 +27,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
 
     gsap.ticker.add(tick);
 
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(500, 33);
 
     return () => {
       if (typeof window !== 'undefined' && (window as any).lenis === lenis) {

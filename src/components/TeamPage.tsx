@@ -130,11 +130,6 @@ export default function TeamSection() {
     const section = sectionRef.current;
     if (!section) return;
 
-    // Refresh ScrollTrigger to recalculate exact offsets after all preceding pinned sections mount
-    const timer = setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 500);
-
     const ctx = gsap.context(() => {
       const st = ScrollTrigger.create({
         trigger: section,
@@ -295,7 +290,6 @@ export default function TeamSection() {
     }, sectionRef);
 
     return () => {
-      clearTimeout(timer);
       ctx.revert();
     };
   }, [updateActiveMember]);

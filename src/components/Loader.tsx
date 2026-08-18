@@ -153,7 +153,11 @@ export default function Loader({
         ease: "expo.inOut",
         onComplete: () => {
           document.body.style.overflow = "";
-          onComplete();
+          if (containerRef.current) {
+            containerRef.current.style.display = "none";
+          }
+          window.dispatchEvent(new CustomEvent("loader-complete"));
+          if (onComplete) onComplete();
         },
       },
       "-=0.25",

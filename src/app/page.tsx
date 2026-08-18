@@ -14,6 +14,7 @@ import { SITE_CONFIG } from "@/config/site";
 
 const ScrollIndicator = () => {
   const [progress, setProgress] = useState(0);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -24,10 +25,16 @@ const ScrollIndicator = () => {
         setProgress(scrollY / maxScroll);
       }
     };
+    const handleLoaderComplete = () => {
+      setVisible(true);
+    };
     window.addEventListener("scroll", handleScroll);
-    // Initial check
+    window.addEventListener("loader-complete", handleLoaderComplete);
     handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("loader-complete", handleLoaderComplete);
+    };
   }, []);
 
   return (
@@ -42,6 +49,8 @@ const ScrollIndicator = () => {
         alignItems: "center",
         zIndex: 20,
         pointerEvents: "none",
+        opacity: visible ? 1 : 0,
+        transition: "opacity 0.6s ease",
       }}
     >
       <div
@@ -91,6 +100,7 @@ const ContactButton = ({
 }) => {
   const [isDark, setIsDark] = useState(false);
   const [inFooter, setInFooter] = useState(false);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
@@ -100,13 +110,18 @@ const ContactButton = ({
     const handleInFooter = (e: Event) => {
       setInFooter(Boolean((e as CustomEvent).detail));
     };
+    const handleLoaderComplete = () => {
+      setVisible(true);
+    };
 
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("in-footer", handleInFooter);
+    window.addEventListener("loader-complete", handleLoaderComplete);
 
     return () => {
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("in-footer", handleInFooter);
+      window.removeEventListener("loader-complete", handleLoaderComplete);
     };
   }, []);
 
@@ -119,6 +134,8 @@ const ContactButton = ({
     ? "0 8px 25px rgba(255, 255, 255, 0.25)"
     : "0 8px 25px rgba(0, 0, 0, 0.3)";
 
+  const isVisible = visible && !inFooter;
+
   return (
     <div
       className="header-nav"
@@ -127,9 +144,11 @@ const ContactButton = ({
         top: "2.5rem",
         right: "3vw",
         zIndex: 1000,
-        opacity: inFooter ? 0 : 1,
-        pointerEvents: inFooter ? "none" : "auto",
-        transition: "opacity 0.4s ease",
+        opacity: isVisible ? 1 : 0,
+        transform: isVisible ? "translateY(0)" : "translateY(-15px)",
+        pointerEvents: isVisible ? "auto" : "none",
+        transition:
+          "opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >
       <button
@@ -183,7 +202,6 @@ const ContactButton = ({
 };
 
 export default function Home() {
-  const [loading, setLoading] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
@@ -206,25 +224,12 @@ export default function Home() {
       if ((window as any).lenis) {
         (window as any).lenis.scrollTo(0, { immediate: true });
       }
-      setTimeout(() => {
-        ScrollTrigger.refresh();
-      }, 100);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
-    if (!loading) {
-      gsap.fromTo(
-        ".header-nav",
-        { y: -20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1.2, ease: "power3.out", delay: 0.3 },
-      );
-    }
-  }, [loading]);
-
-  useEffect(() => {
     const handleCanvasReady = () => {
+      ScrollTrigger.refresh();
       setCanvasReady(true);
     };
     const handleInFooter = (e: Event) => {
@@ -374,29 +379,23 @@ export default function Home() {
       </div>
 
       <SmoothScroll>
-        {loading && (
-          <Loader ready={canvasReady} onComplete={handleLoaderComplete} />
-        )}
+        <Loader ready={canvasReady} onComplete={handleLoaderComplete} />
 
         {/* 3D Canvas Background */}
-        <Canvas3D loading={loading} bgAppsRef={bgAppsRef} />
+        <Canvas3D bgAppsRef={bgAppsRef} />
 
         {/* Matrix Floating Binary Canvas Overlay */}
         <MatrixBinaryCanvas />
 
-        {!loading && (
-          <>
-            <ScrollIndicator />
-            <ContactButton
-              isOpen={isContactOpen}
-              onToggle={() => setIsContactOpen((prev) => !prev)}
-            />
-            <ContactArcMenu
-              isOpen={isContactOpen}
-              onClose={() => setIsContactOpen(false)}
-            />
-          </>
-        )}
+        <ScrollIndicator />
+        <ContactButton
+          isOpen={isContactOpen}
+          onToggle={() => setIsContactOpen((prev) => !prev)}
+        />
+        <ContactArcMenu
+          isOpen={isContactOpen}
+          onClose={() => setIsContactOpen(false)}
+        />
 
         {/* Page Sections */}
         <div id="page-content" style={{ position: "relative" }}>
