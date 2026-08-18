@@ -156,21 +156,17 @@ export const Algorithms = ({
         pin: true,
         onUpdate: (self) => {
           const p = self.progress;
-          // Compute matrix text stage
+          // Compute matrix text stage dynamically from SITE_CONFIG.algorithms.stages
+          const stages = SITE_CONFIG.algorithms.stages;
           let stage = 0;
           let stageP = 0;
-          if (p < 0.10) {
-            stage = 0;
-            stageP = p / 0.10;
-          } else if (p < 0.30) {
-            stage = 1;
-            stageP = (p - 0.10) / 0.20;
-          } else if (p < 0.55) {
-            stage = 2;
-            stageP = (p - 0.30) / 0.25;
-          } else {
-            stage = 3;
-            stageP = (p - 0.55) / 0.45;
+          for (let i = 0; i < stages.length; i++) {
+            const s = stages[i];
+            if (p >= s.start && (p < s.end || i === stages.length - 1)) {
+              stage = s.index;
+              stageP = Math.max(0, Math.min(1, (p - s.start) / (s.end - s.start)));
+              break;
+            }
           }
 
           window.dispatchEvent(
@@ -180,13 +176,14 @@ export const Algorithms = ({
           );
 
           // Matrix binary canvas progress smoothly hands off as scroll exits section
-          const targetMatrixP = p > 0.85 ? Math.max(0, 1.0 - (p - 0.85) / 0.15) : 1.0;
+          const exitP = SITE_CONFIG.algorithms.exitProgress;
+          const targetMatrixP = p > exitP ? Math.max(0, 1.0 - (p - exitP) / (1.0 - exitP)) : 1.0;
           if (Math.abs(targetMatrixP - lastMatrixP) > 0.01) {
             window.dispatchEvent(new CustomEvent("matrix-progress", { detail: targetMatrixP }));
             lastMatrixP = targetMatrixP;
           }
 
-          const isMatrixActive = p < 0.95;
+          const isMatrixActive = p < 0.96;
           if (lastMatrixMode !== isMatrixActive) {
             window.dispatchEvent(new CustomEvent("matrix-mode", { detail: isMatrixActive }));
             lastMatrixMode = isMatrixActive;

@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useRef } from "react";
+import { SITE_CONFIG } from "@/config/site";
 
 // ─── FLYWEIGHT PATTERN IMPLEMENTATION ──────────────────────────────────────────
 interface GlyphFlyweights {
@@ -1176,23 +1177,39 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;
+          const stages = SITE_CONFIG.algorithms.stages;
+          const fadeDuration = SITE_CONFIG.algorithms.fadeDuration;
+          const currentStageConfig = stages[currentStage] || stages[0];
+          
           let stageFade = 1.0;
           if (currentStage === 0) {
-            stageFade = tp < 0.07 ? 1.0 : Math.max(0, 1.0 - (tp - 0.07) / 0.03);
-          } else if (currentStage === 1) {
-            if (tp < 0.1) stageFade = 0;
-            else if (tp < 0.14) stageFade = (tp - 0.1) / 0.04;
-            else if (tp < 0.26) stageFade = 1.0;
-            else stageFade = Math.max(0, 1.0 - (tp - 0.26) / 0.04);
-          } else if (currentStage === 2) {
-            if (tp < 0.3) stageFade = 0;
-            else if (tp < 0.34) stageFade = (tp - 0.3) / 0.04;
-            else if (tp < 0.51) stageFade = 1.0;
-            else stageFade = Math.max(0, 1.0 - (tp - 0.51) / 0.04);
-          } else if (currentStage === 3) {
-            if (tp < 0.55) stageFade = 0;
-            else if (tp < 0.59) stageFade = (tp - 0.55) / 0.04;
-            else stageFade = 1.0;
+            stageFade =
+              tp < currentStageConfig.end - fadeDuration
+                ? 1.0
+                : Math.max(
+                    0,
+                    1.0 -
+                      (tp - (currentStageConfig.end - fadeDuration)) /
+                        fadeDuration,
+                  );
+          } else if (currentStage === stages.length - 1) {
+            if (tp < currentStageConfig.start) stageFade = 0;
+            else if (tp < currentStageConfig.start + fadeDuration)
+              stageFade = (tp - currentStageConfig.start) / fadeDuration;
+            else if (tp < 0.90) stageFade = 1.0;
+            else stageFade = Math.max(0, 1.0 - (tp - 0.90) / 0.10);
+          } else {
+            if (tp < currentStageConfig.start) stageFade = 0;
+            else if (tp < currentStageConfig.start + fadeDuration)
+              stageFade = (tp - currentStageConfig.start) / fadeDuration;
+            else if (tp < currentStageConfig.end - fadeDuration) stageFade = 1.0;
+            else
+              stageFade = Math.max(
+                0,
+                1.0 -
+                  (tp - (currentStageConfig.end - fadeDuration)) /
+                    fadeDuration,
+              );
           }
 
           if (hudState.isHUD && stageFade > 0.02) {
@@ -1315,29 +1332,40 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
       // 4. Active Stage Text Matrix Cells
       const tp = totalProgressRef.current;
+      const stages = SITE_CONFIG.algorithms.stages;
+      const fadeDuration = SITE_CONFIG.algorithms.fadeDuration;
+
       for (let i = 0; i < algoCells.length; i++) {
         const cell = algoCells[i];
 
         let maxIntensity = 0;
-        for (let s = 0; s < 4; s++) {
+        for (let s = 0; s < stages.length; s++) {
           if (cell.isTargetMasks[s]) {
+            const st = stages[s];
             let sIntensity = 0;
             if (s === 0) {
-              if (tp < 0.07) sIntensity = 1.0;
-              else if (tp < 0.1) sIntensity = 1.0 - (tp - 0.07) / 0.03;
-            } else if (s === 1) {
-              if (tp >= 0.1 && tp < 0.14) sIntensity = (tp - 0.1) / 0.04;
-              else if (tp >= 0.14 && tp < 0.26) sIntensity = 1.0;
-              else if (tp >= 0.26 && tp < 0.3)
-                sIntensity = 1.0 - (tp - 0.26) / 0.04;
-            } else if (s === 2) {
-              if (tp >= 0.3 && tp < 0.34) sIntensity = (tp - 0.3) / 0.04;
-              else if (tp >= 0.34 && tp < 0.51) sIntensity = 1.0;
-              else if (tp >= 0.51 && tp < 0.55)
-                sIntensity = 1.0 - (tp - 0.51) / 0.04;
-            } else if (s === 3) {
-              if (tp >= 0.55 && tp < 0.59) sIntensity = (tp - 0.55) / 0.04;
-              else if (tp >= 0.59) sIntensity = 1.0;
+              if (tp < st.end - fadeDuration) sIntensity = 1.0;
+              else if (tp < st.end)
+                sIntensity =
+                  1.0 - (tp - (st.end - fadeDuration)) / fadeDuration;
+            } else if (s === stages.length - 1) {
+              if (tp >= st.start && tp < st.start + fadeDuration)
+                sIntensity = (tp - st.start) / fadeDuration;
+              else if (tp >= st.start + fadeDuration && tp < 0.90)
+                sIntensity = 1.0;
+              else if (tp >= 0.90)
+                sIntensity = Math.max(0, 1.0 - (tp - 0.90) / 0.10);
+            } else {
+              if (tp >= st.start && tp < st.start + fadeDuration)
+                sIntensity = (tp - st.start) / fadeDuration;
+              else if (
+                tp >= st.start + fadeDuration &&
+                tp < st.end - fadeDuration
+              )
+                sIntensity = 1.0;
+              else if (tp >= st.end - fadeDuration && tp < st.end)
+                sIntensity =
+                  1.0 - (tp - (st.end - fadeDuration)) / fadeDuration;
             }
             if (sIntensity > maxIntensity) maxIntensity = sIntensity;
           }

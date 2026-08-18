@@ -60,14 +60,17 @@ export const SITE_CONFIG = {
   },
 
   works: {
-    scrollDurationPercent: 800, // scroll distance = 8.0 * vh
+    scrollDurationPercent: 800, // Total pinned scroll distance for Works horizontal cards (8 * vh)
+    slideOutStart: 1.0,         // When the dark slider & transition to apps begins (ratio of timeline)
+    slideOutDuration: 0.35,     // Duration of dark theme slider transition
     items: [
       {
         id: "aether",
         number: "01",
         category: "Creative Studio",
         title: "AETHER",
-        description: "A high-end, immersive WebGL portfolio built for modern creative studios, featuring fluid mouse trails, canvas-based image transitions, and interactive typography.",
+        description:
+          "A high-end, immersive WebGL portfolio built for modern creative studios, featuring fluid mouse trails, canvas-based image transitions, and interactive typography.",
         canvasText: "AETHER AGENCY SITE",
       },
       {
@@ -75,7 +78,8 @@ export const SITE_CONFIG = {
         number: "02",
         category: "AI Platform",
         title: "NEURAL",
-        description: "An AI search platform dashboard utilizing 3D physics-based particle nodes to visualize data clusters and real-time semantic relationships in the browser.",
+        description:
+          "An AI search platform dashboard utilizing 3D physics-based particle nodes to visualize data clusters and real-time semantic relationships in the browser.",
         canvasText: "NEURAL CORE SITE",
       },
       {
@@ -83,10 +87,55 @@ export const SITE_CONFIG = {
         number: "03",
         category: "3D E-Commerce",
         title: "VORTEX",
-        description: "A customizable 3D e-commerce shop powered by Three.js and custom shaders, enabling users to interactively configure product textures, materials, and shapes in real-time.",
+        description:
+          "A customizable 3D e-commerce shop powered by Three.js and custom shaders, enabling users to interactively configure product textures, materials, and shapes in real-time.",
         canvasText: "VORTEX 3D SITE",
       },
     ] as WorkItem[],
+  },
+
+  apps: {
+    scrollDurationPercent: 1800, // Total pinned scroll distance for 3D Phone & Apps (18 * vh)
+    
+    // Entrance timing for the "Next Gen Apps" text container as dark panel slides in
+    textEntranceStart: 0.65,     // Trigger point in darkProgress [0.0 -> 1.0] when text starts fading in
+    textEntranceDuration: 0.32,  // Duration of text fade & slide in
+
+    // Timeline breakdown for each app on the phone (scroll progress 0.0 -> 1.0)
+    appRanges: [
+      {
+        id: "aether",
+        name: "AETHER APP",
+        desc: "Native iOS spatial controls & real-time interface",
+        start: 0.10,
+        end: 0.28,
+      },
+      {
+        id: "neural",
+        name: "NEURAL MOBILE",
+        desc: "Interactive AI graph nodes & visualization",
+        start: 0.28,
+        end: 0.46,
+      },
+      {
+        id: "vortex",
+        name: "VORTEX PAY",
+        desc: "Secure 3D transactional wallet & dashboard",
+        start: 0.46,
+        end: 0.64,
+      },
+      {
+        id: "explore",
+        name: "INTERACTIVE MODE",
+        desc: "Explore Arvex OS freely before moving on",
+        start: 0.64,
+        end: 0.82,
+      },
+    ],
+
+    // Phone Zoom Phase (zooms into the screen to transition into Matrix Algorithms)
+    zoomStart: 0.82,             // Scroll progress threshold when the phone starts zooming in
+    zoomDuration: 0.18,          // Duration of zoom in progress units (0.82 -> 1.0)
   },
 
   three: {
@@ -124,7 +173,42 @@ export const SITE_CONFIG = {
   },
 
   algorithms: {
-    scrollDurationPercent: 3200, // scroll distance = 32.0 * vh
-    blocks: [],
+    scrollDurationPercent: 1100, // Total pinned scroll distance for Algorithms (11 * vh)
+
+    // Stage transition thresholds (progress 0.0 -> 1.0)
+    stages: [
+      {
+        index: 0,
+        id: "intro",
+        title: "ALGORITHMS",
+        scrollText: "SCROLL",
+        start: 0.00,
+        end: 0.22,
+      },
+      {
+        index: 1,
+        id: "scheduling",
+        title: "EMPLOYEE SCHEDULING",
+        start: 0.22,
+        end: 0.48,
+      },
+      {
+        index: 2,
+        id: "flights",
+        title: "FLIGHT & TRIP PLANNING",
+        start: 0.48,
+        end: 0.74,
+      },
+      {
+        index: 3,
+        id: "market",
+        title: "MARKET ANALYZER",
+        start: 0.74,
+        end: 1.00,
+      },
+    ],
+
+    fadeDuration: 0.04,          // How fast HUD elements and text titles crossfade between stages
+    exitProgress: 0.88,          // When the Matrix binary canvas begins smoothly exiting into the Team section
   },
 };

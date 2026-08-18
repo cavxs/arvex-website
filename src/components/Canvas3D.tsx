@@ -1401,16 +1401,11 @@ const PhoneHTML = () => {
       appsProgressRef.current = p;
 
       let nextApp = "home";
-      if (p >= 0.1 && p < 0.28) {
-        nextApp = "aether";
-      } else if (p >= 0.28 && p < 0.46) {
-        nextApp = "neural";
-      } else if (p >= 0.46 && p < 0.64) {
-        nextApp = "vortex";
-      } else if (p >= 0.64 && p < 0.82) {
-        nextApp = "explore";
-      } else {
-        nextApp = "home";
+      for (const app of SITE_CONFIG.apps.appRanges) {
+        if (p >= app.start && p < app.end) {
+          nextApp = app.id;
+          break;
+        }
       }
 
       // If the scroll section fundamentally changed, update the app
@@ -1455,9 +1450,11 @@ const PhoneHTML = () => {
       );
       const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-      // 2. Zoom Phase (Zooms directly into the settled Home Screen after interactive exploration at progress > 0.82)
+      // 2. Zoom Phase (Configured via SITE_CONFIG.apps)
+      const zoomStart = SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
       const zoomProgress =
-        currentProgress > 0.82 ? (currentProgress - 0.82) / 0.18 : 0.0;
+        currentProgress > zoomStart ? (currentProgress - zoomStart) / zoomDuration : 0.0;
       const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
       const isVisible =
@@ -1468,9 +1465,9 @@ const PhoneHTML = () => {
       }
 
       // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
-      const shaderZoomP = progress > 0.82 ? zoomProgress : 0.0;
+      const shaderZoomP = progress > zoomStart ? zoomProgress : 0.0;
       const shaderMatrixP =
-        progress > 0.82 && zoomProgress > 0.9
+        progress > zoomStart && zoomProgress > 0.9
           ? (zoomProgress - 0.9) / 0.1
           : 0.0;
 
@@ -1578,9 +1575,9 @@ const PhoneHTML = () => {
           mobilePhoneScaleMultiplier;
         const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
-        // Rotation - 100% face-on (0 deg rotation) when on Home screen / Explore phase (progress >= 0.82)
+        // Rotation - 100% face-on (0 deg rotation) when on Home screen / Explore phase
         const isHome = activeApp === "home";
-        const isAppDisplayPhase = currentProgress < 0.82;
+        const isAppDisplayPhase = currentProgress < SITE_CONFIG.apps.zoomStart;
         const targetYDest = isHome && isAppDisplayPhase ? 27 : 0;
         const targetXDest = isHome && isAppDisplayPhase ? 3 : 0;
         const targetZDest = 0;

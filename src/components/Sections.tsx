@@ -519,8 +519,8 @@ export const Works = ({
 
       // 1.5 Transition to Dark Theme only when sliding out to Apps
       // This ensures the website section remains white/light, and only fades to dark when transitioning to Apps
-      const slideOutStart = 1.0;
-      const slideOutDuration = 0.35;
+      const slideOutStart = SITE_CONFIG.works.slideOutStart;
+      const slideOutDuration = SITE_CONFIG.works.slideOutDuration;
       const darkThemeObj = { progress: 0 };
       tl.to(
         darkThemeObj,
@@ -987,12 +987,14 @@ export const Apps = ({
       const dp = darkProgressRef.current;
 
       // Mouse influence ramps up smoothly with darkProgress [0.20 -> 0.95] from the start,
-      // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= 0.82)
+      // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= zoomStart)
+      const zoomStart = SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
       const darkInfluence = isPinnedRef.current
         ? 1.0
         : Math.max(0.0, Math.min(1.0, (dp - 0.20) / 0.75));
       const smoothedEntry = 1.0 - Math.pow(1.0 - darkInfluence, 2);
-      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - 0.82) / 0.16));
+      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - zoomStart) / zoomDuration));
       const activeInfluence = smoothedEntry * zoomShutoff;
 
       const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
@@ -1041,22 +1043,30 @@ export const Apps = ({
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
-      // If we are past the Apps text visibility range (progressRef.current >= 0.85), ignore
-      if (progressRef.current >= 0.85) return;
+      const zoomStart = SITE_CONFIG.apps.zoomStart;
+      // If we are past the Apps text visibility range, ignore
+      if (progressRef.current >= zoomStart + 0.03) return;
 
       const p = typeof (e as CustomEvent).detail === "number" ? (e as CustomEvent).detail : 0;
       darkProgressRef.current = p;
 
       // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
       if (isPinnedRef.current) {
-        if (textRef.current && progressRef.current < 0.82) {
+        if (textRef.current && progressRef.current < zoomStart) {
           textRef.current.style.opacity = "1";
         }
         return;
       }
 
-      // Smoothly interpolate text entrance across later darkProgress range [0.65 -> 0.98]
-      const textEntry = Math.max(0.0, Math.min(1.0, (p - 0.65) / 0.32));
+      // Smoothly interpolate text entrance across configured darkProgress range
+      const textEntry = Math.max(
+        0.0,
+        Math.min(
+          1.0,
+          (p - SITE_CONFIG.apps.textEntranceStart) /
+            SITE_CONFIG.apps.textEntranceDuration,
+        ),
+      );
       const smoothed = 1.0 - Math.pow(1.0 - textEntry, 2);
 
       if (textRef.current) {
@@ -1074,7 +1084,7 @@ export const Apps = ({
   useEffect(() => {
     const handleAppChange = (e: Event) => {
       const app = (e as CustomEvent).detail as string;
-      if (progressRef.current < 0.85 && app) {
+      if (progressRef.current < SITE_CONFIG.apps.zoomStart + 0.03 && app) {
         setCurrentApp(app);
       }
     };
@@ -1089,12 +1099,15 @@ export const Apps = ({
     if (!section) return;
 
     const ctx = gsap.context(() => {
+      const zoomStart = SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
+
       // Set initial states for clean page mount (all apps' texts and cards)
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: "+=1800%",
+          end: `+=${SITE_CONFIG.apps.scrollDurationPercent}%`,
           scrub: true,
           pin: true,
           invalidateOnRefresh: true,
@@ -1106,7 +1119,7 @@ export const Apps = ({
             );
             if (self.isActive) {
               entranceTriggeredRef.current = true;
-              if (textRef.current && progressRef.current < 0.82) {
+              if (textRef.current && progressRef.current < zoomStart) {
                 textRef.current.style.opacity = "1";
               }
             }
@@ -1143,12 +1156,7 @@ export const Apps = ({
             );
 
             // Update per-app vertical progress lines continuously on every scroll tick
-            const appRanges = [
-              { id: "aether", start: 0.10, end: 0.28 },
-              { id: "neural", start: 0.28, end: 0.46 },
-              { id: "vortex", start: 0.46, end: 0.64 },
-              { id: "explore", start: 0.64, end: 0.82 },
-            ];
+            const appRanges = SITE_CONFIG.apps.appRanges;
             appRanges.forEach((app) => {
               const fillEl = document.getElementById(`progress-fill-${app.id}`);
               if (fillEl) {
@@ -1158,9 +1166,7 @@ export const Apps = ({
               }
             });
             
-            const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
-            const zoomStart = 0.82;
-            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / 0.16));
+            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / zoomDuration));
 
             // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
             const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
@@ -1301,36 +1307,7 @@ export const Apps = ({
                   "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
               }}
             >
-              {[
-                {
-                  id: "aether",
-                  name: "AETHER APP",
-                  desc: "Native iOS spatial controls & real-time interface",
-                  start: 0.1,
-                  end: 0.28,
-                },
-                {
-                  id: "neural",
-                  name: "NEURAL MOBILE",
-                  desc: "Interactive AI graph nodes & visualization",
-                  start: 0.28,
-                  end: 0.46,
-                },
-                {
-                  id: "vortex",
-                  name: "VORTEX PAY",
-                  desc: "Secure 3D transactional wallet & dashboard",
-                  start: 0.46,
-                  end: 0.64,
-                },
-                {
-                  id: "explore",
-                  name: "INTERACTIVE MODE",
-                  desc: "Explore Arvex OS freely before moving on",
-                  start: 0.64,
-                  end: 0.82,
-                },
-              ].map((app, idx) => {
+              {SITE_CONFIG.apps.appRanges.map((app, idx) => {
                 const isActive = currentApp === app.id;
                 const isAnyActive = currentApp !== "home";
                 const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
