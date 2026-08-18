@@ -333,6 +333,10 @@ const ParticleText = ({
     const handleInFooter = (e: Event) => {
       const detail = Boolean((e as CustomEvent).detail);
       inFooterRef.current = detail;
+      if (detail) {
+        isTeamModeRef.current = false;
+        setIsTeamMode(false);
+      }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("particles-hidden", handleParticlesHidden);
@@ -509,7 +513,7 @@ const ParticleText = ({
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
 
-    if (isTeamMode || inFooterState) return null as any;
+    if (isTeamModeRef.current || inFooterRef.current) return null as any;
 
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
@@ -775,8 +779,13 @@ const ParticleText = ({
   });
 
   const getActiveShape = useCallback(() => {
-    if (footerContactActiveRef.current) return undefined;
-    if (inFooterRef.current) return "idle";
+    if (footerContactActiveRef.current) return "arvex";
+    if (inFooterRef.current) {
+      if (isTeamModeRef.current && footerProgressRef.current <= 0.6) {
+        return teamActiveShapeRef.current;
+      }
+      return "idle";
+    }
     if (isTeamModeRef.current) return teamActiveShapeRef.current;
     return undefined;
   }, []);

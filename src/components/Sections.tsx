@@ -1472,6 +1472,7 @@ export const About = () => {
 
 export const Footer = () => {
   const [activated, setActivated] = useState(false);
+  const activatedRef = useRef(false);
   const [hovered, setHovered] = useState(false);
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
   const [linkPositions, setLinkPositions] = useState<
@@ -1506,6 +1507,8 @@ export const Footer = () => {
       },
       onLeaveBack: () => {
         lastInFooter = false;
+        activatedRef.current = false;
+        setActivated(false);
         document.documentElement.classList.add("dark-theme");
         window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
         window.dispatchEvent(
@@ -1516,6 +1519,36 @@ export const Footer = () => {
       onUpdate: (self) => {
         const p = self.progress;
         window.dispatchEvent(new CustomEvent("footer-progress", { detail: p }));
+
+        // AS SOON AS user starts scrolling UP from contact mode, immediately begin forming Abdullah's face
+        if (self.direction === -1 && activatedRef.current) {
+          activatedRef.current = false;
+          setActivated(false);
+          window.dispatchEvent(
+            new CustomEvent("footer-contact-click", { detail: false }),
+          );
+          window.dispatchEvent(
+            new CustomEvent("team-particles", {
+              detail: {
+                active: true,
+                shape: "team2",
+                opacity: 0.95,
+                scatterProgress: 0.0,
+                yOffset: 0,
+              },
+            }),
+          );
+        }
+
+        // If user scrolls back down into the bottom of the footer without contact active, reset to idle fluid pool
+        if (
+          self.direction === 1 &&
+          p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25) &&
+          !activatedRef.current
+        ) {
+          window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+        }
+
         const isInFooterNow =
           p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25);
         if (isInFooterNow !== lastInFooter) {
@@ -1530,21 +1563,16 @@ export const Footer = () => {
             );
           } else {
             document.documentElement.classList.add("dark-theme");
+            activatedRef.current = false;
+            setActivated(false);
+            window.dispatchEvent(
+              new CustomEvent("footer-contact-click", { detail: false }),
+            );
             window.dispatchEvent(
               new CustomEvent("dark-progress", { detail: 1.0 }),
             );
             window.dispatchEvent(
               new CustomEvent("in-footer", { detail: false }),
-            );
-          }
-        }
-        if (self.direction === -1) {
-          const maxScroll =
-            document.documentElement.scrollHeight - window.innerHeight;
-          if (window.scrollY < maxScroll - 15) {
-            setActivated(false);
-            window.dispatchEvent(
-              new CustomEvent("footer-contact-click", { detail: false }),
             );
           }
         }
@@ -1622,6 +1650,7 @@ export const Footer = () => {
           onMouseLeave={() => !activated && setHovered(false)}
           onClick={() => {
             if (!activated) {
+              activatedRef.current = true;
               setActivated(true);
               window.dispatchEvent(
                 new CustomEvent("footer-contact-click", { detail: true }),
@@ -1641,6 +1670,7 @@ export const Footer = () => {
             onClick={(e) => {
               if (activated) {
                 e.stopPropagation();
+                activatedRef.current = false;
                 setActivated(false);
                 window.dispatchEvent(
                   new CustomEvent("footer-contact-click", { detail: false }),
@@ -1685,6 +1715,7 @@ export const Footer = () => {
             onClick={(e) => {
               if (activated) {
                 e.stopPropagation();
+                activatedRef.current = false;
                 setActivated(false);
                 window.dispatchEvent(
                   new CustomEvent("footer-contact-click", { detail: false }),
