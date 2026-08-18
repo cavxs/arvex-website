@@ -1514,6 +1514,17 @@ export const Footer = () => {
         window.dispatchEvent(
           new CustomEvent("footer-contact-click", { detail: false }),
         );
+        window.dispatchEvent(
+          new CustomEvent("team-particles", {
+            detail: {
+              active: true,
+              shape: "team2",
+              opacity: 0.95,
+              scatterProgress: 0.0,
+              yOffset: 0,
+            },
+          }),
+        );
         window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
       },
       onUpdate: (self) => {
@@ -1570,6 +1581,17 @@ export const Footer = () => {
             );
             window.dispatchEvent(
               new CustomEvent("dark-progress", { detail: 1.0 }),
+            );
+            window.dispatchEvent(
+              new CustomEvent("team-particles", {
+                detail: {
+                  active: true,
+                  shape: "team2",
+                  opacity: 0.95,
+                  scatterProgress: 0.0,
+                  yOffset: 0,
+                },
+              }),
             );
             window.dispatchEvent(
               new CustomEvent("in-footer", { detail: false }),

@@ -292,6 +292,8 @@ uniform float u_particleSize;
 uniform vec3 u_color;
 uniform float u_scatterProgress;
 uniform float u_opacity;
+uniform float u_splitY;
+uniform float u_darkProgress;
 
 varying vec3 vColor;
 varying float vAlpha;
@@ -305,7 +307,23 @@ void main() {
 
     gl_PointSize = (u_particleSize * 800.0) / max(-mvPosition.z, 0.1);
 
-    vColor = mix(u_color, vec3(0.1), u_scatterProgress);
+    // Screen-space NDC Y (-1.0 at bottom of screen to +1.0 at top of screen)
+    float ndcY = gl_Position.y / gl_Position.w;
+
+    // Determine if particle is in a dark section (black background) or light section (white background):
+    float isDarkSection = 0.0;
+    if (u_splitY > -1.9) {
+        // Footer is visible on screen: calculate per-particle screen cutoff relative to footer top
+        isDarkSection = smoothstep(u_splitY - 0.02, u_splitY + 0.02, ndcY);
+    } else {
+        // Footer is offscreen: follow darkProgress (0.0 = white Hero, 1.0 = dark Hero/Works/Team)
+        isDarkSection = u_darkProgress;
+    }
+
+    // In dark section = WHITE (#ffffff), In light section = BLACK (#0a0a0c)
+    vec3 dynamicColor = mix(vec3(0.04, 0.04, 0.05), vec3(1.0, 1.0, 1.0), isDarkSection);
+
+    vColor = mix(dynamicColor, vec3(0.1), u_scatterProgress);
     vAlpha = mix(u_opacity, 0.4 * u_opacity, u_scatterProgress);
 }
 `;

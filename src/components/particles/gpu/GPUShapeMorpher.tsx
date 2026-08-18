@@ -343,6 +343,16 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
       window.removeEventListener("team-particles", handleTeamParticles);
   }, [gpuCompute, positionVar, velocityVar, props.shapes, particleCount]);
 
+  const darkProgressRef = useRef(0.0);
+  useEffect(() => {
+    const handleDarkProgress = (e: Event) => {
+      darkProgressRef.current = (e as CustomEvent).detail;
+    };
+    window.addEventListener("dark-progress", handleDarkProgress);
+    return () =>
+      window.removeEventListener("dark-progress", handleDarkProgress);
+  }, []);
+
   const pushShapeToGPU = (shapeKey: string, uniformName: string) => {
     if (!gpuCompute || !velocityVar) return;
     const targetPoints = props.shapes[shapeKey];
@@ -532,6 +542,30 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
       if (props.particleSize !== undefined) {
         materialRef.current.uniforms["u_particleSize"].value = props.particleSize;
       }
+
+      // Pass current dark-progress uniform
+      materialRef.current.uniforms["u_darkProgress"].value = darkProgressRef.current;
+
+      // Calculate exact physical screen-space split Y NDC (-1 to 1) for the footer boundary
+      let splitYNDC = -2.0;
+      if (typeof window !== "undefined") {
+        const footerEl = document.getElementById("footer");
+        if (footerEl) {
+          const rect = footerEl.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          if (rect.top < vh && rect.bottom > 0) {
+            // Footer top edge is on screen
+            splitYNDC = 1.0 - (rect.top / vh) * 2.0;
+          } else if (rect.top <= 0 && rect.bottom >= vh) {
+            // Footer covers entire screen
+            splitYNDC = 2.0;
+          } else {
+            // Footer is offscreen below
+            splitYNDC = -2.0;
+          }
+        }
+      }
+      materialRef.current.uniforms["u_splitY"].value = splitYNDC;
     }
   });
 
@@ -550,7 +584,9 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
             u_particleSize: { value: props.particleSize ?? 4.0 },
             u_color: { value: parsedColor },
             u_opacity: { value: 1.0 },
-            u_scatterProgress: { value: 0.0 }
+            u_scatterProgress: { value: 0.0 },
+            u_splitY: { value: -2.0 },
+            u_darkProgress: { value: 0.0 }
           }}
           transparent={true}
           depthWrite={false}

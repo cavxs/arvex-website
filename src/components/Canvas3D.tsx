@@ -512,10 +512,9 @@ const ParticleText = ({
   const getSegment = useCallback(() => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
 
     if (isTeamModeRef.current || inFooterRef.current) return null as any;
-
-    const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
     scrollProgress.current = THREE.MathUtils.lerp(
       scrollProgress.current,
@@ -782,11 +781,11 @@ const ParticleText = ({
     if (footerContactActiveRef.current) return "arvex";
     if (inFooterRef.current) {
       if (isTeamModeRef.current && footerProgressRef.current <= 0.6) {
-        return teamActiveShapeRef.current;
+        return teamActiveShapeRef.current || "team2";
       }
       return "idle";
     }
-    if (isTeamModeRef.current) return teamActiveShapeRef.current;
+    if (isTeamModeRef.current) return teamActiveShapeRef.current || "team2";
     return undefined;
   }, []);
 
