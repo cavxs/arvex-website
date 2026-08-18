@@ -624,6 +624,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
   const stageRef = useRef(0);
   const stageProgressRef = useRef(0);
   const totalProgressRef = useRef(0);
+  const stage1EntryTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const flyweightsRef = useRef<GlyphFlyweights | null>(null);
 
@@ -1103,19 +1104,65 @@ export const MatrixBinaryCanvas: React.FC = () => {
       // 2. Clock Angle Tween & Smooth Trail Length (Once per frame)
       const mCx = width / 2;
       const mCy = height / 2;
-      let mouseTargetAngle = currentTime * 0.5;
+      let userMouseAngle = currentTime * 0.5;
       if (mouseRef.current.active && mouseRef.current.x !== -999) {
-        mouseTargetAngle = Math.atan2(
+        userMouseAngle = Math.atan2(
           mouseRef.current.y - mCy,
           mouseRef.current.x - mCx,
         );
       }
 
-      let diff = mouseTargetAngle - mouseRef.current.clockAngle;
+      let desiredAngle = userMouseAngle;
+      let isSpinningEntrance = false;
+
+      if (currentStage === 0) {
+        // While in Stage 0, reset entry timer and park clock hand at 12 o'clock (-PI / 2)
+        stage1EntryTimeRef.current = null;
+        mouseRef.current.clockAngle = -Math.PI / 2;
+        mouseRef.current.clockVelocity = 0;
+        mouseRef.current.clockTrailLength = 0;
+        desiredAngle = -Math.PI / 2;
+      } else if (currentStage === 1) {
+        // When entering Stage 1, record start timestamp and play entrance animation
+        if (stage1EntryTimeRef.current === null) {
+          stage1EntryTimeRef.current = currentTime;
+          mouseRef.current.clockAngle = -Math.PI / 2;
+        }
+
+        const spinDuration = 1.3; // Total duration in seconds
+        const elapsed = currentTime - stage1EntryTimeRef.current;
+        const spinP = Math.min(1.0, Math.max(0.0, elapsed / spinDuration));
+
+        if (spinP < 1.0) {
+          isSpinningEntrance = true;
+          // Smooth deceleration easing
+          const easedP = 1.0 - Math.pow(1.0 - spinP, 2.5);
+
+          const startAngle = -Math.PI / 2;
+          // Clockwise angular distance from 12 o'clock to the current mouse position
+          let offsetToMouse =
+            (((userMouseAngle - startAngle) % (Math.PI * 2)) + Math.PI * 2) %
+            (Math.PI * 2);
+          // If mouse is almost directly at 12 o'clock (very small offset), ensure it does a healthy 3rd sweep
+          if (offsetToMouse < 0.15) offsetToMouse += Math.PI * 2;
+
+          // 2 full 360-degree rotations, then sweep directly to the mouse on the 3rd rotation
+          const totalTravelAngle = 2 * (Math.PI * 2) + offsetToMouse;
+          desiredAngle = startAngle + easedP * totalTravelAngle;
+        } else {
+          desiredAngle = userMouseAngle;
+        }
+      } else {
+        stage1EntryTimeRef.current = null;
+        desiredAngle = userMouseAngle;
+      }
+
+      let diff = desiredAngle - mouseRef.current.clockAngle;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
 
-      const newVel = diff * 0.12;
+      const lerpSpeed = isSpinningEntrance ? 0.28 : 0.14;
+      const newVel = diff * lerpSpeed;
       const newDir = newVel >= 0 ? 1 : -1;
 
       // Reset trail to 0 when direction flips
@@ -1127,11 +1174,15 @@ export const MatrixBinaryCanvas: React.FC = () => {
       mouseRef.current.clockVelocity = newVel;
       mouseRef.current.clockAngle += newVel;
 
-      // Target trail length scales smoothly with rotational speed
+      // Target trail length scales smoothly with rotational speed + energetic boost during entrance sweep
       const speed = Math.abs(newVel);
-      const targetTrailLength = Math.min(1.5, speed * 22.0);
+      const entranceBoost = isSpinningEntrance ? 0.35 : 0.0;
+      const targetTrailLength = Math.min(
+        1.6,
+        speed * 18.0 + entranceBoost,
+      );
       mouseRef.current.clockTrailLength +=
-        (targetTrailLength - mouseRef.current.clockTrailLength) * 0.08;
+        (targetTrailLength - mouseRef.current.clockTrailLength) * 0.1;
 
       // Decay linear velocity slightly each frame so it doesn't get stuck if mouse stops
       mouseRef.current.vx *= 0.85;
@@ -1375,7 +1426,48 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
         if (isActive) {
           if (progress >= cell.threshold) {
-            cell.timer++;
+            const cCol = Math.min(
+              cols - 1,
+              Math.max(0, Math.floor(cell.x / gridW)),
+            );
+            const cRow = Math.min(
+              rows - 1,
+              Math.max(0, Math.floor(cell.y / gridH)),
+            );
+            const gCell = vGrid[cRow * cols + cCol];
+            const gVx = gCell ? gCell.vx : 0;
+            const gVy = gCell ? gCell.vy : 0;
+            const density = gCell ? gCell.density : 0;
+
+            let pushX = gVx * 2.2;
+            let pushY = gVy * 2.2;
+
+            let isMouseClose = false;
+            if (mouseRef.current.active && mouseRef.current.x > 0) {
+              const mx = mouseRef.current.x;
+              const my = mouseRef.current.y;
+              const mdx = cell.x - mx;
+              const mdy = cell.y - my;
+              const mDist = Math.hypot(mdx, mdy);
+              const repulseRadius = isMobile ? 90 : 140;
+              if (mDist < repulseRadius && mDist > 0.1) {
+                isMouseClose = true;
+                const factor = Math.pow(1.0 - mDist / repulseRadius, 2);
+                pushX +=
+                  (mdx / mDist) * factor * 18 +
+                  mouseRef.current.vx * factor * 1.5;
+                pushY +=
+                  (mdy / mDist) * factor * 18 +
+                  mouseRef.current.vy * factor * 1.5;
+              }
+            }
+
+            if (isMouseClose || density > 0.05) {
+              cell.timer += 2;
+            } else {
+              cell.timer++;
+            }
+
             if (cell.timer >= cell.flipSpeed) {
               cell.currentChar = Math.random() > 0.5 ? "1" : "0";
               cell.timer = 0;
@@ -1387,8 +1479,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
             );
             ctx.globalAlpha = entranceAlpha;
 
+            const renderX = cell.x + pushX;
+            const renderY = cell.y + pushY;
+
             let sprite: HTMLCanvasElement;
-            if (cell.isAccent) {
+            if (isMouseClose || cell.isAccent) {
               sprite =
                 cell.currentChar === "0"
                   ? flyweights.algoZeroAccent
@@ -1399,7 +1494,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
                   ? flyweights.algoZero
                   : flyweights.algoOne;
             }
-            ctx.drawImage(sprite, cell.x - halfSize, cell.y - halfSize);
+            ctx.drawImage(sprite, renderX - halfSize, renderY - halfSize);
           }
         } else if (cell.isBgNode) {
           drawBgCell(cell);
