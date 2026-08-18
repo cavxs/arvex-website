@@ -836,7 +836,6 @@ const splitTextIntoGlitchChars = (text: string) => {
             className="char-glitch"
             style={{
               display: "inline",
-              opacity: 0,
             }}
           >
             {char}
@@ -940,6 +939,7 @@ export const Apps = ({
   bgAppsRef: React.RefObject<HTMLDivElement | null>;
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const textWrapperRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const cardsContainerRef = useRef<HTMLDivElement>(null);
 
@@ -949,7 +949,6 @@ export const Apps = ({
   }, []);
 
   const [currentApp, setCurrentApp] = useState<string>("home");
-  const [renderedApp, setRenderedApp] = useState<string>("home");
   const isPinnedRef = useRef(false);
   const entranceTriggeredRef = useRef(false);
   const [appsProgress, setAppsProgress] = useState(0);
@@ -965,11 +964,6 @@ export const Apps = ({
       window.removeEventListener("apps-progress", handleAppsProgress);
     };
   }, []);
-
-  const renderedAppRef = useRef(renderedApp);
-  useEffect(() => {
-    renderedAppRef.current = renderedApp;
-  }, [renderedApp]);
 
   const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
 
@@ -1009,19 +1003,19 @@ export const Apps = ({
           ? 1.0
           : 0;
 
+      const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
+
       if (activeInfluence > 0.01) {
         const textRotY = mx * 8.0 * activeInfluence;
         const textRotX = -my * 5.0 * activeInfluence;
         const textTransX = mx * 12.0 * activeInfluence;
         const textTransY = -my * 8.0 * activeInfluence;
 
-        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
-
-        if (textRef.current) {
+        if (textWrapperRef.current) {
           if (isMobilePhone) {
-            textRef.current.style.transform = `translateX(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+            textWrapperRef.current.style.transform = `translateX(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
           } else {
-            textRef.current.style.transform = `translateY(0%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+            textWrapperRef.current.style.transform = `translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
           }
         }
 
@@ -1038,9 +1032,8 @@ export const Apps = ({
           }
         }
       } else {
-        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
-        if (textRef.current) {
-          textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(0%)";
+        if (textWrapperRef.current) {
+          textWrapperRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "none";
         }
         if (bgAppsRef.current) {
           bgAppsRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "none";
@@ -1057,23 +1050,26 @@ export const Apps = ({
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
       // If we are past the Apps text visibility range (progressRef.current >= 0.75), ignore
-      // to prevent dark-progress signals from other sections from re-triggering the Apps copy text
       if (progressRef.current >= 0.75) return;
 
-      // If the Apps section is currently pinned (actively visible), the onToggle/onEnterBack
-      // callbacks already handle entrance animations. Ignore dark-progress events to prevent
-      // rapid entrance/exit ping-pong when Algorithms and Works both dispatch conflicting values.
-      if (isPinnedRef.current) return;
+      const p = typeof (e as CustomEvent).detail === "number" ? (e as CustomEvent).detail : 0;
 
-      const p = (e as CustomEvent).detail;
-      const threshold = 0.98; // Trigger right before the dark transition completely finishes (phone is fully settled)
+      // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
+      if (isPinnedRef.current) {
+        if (textRef.current && progressRef.current < 0.62) {
+          textRef.current.style.opacity = "1";
+        }
+        return;
+      }
 
-      if (p >= threshold && !entranceTriggeredRef.current) {
-        entranceTriggeredRef.current = true;
-        playEntrance(renderedAppRef.current);
-      } else if (p < threshold && entranceTriggeredRef.current) {
-        entranceTriggeredRef.current = false;
-        fadeOutEntrance(renderedAppRef.current, resetAll);
+      // Smoothly interpolate text entrance/exit across darkProgress range [0.45 -> 0.95]
+      const textEntry = Math.max(0.0, Math.min(1.0, (p - 0.45) / 0.50));
+      const smoothed = 1.0 - Math.pow(1.0 - textEntry, 2);
+
+      if (textRef.current) {
+        textRef.current.style.opacity = smoothed.toFixed(3);
+        const slideY = (1.0 - smoothed) * 25;
+        textRef.current.style.transform = `translateY(${slideY.toFixed(1)}px)`;
       }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
@@ -1081,239 +1077,11 @@ export const Apps = ({
       window.removeEventListener("dark-progress", handleDarkProgress);
   }, []);
 
-  const playEntrance = (appName: string) => {
-    entranceTriggeredRef.current = true;
-    const subHeaderChars = document.querySelectorAll(
-      `.subheader-${appName} .char-inner`,
-    );
-    const headingChars = document.querySelectorAll(
-      `.heading-${appName} .char-inner`,
-    );
-    const paragraphChars = document.querySelectorAll(
-      `.paragraph-${appName} .char-glitch`,
-    );
-    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-title .char-inner",
-    );
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-desc .char-inner",
-    );
-
-    // Kill any active tweens on the elements before starting entrance animation
-    gsap.killTweensOf([
-      subHeaderChars,
-      headingChars,
-      paragraphChars,
-      appCards,
-      cardTitles,
-      cardDescs,
-    ]);
-    if (textRef.current) gsap.killTweensOf(textRef.current);
-
-    // Ensure the main container is visible
-    if (textRef.current) gsap.set(textRef.current, { opacity: 1 });
-
-    // Set initial hidden states to prevent flash
-    gsap.set([subHeaderChars, headingChars], { yPercent: 100 });
-    gsap.set(paragraphChars, { opacity: 0 });
-    if (appCards) gsap.set(appCards, { opacity: 0 });
-    if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
-    if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
-
-    const tl = gsap.timeline({ delay: 0.4 });
-
-    // Animate text in
-    if (subHeaderChars.length > 0) {
-      tl.fromTo(
-        subHeaderChars,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 },
-        0,
-      );
-    }
-    if (headingChars.length > 0) {
-      tl.fromTo(
-        headingChars,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 },
-        0.02,
-      );
-    }
-    if (paragraphChars.length > 0) {
-      tl.fromTo(
-        paragraphChars,
-        { opacity: 0 },
-        {
-          opacity: 1,
-          ease: "power1.inOut",
-          duration: 0.25,
-          stagger: { each: 0.001, from: "random" },
-        },
-        0.05,
-      );
-    }
-
-    // Animate cards in
-    if (appCards && appCards.length > 0) {
-      tl.fromTo(
-        appCards,
-        { opacity: 0 },
-        { opacity: 1, ease: "power2.out", duration: 0.3 },
-        0.08,
-      );
-    }
-    if (cardTitles && cardTitles.length > 0) {
-      tl.fromTo(
-        cardTitles,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.003 },
-        0.1,
-      );
-    }
-    if (cardDescs && cardDescs.length > 0) {
-      tl.fromTo(
-        cardDescs,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.002 },
-        0.12,
-      );
-    }
-  };
-
-  const resetAll = () => {
-    entranceTriggeredRef.current = false;
-    const allSubHeaderChars = document.querySelectorAll(
-      `[class^="subheader-"] .char-inner`,
-    );
-    const allHeadingChars = document.querySelectorAll(
-      `[class^="heading-"] .char-inner`,
-    );
-    const allParagraphChars = document.querySelectorAll(
-      `[class^="paragraph-"] .char-glitch`,
-    );
-    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-title .char-inner",
-    );
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-desc .char-inner",
-    );
-
-    gsap.killTweensOf([
-      allSubHeaderChars,
-      allHeadingChars,
-      allParagraphChars,
-      appCards,
-      cardTitles,
-      cardDescs,
-    ]);
-    if (textRef.current) gsap.killTweensOf(textRef.current);
-
-    gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
-    gsap.set(allParagraphChars, { opacity: 0 });
-    if (appCards) gsap.set(appCards, { opacity: 0 });
-    if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
-    if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
-
-    // Hide the main container
-    if (textRef.current) gsap.set(textRef.current, { opacity: 0 });
-  };
-
-  const fadeOutEntrance = (appName: string, callback?: () => void) => {
-    const subHeaderChars = document.querySelectorAll(
-      `.subheader-${appName} .char-inner`,
-    );
-    const headingChars = document.querySelectorAll(
-      `.heading-${appName} .char-inner`,
-    );
-    const paragraphChars = document.querySelectorAll(
-      `.paragraph-${appName} .char-glitch`,
-    );
-    const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-    const cardTitles = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-title .char-inner",
-    );
-    const cardDescs = cardsContainerRef.current?.querySelectorAll(
-      ".app-card-desc .char-inner",
-    );
-
-    // Kill any active tweens on the elements before starting exit animation
-    gsap.killTweensOf([
-      subHeaderChars,
-      headingChars,
-      paragraphChars,
-      appCards,
-      cardTitles,
-      cardDescs,
-    ]);
-    if (textRef.current) gsap.killTweensOf(textRef.current);
-
-    const tl = gsap.timeline({
-      onComplete: callback,
-    });
-
-    // Fade out the main container smoothly along with children
-    if (textRef.current) {
-      tl.to(
-        textRef.current,
-        { opacity: 0, ease: "power2.inOut", duration: 0.25 },
-        0,
-      );
-    }
-
-    if (subHeaderChars.length > 0) {
-      tl.to(
-        subHeaderChars,
-        { yPercent: 100, ease: "power2.in", duration: 0.15 },
-        0,
-      );
-    }
-    if (headingChars.length > 0) {
-      tl.to(
-        headingChars,
-        { yPercent: 100, ease: "power2.in", duration: 0.18 },
-        0.02,
-      );
-    }
-    if (paragraphChars.length > 0) {
-      tl.to(
-        paragraphChars,
-        {
-          opacity: 0,
-          ease: "power1.in",
-          duration: 0.15,
-          stagger: { each: 0.001, from: "random" },
-        },
-        0.02,
-      );
-    }
-    if (appCards && appCards.length > 0) {
-      tl.to(appCards, { opacity: 0, ease: "power2.in", duration: 0.2 }, 0);
-    }
-    if (cardTitles && cardTitles.length > 0) {
-      tl.to(
-        cardTitles,
-        { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 },
-        0.02,
-      );
-    }
-    if (cardDescs && cardDescs.length > 0) {
-      tl.to(
-        cardDescs,
-        { yPercent: 100, ease: "power2.in", duration: 0.15, stagger: 0.002 },
-        0.02,
-      );
-    }
-  };
-
-  // 1. Listen for active app change event from Canvas3D
+  // Listen for active app change event from Canvas3D
   useEffect(() => {
     const handleAppChange = (e: Event) => {
       const app = (e as CustomEvent).detail as string;
-      // Ignore transition back to "home" state during the zoom phase (progress >= 0.75)
-      // to prevent "Next-Gen Apps" text from displaying on the right panel
-      if (progressRef.current < 0.75) {
+      if (progressRef.current < 0.75 && app) {
         setCurrentApp(app);
       }
     };
@@ -1322,113 +1090,6 @@ export const Apps = ({
       window.removeEventListener("active-app-change", handleAppChange);
   }, []);
 
-  // 2. Play transition exit animation when app changes
-  useEffect(() => {
-    if (currentApp === renderedApp) return;
-
-    const oldSubHeaderChars = document.querySelectorAll(
-      `.subheader-${renderedApp} .char-inner`,
-    );
-    const oldHeadingChars = document.querySelectorAll(
-      `.heading-${renderedApp} .char-inner`,
-    );
-    const oldParagraphChars = document.querySelectorAll(
-      `.paragraph-${renderedApp} .char-glitch`,
-    );
-
-    // Kill active tweens of these characters to prevent overlap clashes
-    gsap.killTweensOf([oldSubHeaderChars, oldHeadingChars, oldParagraphChars]);
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        setRenderedApp(currentApp);
-      },
-    });
-
-    if (oldSubHeaderChars.length > 0) {
-      tl.to(
-        oldSubHeaderChars,
-        { yPercent: 100, ease: "power2.in", duration: 0.12 },
-        0,
-      );
-    }
-    if (oldHeadingChars.length > 0) {
-      tl.to(
-        oldHeadingChars,
-        { yPercent: 100, ease: "power2.in", duration: 0.15 },
-        0.02,
-      );
-    }
-    if (oldParagraphChars.length > 0) {
-      tl.to(
-        oldParagraphChars,
-        {
-          opacity: 0,
-          ease: "power1.in",
-          duration: 0.15,
-          stagger: { each: 0.001, from: "random" },
-        },
-        0.02,
-      );
-    }
-  }, [currentApp, renderedApp]);
-
-  // 3. Play transition enter animation when rendered app changes
-  useEffect(() => {
-    const newSubHeaderChars = document.querySelectorAll(
-      `.subheader-${renderedApp} .char-inner`,
-    );
-    const newHeadingChars = document.querySelectorAll(
-      `.heading-${renderedApp} .char-inner`,
-    );
-    const newParagraphChars = document.querySelectorAll(
-      `.paragraph-${renderedApp} .char-glitch`,
-    );
-
-    // Kill active tweens of these characters to prevent overlap clashes
-    gsap.killTweensOf([newSubHeaderChars, newHeadingChars, newParagraphChars]);
-
-    gsap.set([newSubHeaderChars, newHeadingChars], { yPercent: 100 });
-    gsap.set(newParagraphChars, { opacity: 0 });
-
-    const tl = gsap.timeline();
-
-    if (newSubHeaderChars.length > 0) {
-      tl.fromTo(
-        newSubHeaderChars,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.25, stagger: 0.004 },
-        0.0,
-      );
-    }
-
-    if (newHeadingChars.length > 0) {
-      tl.fromTo(
-        newHeadingChars,
-        { yPercent: 100 },
-        { yPercent: 0, ease: "power2.out", duration: 0.3, stagger: 0.006 },
-        0.02,
-      );
-    }
-
-    if (newParagraphChars.length > 0) {
-      tl.fromTo(
-        newParagraphChars,
-        { opacity: 0 },
-        {
-          opacity: 1,
-          ease: "power1.inOut",
-          duration: 0.25,
-          stagger: {
-            each: 0.001,
-            from: "random",
-          },
-        },
-        0.05,
-      );
-    }
-  }, [renderedApp]);
-
   // 4. Setup ScrollTrigger and pinned timeline
   useEffect(() => {
     const section = containerRef.current;
@@ -1436,30 +1097,6 @@ export const Apps = ({
 
     const ctx = gsap.context(() => {
       // Set initial states for clean page mount (all apps' texts and cards)
-      const allSubHeaderChars = document.querySelectorAll(
-        `[class^="subheader-"] .char-inner`,
-      );
-      const allHeadingChars = document.querySelectorAll(
-        `[class^="heading-"] .char-inner`,
-      );
-      const allParagraphChars = document.querySelectorAll(
-        `[class^="paragraph-"] .char-glitch`,
-      );
-      const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-      const cardTitles = cardsContainerRef.current?.querySelectorAll(
-        ".app-card-title .char-inner",
-      );
-      const cardDescs = cardsContainerRef.current?.querySelectorAll(
-        ".app-card-desc .char-inner",
-      );
-
-      gsap.set([allSubHeaderChars, allHeadingChars], { yPercent: 100 });
-      gsap.set(allParagraphChars, { opacity: 0 });
-      if (appCards) gsap.set(appCards, { opacity: 0 });
-      if (cardTitles) gsap.set(cardTitles, { yPercent: 100 });
-      if (cardDescs) gsap.set(cardDescs, { yPercent: 100 });
-      if (textRef.current) gsap.set(textRef.current, { opacity: 0 });
-
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
@@ -1474,15 +1111,15 @@ export const Apps = ({
             window.dispatchEvent(
               new CustomEvent("apps-visibility", { detail: self.isActive })
             );
-            if (textRef.current) {
-              textRef.current.style.display = self.isActive ? "block" : "none";
-            }
-            if (self.isActive && !entranceTriggeredRef.current) {
-              playEntrance(renderedAppRef.current);
+            if (self.isActive) {
+              entranceTriggeredRef.current = true;
+              if (textRef.current && progressRef.current < 0.62) {
+                textRef.current.style.opacity = "1";
+              }
             }
           },
           onLeave: () => {
-            fadeOutEntrance(renderedAppRef.current, resetAll);
+            if (textRef.current) textRef.current.style.opacity = "0";
             if (bgAppsRef.current) {
               gsap.to(bgAppsRef.current, { 
                 opacity: 0, 
@@ -1493,10 +1130,10 @@ export const Apps = ({
               });
             }
           },
+          onLeaveBack: () => {
+            // Unpinned on reverse scroll into Works: handleDarkProgress continuously scrubs text opacity
+          },
           onEnterBack: () => {
-            if (!entranceTriggeredRef.current) {
-              playEntrance(renderedAppRef.current);
-            }
             if (bgAppsRef.current) {
               gsap.killTweensOf(bgAppsRef.current);
               bgAppsRef.current.style.display = "flex";
@@ -1529,106 +1166,22 @@ export const Apps = ({
             
             const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
             const zoomStart = 0.62;
-            if (p >= zoomStart) {
-              // exitP goes 0 -> 1 smoothly between 0.62 and 0.85 (in parallel with phone zoom)
-              const exitP = Math.min(1.0, (p - zoomStart) / 0.23);
+            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / 0.23));
 
-              // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
-              const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
-              watermarkChars.forEach((el, idx) => {
-                const charDelay = idx * 0.08;
-                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
-              });
+            // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
+            const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+            watermarkChars.forEach((el, idx) => {
+              const charDelay = idx * 0.08;
+              const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
+              (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+            });
 
-              // Maintain full container opacity (no container flat fade out!)
-              if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
-              if (textRef.current) {
-                textRef.current.style.opacity = "1";
-                textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(-50%)";
-              }
-
-              // 2. Subheader & heading chars slide down yPercent 0 -> 100
-              const activeAppKey = renderedAppRef.current;
-              const subHeaderChars = document.querySelectorAll(`.subheader-${activeAppKey} .char-inner`);
-              subHeaderChars.forEach((el, idx) => {
-                const charDelay = idx * 0.015;
-                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
-              });
-
-              const headingChars = document.querySelectorAll(`.heading-${activeAppKey} .char-inner`);
-              headingChars.forEach((el, idx) => {
-                const charDelay = 0.04 + idx * 0.015;
-                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
-              });
-
-              // 3. Paragraph glitch chars: opacity 1 -> 0 with staggered glitch timing
-              const paragraphChars = document.querySelectorAll(`.paragraph-${activeAppKey} .char-glitch`);
-              paragraphChars.forEach((el, idx) => {
-                const staggerOffset = (((idx * 7) % 20) / 20) * 0.25;
-                const charP = Math.max(0, Math.min(1, (exitP - staggerOffset) / (1 - staggerOffset)));
-                (el as HTMLElement).style.opacity = (1 - charP).toString();
-              });
-
-              // 4. App card title & desc chars slide down yPercent 0 -> 100, cards fade
-              const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-              cardTitles?.forEach((el, idx) => {
-                const charDelay = 0.08 + idx * 0.01;
-                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
-              });
-
-              const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
-              cardDescs?.forEach((el, idx) => {
-                const charDelay = 0.10 + idx * 0.008;
-                const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-                (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
-              });
-
-              const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-              appCards?.forEach((el) => {
-                const cardP = Math.max(0, Math.min(1, exitP / 0.8));
-                (el as HTMLElement).style.opacity = (1 - cardP).toString();
-              });
-            } else {
-              // Reset all transforms when scrolling back before zoom phase (< 0.62)
-              const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
-              watermarkChars.forEach((el) => {
-                (el as HTMLElement).style.transform = "translateY(0%)";
-              });
-              if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
-              if (textRef.current) {
-                textRef.current.style.opacity = "1";
-                textRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "translateY(-50%)";
-              }
-
-              const activeAppKey = renderedAppRef.current;
-              const subHeaderChars = document.querySelectorAll(`.subheader-${activeAppKey} .char-inner`);
-              subHeaderChars.forEach((el) => {
-                (el as HTMLElement).style.transform = "translateY(0%)";
-              });
-              const headingChars = document.querySelectorAll(`.heading-${activeAppKey} .char-inner`);
-              headingChars.forEach((el) => {
-                (el as HTMLElement).style.transform = "translateY(0%)";
-              });
-              const paragraphChars = document.querySelectorAll(`.paragraph-${activeAppKey} .char-glitch`);
-              paragraphChars.forEach((el) => {
-                (el as HTMLElement).style.opacity = "1";
-              });
-              const cardTitles = cardsContainerRef.current?.querySelectorAll(".app-card-title .char-inner");
-              cardTitles?.forEach((el) => {
-                (el as HTMLElement).style.transform = "translateY(0%)";
-              });
-              const cardDescs = cardsContainerRef.current?.querySelectorAll(".app-card-desc .char-inner");
-              cardDescs?.forEach((el) => {
-                (el as HTMLElement).style.transform = "translateY(0%)";
-              });
-              const appCards = cardsContainerRef.current?.querySelectorAll(".app-card");
-              appCards?.forEach((el) => {
-                (el as HTMLElement).style.opacity = "1";
-              });
+            // Smoothly fade out text and cards during the zoom phase (and restore in reverse)
+            if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
+            if (textRef.current) {
+              textRef.current.style.opacity = (1.0 - exitP).toFixed(3);
+              const slideY = exitP * 30;
+              textRef.current.style.transform = `translateY(${slideY.toFixed(1)}px)`;
             }
           }
         },
@@ -1672,39 +1225,48 @@ export const Apps = ({
       {mounted &&
         createPortal(
           <div
-            ref={textRef}
-            className="apps-text-container"
+            ref={textWrapperRef}
+            className="apps-text-wrapper"
             style={{
-              maxWidth: "460px",
-              color: "#ffffff",
               position: "fixed",
               right: "18vw",
               top: "41vh",
-              transform: "translateY(0%)",
               zIndex: 2,
               pointerEvents: "none",
-              opacity: 0,
             }}
           >
-            {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map(
-              (appKey) => {
-                const content = APP_CONTENT[appKey];
-                const isActive = renderedApp === appKey;
+            <div
+              ref={textRef}
+              className="apps-text-container"
+              style={{
+                maxWidth: "460px",
+                color: "#ffffff",
+                opacity: 0,
+                willChange: "opacity, transform",
+              }}
+            >
+              {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map(
+                (appKey) => {
+                  const content = APP_CONTENT[appKey];
+                  const isActive = currentApp === appKey;
 
-                return (
-                  <div
-                    key={appKey}
-                    id={`content-${appKey}`}
-                    style={{
-                      position: appKey === "home" ? "relative" : "absolute",
-                      top: appKey === "home" ? "auto" : 0,
-                      left: appKey === "home" ? "auto" : 0,
-                      width: "100%",
-                      opacity: isActive ? 1 : 0,
-                      pointerEvents: isActive ? "auto" : "none",
-                      transition: "opacity 0.3s ease",
-                    }}
-                  >
+                  return (
+                    <div
+                      key={appKey}
+                      id={`content-${appKey}`}
+                      style={{
+                        position: appKey === "home" ? "relative" : "absolute",
+                        top: appKey === "home" ? "auto" : 0,
+                        left: appKey === "home" ? "auto" : 0,
+                        width: "100%",
+                        opacity: isActive ? 1 : 0,
+                        transform: isActive ? "translateY(0px)" : "translateY(10px)",
+                        transition:
+                          "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+                        pointerEvents: isActive ? "auto" : "none",
+                        visibility: isActive ? "visible" : "hidden",
+                      }}
+                    >
                     <span
                       className={`subheader-${appKey}`}
                       style={{
@@ -1793,8 +1355,8 @@ export const Apps = ({
                   end: 0.82,
                 },
               ].map((app, idx) => {
-                const isActive = renderedApp === app.id;
-                const isAnyActive = renderedApp !== "home";
+                const isActive = currentApp === app.id;
+                const isAnyActive = currentApp !== "home";
                 const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
 
                 // Compute per-app scroll progress (0.0 to 1.0)
@@ -1873,8 +1435,8 @@ export const Apps = ({
                 );
               })}
 
-              {renderedApp !== "home" &&
-                !["aether", "neural", "vortex"].includes(renderedApp) && (
+              {currentApp !== "home" &&
+                !["aether", "neural", "vortex"].includes(currentApp) && (
                   <div
                     className="app-card"
                     style={{
@@ -1922,6 +1484,7 @@ export const Apps = ({
                     </span>
                   </div>
                 )}
+            </div>
             </div>
           </div>,
           document.body,

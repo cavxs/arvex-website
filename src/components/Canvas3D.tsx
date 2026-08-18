@@ -1228,24 +1228,17 @@ const SceneController = () => {
     const panDurationVh = (1.0 / 1.5) * worksDurationVh;
     const clampedScrollPastPan = Math.min(panDurationVh * vh, scrollPastPan);
 
-    // Pan horizontally past the panStart point dynamically based on works scroll duration and total pan distance
-    const totalPan =
-      SITE_CONFIG.works.items.length * SITE_CONFIG.three.cardSpacing3D;
-    const targetCamX = isTeamMode
-      ? 0
-      : (clampedScrollPastPan / vh) * (totalPan / panDurationVh);
-
     state.camera.position.x = THREE.MathUtils.lerp(
       state.camera.position.x,
-      targetCamX,
-      0.06,
+      0,
+      0.1,
     );
 
     // Camera Y is now fixed at 0 since frames are horizontal!
     state.camera.position.y = THREE.MathUtils.lerp(
       state.camera.position.y,
       0,
-      0.06,
+      0.1,
     );
 
     const targetRotX = pointer.y * 0.03;
@@ -1498,9 +1491,9 @@ const PhoneHTML = () => {
         const mx = mouseRef.current.x;
         const my = mouseRef.current.y;
 
-        // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone
-        const isZooming = zoomProgress > 0 || currentProgress >= 0.62;
-        const mouseInfluence = isZooming ? 0 : Math.min(1.0, smoothedEntry);
+        // Mouse fluid tilt influence smoothly ramps down as zoom starts (and smoothly ramps up in reverse)
+        const zoomShutoff = Math.max(0.0, Math.min(1.0, 1.0 - zoomProgress * 3.5));
+        const mouseInfluence = Math.min(1.0, smoothedEntry) * zoomShutoff;
 
         // Spacetime distortion parameters on direct phone hover
         const targetHover =
@@ -1594,14 +1587,16 @@ const PhoneHTML = () => {
         const rotX = lerp(baseTargetRotX, 0, smoothedZoom);
         const rotZ = lerp(baseTargetRotZ, 0, smoothedZoom);
 
-        const lerpRate = zoomProgress > 0 ? 0.85 : 0.18;
+        const lerpRate = THREE.MathUtils.lerp(0.25, 0.85, zoomProgress);
         currentRotXRef.current = lerp(currentRotXRef.current, rotX, lerpRate);
         currentRotYRef.current = lerp(currentRotYRef.current, rotY, lerpRate);
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
 
         if (wrapperRef.current) {
+          const housingFade = Math.max(0.0, Math.min(1.0, (0.65 - zoomProgress) / 0.15));
           wrapperRef.current.style.willChange =
-            zoomProgress > 0 ? "transform" : "auto";
+            zoomProgress > 0 ? "transform, opacity" : "auto";
+          wrapperRef.current.style.opacity = housingFade.toFixed(3);
           wrapperRef.current.style.transform = `
             translate3d(calc(-50% + ${targetX}vw), calc(-50% + ${targetY}vh), ${targetZ.toFixed(2)}px)
             scale(${targetScale.toFixed(3)})
@@ -1610,7 +1605,7 @@ const PhoneHTML = () => {
             rotateZ(${currentRotZRef.current.toFixed(2)}deg)
           `;
 
-          if (zoomProgress > 0.55) {
+          if (zoomProgress > 0.65) {
             wrapperRef.current.style.display = "none";
           } else {
             wrapperRef.current.style.display = "flex";
@@ -3332,11 +3327,9 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 
     const { viewport } = state;
 
-    // Position plane exactly on the HTML card coords (accounting for camera pan)
-    meshRef.current.position.x =
-      state.camera.position.x + dx * (viewport.width / windowWidth);
-    meshRef.current.position.y =
-      state.camera.position.y - dy * (viewport.height / windowHeight);
+    // Position plane exactly on the HTML card coords (dx is relative to screen center)
+    meshRef.current.position.x = dx * (viewport.width / windowWidth);
+    meshRef.current.position.y = -dy * (viewport.height / windowHeight);
     meshRef.current.position.z = 0.1; // Place slightly in front of other particle planes
 
     // Calculate base dimensions in 3D units using unscaled layout offsetWidth/Height
@@ -3356,10 +3349,8 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 
     // Track mouse position in world coordinates relative to the card's center
     const pointer = mouseRef.current;
-    const worldMouseX =
-      state.camera.position.x + pointer.x * (viewport.width / 2);
-    const worldMouseY =
-      state.camera.position.y + pointer.y * (viewport.height / 2);
+    const worldMouseX = pointer.x * (viewport.width / 2);
+    const worldMouseY = pointer.y * (viewport.height / 2);
 
     const localMouseX = worldMouseX - meshRef.current.position.x;
     const localMouseY = worldMouseY - meshRef.current.position.y;
@@ -3842,7 +3833,7 @@ export default function Canvas3D({
         id="phone-container"
         style={{
           position: "fixed",
-          display: isAppsVisible ? "block" : "none",
+          display: "block",
           top: 0,
           left: 0,
           width: "100%",
