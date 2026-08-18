@@ -358,7 +358,7 @@ export const Works = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const horizontalRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const activeCardRef = useRef<number>(0);
+  const activeCardRef = useRef<number>(-1);
 
   const categoryRef = useRef<HTMLDivElement>(null);
   const descriptionRef = useRef<HTMLDivElement>(null);
