@@ -559,15 +559,15 @@ export const Works = ({
         );
       }
 
-      // Delayed watermark entrance during the scroll transition
+      // Early watermark entrance during the dark transition
       const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
       gsap.set(watermarkChars, { yPercent: 100 });
       if (watermarkChars && watermarkChars.length > 0) {
         tl.fromTo(
           watermarkChars,
           { yPercent: 100 },
-          { yPercent: 0, ease: "power2.out", duration: 0.4, stagger: 0.06 },
-          slideOutStart + 0.45,
+          { yPercent: 0, ease: "power2.out", duration: 0.35, stagger: 0.05 },
+          slideOutStart,
         );
       }
 
@@ -998,11 +998,11 @@ export const Apps = ({
       const p = progressRef.current;
       const dp = darkProgressRef.current;
 
-      // Mouse influence ramps up smoothly with darkProgress [0.45 -> 0.95] from the start,
+      // Mouse influence ramps up smoothly with darkProgress [0.20 -> 0.95] from the start,
       // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= 0.62)
       const darkInfluence = isPinnedRef.current
         ? 1.0
-        : Math.max(0.0, Math.min(1.0, (dp - 0.45) / 0.50));
+        : Math.max(0.0, Math.min(1.0, (dp - 0.20) / 0.75));
       const smoothedEntry = 1.0 - Math.pow(1.0 - darkInfluence, 2);
       const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - 0.62) / 0.23));
       const activeInfluence = smoothedEntry * zoomShutoff;
@@ -1067,8 +1067,8 @@ export const Apps = ({
         return;
       }
 
-      // Smoothly interpolate text entrance/exit across darkProgress range [0.45 -> 0.95]
-      const textEntry = Math.max(0.0, Math.min(1.0, (p - 0.45) / 0.50));
+      // Smoothly interpolate text entrance across later darkProgress range [0.65 -> 0.98]
+      const textEntry = Math.max(0.0, Math.min(1.0, (p - 0.65) / 0.32));
       const smoothed = 1.0 - Math.pow(1.0 - textEntry, 2);
 
       if (textRef.current) {
