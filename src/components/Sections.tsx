@@ -353,7 +353,7 @@ export const Works = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const horizontalRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const activeCardRef = useRef<number | null>(null);
+  const activeCardRef = useRef<number>(0);
 
   const categoryRef = useRef<HTMLDivElement>(null);
   const descriptionRef = useRef<HTMLDivElement>(null);
@@ -365,15 +365,20 @@ export const Works = ({
     const handleActiveWebsite = (e: Event) => {
       const item = (e as CustomEvent).detail;
       if (!item) {
-        if (categoryRef.current) categoryRef.current.innerText = "";
-        if (descriptionRef.current) descriptionRef.current.innerText = "";
+        const first = SITE_CONFIG.works.items[0];
+        if (categoryRef.current) {
+          categoryRef.current.innerText = `${first.number} / ${first.category}`;
+        }
+        if (descriptionRef.current) {
+          descriptionRef.current.innerText = first.description;
+        }
         return;
       }
 
       const category = `${item.number} / ${item.category}`;
       const description = item.description;
 
-      if (categoryRef.current) {
+      if (categoryRef.current && categoryRef.current.innerText !== category) {
         if (cancelCatScramble.current) cancelCatScramble.current();
         cancelCatScramble.current = scrambleText(
           categoryRef.current,
@@ -382,7 +387,7 @@ export const Works = ({
         );
       }
 
-      if (descriptionRef.current) {
+      if (descriptionRef.current && descriptionRef.current.innerText !== description) {
         if (cancelDescScramble.current) cancelDescScramble.current();
         cancelDescScramble.current = scrambleText(
           descriptionRef.current,
@@ -424,11 +429,8 @@ export const Works = ({
           onUpdate: () => {
             const windowCenter =
               typeof window !== "undefined" ? window.innerWidth / 2 : 400;
-            let closestIdx = -1;
+            let closestIdx = 0;
             let minVal = 999999;
-            // Wait threshold: Only change when the card is within 18vw of the center of the viewport
-            const threshold =
-              typeof window !== "undefined" ? window.innerWidth * 0.18 : 200;
 
             items.forEach((_, idx) => {
               const cardEl = cardsRef.current[idx];
@@ -440,20 +442,24 @@ export const Works = ({
 
               if (absDist < minVal) {
                 minVal = absDist;
-                if (absDist < threshold) {
-                  closestIdx = idx;
-                }
+                closestIdx = idx;
               }
             });
 
-            // Trigger text update on active card change (allow resetting to null/offscreen)
+            // Trigger text update on active card change smoothly
             if (closestIdx !== activeCardRef.current) {
               activeCardRef.current = closestIdx;
-              const item = closestIdx !== -1 ? items[closestIdx] : null;
+              const item = items[closestIdx];
               window.dispatchEvent(
                 new CustomEvent("active-website", { detail: item }),
               );
             }
+          },
+          onLeaveBack: () => {
+            activeCardRef.current = -1;
+            window.dispatchEvent(
+              new CustomEvent("active-website", { detail: null }),
+            );
           },
         },
       });
@@ -473,6 +479,24 @@ export const Works = ({
         },
         0,
       );
+
+      // Smooth fade-in entrance for the category & description text as the first card arrives
+      if (descContainerRef.current) {
+        tl.fromTo(
+          descContainerRef.current,
+          {
+            opacity: 0,
+            y: 15,
+          },
+          {
+            opacity: 1,
+            y: 0,
+            ease: "power2.out",
+            duration: 0.2,
+          },
+          0.05,
+        );
+      }
 
       // 2. Continuous Horizontal Scroll for the rest of the cards (0.25 to 1.0 of timeline)
       tl.to(
@@ -726,6 +750,7 @@ export const Works = ({
           color: "#ffffff",
           mixBlendMode: "difference",
           pointerEvents: "none",
+          opacity: 0,
         }}
       >
         <div
@@ -739,7 +764,9 @@ export const Works = ({
             color: "#ffffff",
             height: "1.2rem",
           }}
-        />
+        >
+          {`${SITE_CONFIG.works.items[0].number} / ${SITE_CONFIG.works.items[0].category}`}
+        </div>
         <div
           ref={descriptionRef}
           style={{
@@ -748,7 +775,9 @@ export const Works = ({
             color: "#ffffff",
             minHeight: "4.8rem",
           }}
-        />
+        >
+          {SITE_CONFIG.works.items[0].description}
+        </div>
       </div>
     </div>
   );

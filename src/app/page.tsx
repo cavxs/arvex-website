@@ -298,7 +298,7 @@ export default function Home() {
       const item = (e as CustomEvent).detail;
       const title = item ? item.title : SITE_CONFIG.hero.finalWord;
 
-      if (textRef.current) {
+      if (textRef.current && textRef.current.textContent !== title) {
         if (cancelPrevScramble.current) {
           cancelPrevScramble.current();
         }
