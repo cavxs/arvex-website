@@ -257,6 +257,7 @@ const ParticleText = ({
   const teamScatterRef = useRef(0.0);
   const teamScatterTargetRef = useRef(0.0);
   const teamFooterColorRef = useRef(0.0);
+  const footerProgressRef = useRef(0.0);
   const teamMouseXRef = useRef(0.0);
   const teamMouseYRef = useRef(0.0);
 
@@ -270,6 +271,9 @@ const ParticleText = ({
     const handleParticlesHidden = (e: Event) => {
       particlesHiddenRef.current = (e as CustomEvent).detail;
     };
+    const handleFooterProgress = (e: Event) => {
+      footerProgressRef.current = (e as CustomEvent).detail;
+    };
     const handleTeamParticles = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail) {
@@ -277,8 +281,17 @@ const ParticleText = ({
           const isMobile =
             typeof window !== "undefined" ? window.innerWidth < 900 : false;
           const initialY = isMobile ? 0.75 : detail.yOffset || 0;
-          teamXRef.current = isMobile ? 0 : -0.9;
-          teamYRef.current = initialY;
+          if (!isTeamModeRef.current) {
+            teamXRef.current =
+              detail.shape === "team1"
+                ? isMobile
+                  ? -3.0
+                  : -4.5
+                : isMobile
+                  ? 0
+                  : -0.85;
+            teamYRef.current = initialY;
+          }
           if (
             detail.scatterProgress !== undefined &&
             detail.scatterProgress >= 0
@@ -318,6 +331,7 @@ const ParticleText = ({
     window.addEventListener("team-particles", handleTeamParticles);
     window.addEventListener("footer-contact-click", handleFooterContactClick);
     window.addEventListener("in-footer", handleInFooter);
+    window.addEventListener("footer-progress", handleFooterProgress);
     return () => {
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("particles-hidden", handleParticlesHidden);
@@ -327,6 +341,7 @@ const ParticleText = ({
         handleFooterContactClick,
       );
       window.removeEventListener("in-footer", handleInFooter);
+      window.removeEventListener("footer-progress", handleFooterProgress);
     };
   }, []);
 
@@ -517,8 +532,6 @@ const ParticleText = ({
     }
   }, [isTeamMode, inFooterState]);
 
-  const footerProgressRef = useRef(0);
-
   useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
 
@@ -594,17 +607,24 @@ const ParticleText = ({
                 : -0.7
             : 0
         : 0;
+    const finalBaseX = isMobile ? 0 : -0.85;
     const targetX = inFooter
       ? 0
       : isTeamMode
-        ? isMobile
-          ? 0
-          : -0.85
+        ? THREE.MathUtils.lerp(
+            isMobile ? -3.0 : -4.5,
+            finalBaseX,
+            Math.max(0, 1.0 - teamScatterRef.current),
+          )
         : -darkProgress * 6.0;
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
     const targetScatter =
       isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
-    const targetFooterColor = inFooter ? 1.0 : 0.0;
+    // Map footer color to scroll progress: only dark when fully down in footer (progress > 0.85), immediately white when dark slider appears
+    const fp = footerProgressRef.current;
+    const targetFooterColor = inFooter
+      ? Math.max(0.0, Math.min(1.0, (fp - 0.70) / 0.30))
+      : 0.0;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
     const rawMy = state.pointer ? state.pointer.y : 0;
@@ -624,15 +644,6 @@ const ParticleText = ({
 
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
-
-    // Snap position immediately when entering Team mode so particles don't lag from -6.0 off-screen left or bottom
-    if (
-      isTeamMode &&
-      (teamXRef.current < -2.5 || Math.abs(teamYRef.current - targetY) > 0.4)
-    ) {
-      teamXRef.current = targetX;
-      teamYRef.current = targetY;
-    }
 
     const lerpSpeed = isMobile ? 0.35 : 0.2;
     teamYRef.current = THREE.MathUtils.lerp(
@@ -658,7 +669,7 @@ const ParticleText = ({
     teamFooterColorRef.current = THREE.MathUtils.lerp(
       teamFooterColorRef.current,
       targetFooterColor,
-      0.15,
+      0.35,
     );
 
     if (parentGroupRef.current && groupRef.current) {

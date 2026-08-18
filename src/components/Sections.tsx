@@ -1475,9 +1475,6 @@ export const Footer = () => {
         document.documentElement.classList.remove("dark-theme");
         window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0.0 }));
         window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
-        if (darkSlider) {
-          gsap.set(darkSlider, { x: "-100vw" });
-        }
       },
       onLeaveBack: () => {
         document.documentElement.classList.add("dark-theme");
@@ -1486,13 +1483,18 @@ export const Footer = () => {
           new CustomEvent("footer-contact-click", { detail: false }),
         );
         window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
-        if (darkSlider) {
-          gsap.set(darkSlider, { x: "0vw" });
-        }
       },
       onUpdate: (self) => {
-        if (darkSlider) {
-          gsap.set(darkSlider, { x: `${-self.progress * 100}vw` });
+        const p = self.progress;
+        window.dispatchEvent(
+          new CustomEvent("footer-progress", { detail: p }),
+        );
+        if (p > 0.85) {
+          document.documentElement.classList.remove("dark-theme");
+          window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+        } else {
+          document.documentElement.classList.add("dark-theme");
+          window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
         }
         if (self.direction === -1) {
           const maxScroll =

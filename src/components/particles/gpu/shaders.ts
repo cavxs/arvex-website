@@ -60,19 +60,32 @@ void main() {
     
     vec3 targetPos = mix(shape1Pos, shape2Pos, localProgress) + burstOffset;
 
-    // MORPH FORCES
-    float scatterDist = rand.r * 5.0 * u_scatterProgress;
-    vec3 scatterOffset = vec3(
-        cos(rand.g) * scatterDist,
-        sin(rand.g) * scatterDist,
-        (mod(rand.b * 1000.0, 2.0) == 0.0 ? 1.0 : -1.0) * (rand.r * 2.0 * u_scatterProgress)
+    // MORPH / SCATTER FORCES (Real 3D Spherical / Vortex Explosion from Left Epicenter)
+    float theta = rand.g * 6.2831853; // Azimuth 0 to 2PI
+    float phi = (rand.b - 0.5) * 2.8; // Elevation -1.4 to 1.4
+    float radialPower = (1.5 + pow(rand.r, 0.6) * 8.5) * u_scatterProgress;
+    
+    // 3D spherical conical shockwave vector expanding in all directions from the left
+    vec3 blastDir = vec3(
+        -8.5 * u_scatterProgress + (cos(phi) * cos(theta) * 0.7 - 0.6) * radialPower,
+        (sin(phi) * 1.25) * radialPower,
+        (cos(phi) * sin(theta) * 1.25) * radialPower
     );
+    
+    // Dynamic rotational vortex swirl
+    vec3 swirl = vec3(
+        -sin(theta) * radialPower * 0.35,
+        cos(theta) * radialPower * 0.35,
+        sin(phi * 2.0) * radialPower * 0.25
+    );
+    
+    vec3 scatterOffset = blastDir + swirl;
     
     float phase = u_time * 1.5 + rand.b;
     vec3 waveOffset = mix(vec3(sin(phase)*0.015, sin(phase+1.5)*0.012, sin(phase+3.0)*0.02), vec3(0.0), u_isFluid);
     
     vec3 finalTarget = targetPos + scatterOffset + waveOffset;
-    vec3 morphForces = (finalTarget - pos) * 45.0 + (-vel * 8.0); 
+    vec3 morphForces = (finalTarget - pos) * 52.0 + (-vel * 8.5); 
 
     // MOUSE
     vec2 mDiff2D = pos.xy - u_mouse.xy;
