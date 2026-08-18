@@ -327,7 +327,7 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
       const distFromCenter = Math.abs(pt.x);
       curveAmplitudes[i] = 1.0 + Math.random() * 2.5 + distFromCenter * 0.8;
 
-      progressShifts[i] = (i / pCount) * 0.35;
+      progressShifts[i] = Math.random() * 0.2;
       randomOffsets[i] = Math.random() - 0.5;
       phaseOffsets[i] = Math.random() * Math.PI * 2;
 

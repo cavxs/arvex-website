@@ -39,6 +39,7 @@ export interface GPUShapeMorpherProps {
   mouseForce?: number;
   springBase?: number;
   springGrowth?: number;
+  springDamping?: number | React.MutableRefObject<number>;
   damping?: number;
   fluidGravity?: number;
   fluidRestitution?: number;
@@ -136,6 +137,8 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     velVar.material.uniforms["u_mouseRadius"] = { value: 0.9 };
     velVar.material.uniforms["u_mouseForce"] = { value: 8.2 };
     velVar.material.uniforms["u_maxSpeed"] = { value: 40.0 };
+    velVar.material.uniforms["u_springDamping"] = { value: 8.5 };
+    velVar.material.uniforms["u_breakdownAxis"] = { value: 0.0 };
     
     const dtTarget = gpu.createTexture();
     velVar.material.uniforms["u_targetShape"] = { value: dtTarget };
@@ -415,6 +418,9 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     
     const currentScatter = typeof props.scatterProgress === "number" ? props.scatterProgress : (props.scatterProgress?.current || 0);
     uniforms["u_scatterProgress"].value = currentScatter;
+
+    const currentDamping = typeof props.springDamping === "number" ? props.springDamping : (props.springDamping?.current ?? 8.5);
+    uniforms["u_springDamping"].value = currentDamping;
     
     // Mouse
     const { pointer, viewport } = state;
@@ -441,6 +447,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     let shape1 = activeShape || props.primaryShapeKey || "";
     let shape2 = shape1;
     let morphProgress = 0.0;
+    let breakdownAxis = 0.0;
 
     if (props.getSegment && !activeShape) {
       const seg = props.getSegment();
@@ -448,6 +455,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
         shape1 = seg.from;
         shape2 = seg.to;
         morphProgress = seg.progress;
+        breakdownAxis = seg.breakdownAxis ?? 0.0;
       }
     }
 
@@ -461,6 +469,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     }
 
     uniforms["u_morphProgress"].value = morphProgress;
+    uniforms["u_breakdownAxis"].value = breakdownAxis;
     uniforms["u_time"].value = state.clock.elapsedTime;
     
     // ----------------------------------------------------

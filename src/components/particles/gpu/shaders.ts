@@ -31,6 +31,8 @@ uniform float u_gravity;
 uniform float u_mouseRadius;
 uniform float u_mouseForce;
 uniform float u_maxSpeed;
+uniform float u_springDamping;
+uniform float u_breakdownAxis;
 
 uniform sampler2D u_targetShape;
 uniform sampler2D u_targetShape2;
@@ -48,44 +50,45 @@ void main() {
     vec3 shape1Pos = texture2D(u_targetShape, uv).xyz;
     vec3 shape2Pos = texture2D(u_targetShape2, uv).xyz;
     
+    // Directional Progressive Breakdown:
+    // Left-to-Right (X axis for Hero -> Works) vs Top-to-Bottom (Y axis for Contact -> Face)
     float xNormalized = clamp((shape1Pos.x + 4.0) / 8.0, 0.0, 1.0);
-    float localProgress = smoothstep(xNormalized - 0.25, xNormalized + 0.25, u_morphProgress * 1.5 - 0.25);
+    float yNormalized = clamp((0.8 - shape1Pos.y) / 1.6, 0.0, 1.0);
+    float axisNormalized = mix(xNormalized, yNormalized, u_breakdownAxis);
+
+    // Immediate progressive release without any threshold deadzone
+    float localProgress = smoothstep(axisNormalized * 0.7 - 0.02, axisNormalized * 0.7 + 0.32, u_morphProgress);
     float crumbleFront = 1.0 - abs(localProgress * 2.0 - 1.0);
     
-    vec3 burstOffset = vec3(
-        (rand.r - 0.5) * 4.0,
-        (rand.g - 0.2) * 4.0,
-        (rand.b - 0.5) * 4.0
-    ) * crumbleFront;
+    vec3 burstOffset = mix(
+        vec3((rand.r - 0.5) * 4.0, (rand.g - 0.2) * 4.0, (rand.b - 0.5) * 4.0) * crumbleFront,
+        vec3((rand.r - 0.5) * 0.5, rand.g * 0.6, (rand.b - 0.5) * 0.5) * crumbleFront,
+        u_breakdownAxis
+    );
     
     vec3 targetPos = mix(shape1Pos, shape2Pos, localProgress) + burstOffset;
 
-    // MORPH / SCATTER FORCES (Real 3D Spherical / Vortex Explosion from Left Epicenter)
+    // SWIRLING STARDUST STREAM (Gentle organic stream without explosive dispersion)
     float theta = rand.g * 6.2831853; // Azimuth 0 to 2PI
-    float phi = (rand.b - 0.5) * 2.8; // Elevation -1.4 to 1.4
-    float radialPower = (1.5 + pow(rand.r, 0.6) * 8.5) * u_scatterProgress;
+    float phi = (rand.b - 0.5) * 2.0; // Elevation
+    float streamIntensity = u_scatterProgress;
     
-    // 3D spherical conical shockwave vector expanding in all directions from the left
-    vec3 blastDir = vec3(
-        -8.5 * u_scatterProgress + (cos(phi) * cos(theta) * 0.7 - 0.6) * radialPower,
-        (sin(phi) * 1.25) * radialPower,
-        (cos(phi) * sin(theta) * 1.25) * radialPower
+    // Smooth, gentle stardust stream flowing upward towards face
+    float streamTime = u_time * 1.5 + rand.r * 6.28;
+    vec3 stardustSwirl = vec3(
+        sin(theta + streamTime * 0.6) * (0.3 + rand.b * 0.4) * streamIntensity,
+        (cos(streamTime * 0.8 + phi) * 0.25 + 0.35) * (0.4 + rand.r * 0.5) * streamIntensity,
+        cos(theta + streamTime * 0.6) * (0.3 + rand.g * 0.4) * streamIntensity
     );
     
-    // Dynamic rotational vortex swirl
-    vec3 swirl = vec3(
-        -sin(theta) * radialPower * 0.35,
-        cos(theta) * radialPower * 0.35,
-        sin(phi * 2.0) * radialPower * 0.25
-    );
-    
-    vec3 scatterOffset = blastDir + swirl;
+    vec3 scatterOffset = stardustSwirl;
     
     float phase = u_time * 1.5 + rand.b;
     vec3 waveOffset = mix(vec3(sin(phase)*0.015, sin(phase+1.5)*0.012, sin(phase+3.0)*0.02), vec3(0.0), u_isFluid);
     
     vec3 finalTarget = targetPos + scatterOffset + waveOffset;
-    vec3 morphForces = (finalTarget - pos) * 52.0 + (-vel * 8.5); 
+    float currentDamping = u_springDamping > 0.0 ? u_springDamping : 8.5;
+    vec3 morphForces = (finalTarget - pos) * 52.0 + (-vel * currentDamping); 
 
     // MOUSE
     vec2 mDiff2D = pos.xy - u_mouse.xy;

@@ -68,7 +68,16 @@ function InteractiveSocialLink({
       0.004,
       180,
     );
-    iconPoints.sort((a, b) => a.x - b.x);
+    const centerOfMass = iconPoints.reduce(
+      (acc, p) => ({ x: acc.x + p.x / iconPoints.length, y: acc.y + p.y / iconPoints.length }),
+      { x: 0, y: 0 }
+    );
+    // Sort radially from center outward for explosive, symmetrical assembly
+    iconPoints.sort((a, b) => {
+      const distA = Math.hypot(a.x - centerOfMass.x, a.y - centerOfMass.y);
+      const distB = Math.hypot(b.x - centerOfMass.x, b.y - centerOfMass.y);
+      return distA - distB;
+    });
 
     let minX = Infinity,
       maxX = -Infinity;
@@ -86,14 +95,12 @@ function InteractiveSocialLink({
       cy: (maxY + minY) / 2,
     };
 
-    // Idle points: Scattered across floor dust, matching ARVEX letter floor dust
-    const idlePoints = iconPoints
-      .map((_, i) => ({
-        x: (Math.random() - 0.5) * 6.5 - position[0],
-        y: -1.35 + (Math.random() - 0.5) * 0.1 - position[1],
-        z: (Math.random() - 0.5) * 0.1 - position[2],
-      }))
-      .sort((a, b) => a.x - b.x);
+    // Idle points: Scattered across floor dust in 3D, matching ARVEX letter floor dust
+    const idlePoints = iconPoints.map((p, i) => ({
+      x: p.x * 2.2 + (Math.sin(i * 1.7) * 1.5) - position[0],
+      y: -1.35 + (Math.cos(i * 2.3) * 0.15) - position[1],
+      z: (Math.sin(i * 3.1) * 0.2) - position[2],
+    }));
 
     const aligned = generateAndAlignShapes(
       {
@@ -126,8 +133,9 @@ function InteractiveSocialLink({
         const mat = pts.material as THREE.PointsMaterial;
         if (activated && fProgress > 0.05) {
           mat.color.setRGB(0.04, 0.04, 0.05); // Match the dark/black particles in footer
-          const fadeOpacity = Math.min(1.0, (fProgress - 0.2) / 0.8);
-          mat.opacity = 0.95 * Math.max(0, fadeOpacity);
+          // Fast, responsive fade out as soon as you scroll up from bottom:
+          const fadeOpacity = Math.min(1.0, Math.max(0.0, (fProgress - 0.82) / 0.18));
+          mat.opacity = 0.95 * fadeOpacity;
         } else {
           mat.opacity = 0.0;
         }
@@ -261,6 +269,7 @@ const ParticleText = ({
   const teamScatterTargetRef = useRef(0.0);
   const teamFooterColorRef = useRef(0.0);
   const footerProgressRef = useRef(0.0);
+  const springDampingRef = useRef(8.5);
   const teamMouseXRef = useRef(0.0);
   const teamMouseYRef = useRef(0.0);
 
@@ -286,7 +295,7 @@ const ParticleText = ({
           const isMobile =
             typeof window !== "undefined" ? window.innerWidth < 900 : false;
           const initialY = isMobile ? 0.75 : detail.yOffset || 0;
-          if (!isTeamModeRef.current) {
+          if (!isTeamModeRef.current && !inFooterRef.current) {
             teamXRef.current =
               detail.shape === "team1"
                 ? isMobile
@@ -514,6 +523,18 @@ const ParticleText = ({
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
 
+    // Progressive top-to-bottom breakdown when scrolling up from footer contact mode to team face:
+    if (inFooterRef.current && isTeamModeRef.current) {
+      const fp = footerProgressRef.current;
+      const u = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75));
+      return {
+        from: "arvex",
+        to: "team2",
+        progress: 1.0 - u,
+        breakdownAxis: 1.0, // Top-to-bottom!
+      };
+    }
+
     if (isTeamModeRef.current || inFooterRef.current) return null as any;
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
     scrollProgress.current = THREE.MathUtils.lerp(
@@ -582,32 +603,59 @@ const ParticleText = ({
     const isMobile =
       typeof window !== "undefined" ? window.innerWidth < 900 : false;
 
-    const targetY =
-      isTeamMode || inFooter
-        ? teamYOffsetRef.current !== 0
-          ? teamYOffsetRef.current
-          : isMobile
-            ? isTeamMode
-              ? 0.75
-              : footerContactActive
-                ? 0.15
-                : -0.7
-            : 0
-        : 0;
     const finalBaseX = isMobile ? 0 : -0.85;
+    const fp = footerProgressRef.current;
+
+    const baseTeamY = isMobile ? 0.75 : 0;
+    const contactY = isMobile ? 0.15 : 0;
+    const u =
+      inFooter && isTeamMode
+        ? Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75))
+        : 1.0;
+
+    let targetY = 0;
+    if (isTeamMode || inFooter) {
+      if (teamYOffsetRef.current !== 0) {
+        targetY = teamYOffsetRef.current;
+      } else if (inFooter && isTeamMode) {
+        targetY = THREE.MathUtils.lerp(baseTeamY, contactY, u);
+      } else if (isMobile) {
+        targetY = isTeamMode ? 0.75 : footerContactActive ? 0.15 : -0.7;
+      } else {
+        targetY = inFooter && !footerContactActive ? -0.4 : 0;
+      }
+    }
+
+    const isTeam1 = teamActiveShapeRef.current === "team1";
+    const teamStartX = isTeam1 ? (isMobile ? -3.0 : -4.5) : finalBaseX;
+
     const targetX = inFooter
-      ? 0
+      ? isTeamMode
+        ? THREE.MathUtils.lerp(finalBaseX, 0, u)
+        : 0
       : isTeamMode
         ? THREE.MathUtils.lerp(
-            isMobile ? -3.0 : -4.5,
+            teamStartX,
             finalBaseX,
             Math.max(0, 1.0 - teamScatterRef.current),
           )
         : -darkProgress * 6.0;
+
+    let footerTransitionScatter = 0.0;
+    if (inFooter && isTeamMode) {
+      footerTransitionScatter = Math.sin(u * Math.PI) * 0.35;
+    }
+
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
     const targetScatter =
-      isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
+      isTeamMode && !inFooter
+        ? teamScatterTargetRef.current
+        : footerTransitionScatter;
     const targetFooterColor = inFooter ? 1.0 : 0.0;
+    
+    // Only in contact mode upward transition: use moderate damping (12.0) to prevent spring bounce
+    // Everywhere else: use standard responsive damping (8.5) to keep all original effects punchy
+    springDampingRef.current = inFooter && isTeamMode ? 12.0 : 8.5;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
     const rawMy = state.pointer ? state.pointer.y : 0;
@@ -753,7 +801,10 @@ const ParticleText = ({
       }
     }
 
-    if (footerContactActive && parentGroupRef.current) {
+    if (
+      (footerContactActive || (inFooter && isTeamMode)) &&
+      parentGroupRef.current
+    ) {
       parentGroupRef.current.updateMatrixWorld();
       const tempV = new THREE.Vector3();
       const localPositions = [
@@ -778,13 +829,12 @@ const ParticleText = ({
   });
 
   const getActiveShape = useCallback(() => {
-    if (footerContactActiveRef.current) return "arvex";
-    if (inFooterRef.current) {
-      if (isTeamModeRef.current && footerProgressRef.current <= 0.6) {
-        return teamActiveShapeRef.current || "team2";
-      }
-      return "idle";
+    if (inFooterRef.current && isTeamModeRef.current) {
+      // Handled progressively by getSegment (top-to-bottom breakdown)!
+      return undefined;
     }
+    if (footerContactActiveRef.current) return "arvex";
+    if (inFooterRef.current) return "idle";
     if (isTeamModeRef.current) return teamActiveShapeRef.current || "team2";
     return undefined;
   }, []);
@@ -798,6 +848,7 @@ const ParticleText = ({
         getSegment={getSegment}
         getActiveShape={getActiveShape}
         scatterProgress={teamScatterRef}
+        springDamping={springDampingRef}
         loading={loading}
         particleSize={responsiveParticleSize}
         particleColor={particleColor}

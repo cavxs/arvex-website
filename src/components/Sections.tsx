@@ -1500,7 +1500,7 @@ export const Footer = () => {
     const trigger = ScrollTrigger.create({
       trigger: footerRef.current,
       start: "top bottom",
-      end: "top 20%",
+      end: "bottom bottom",
       scrub: true,
       onEnter: () => {
         // Do not force in-footer here; let onUpdate determine when the threshold is reached
@@ -1531,13 +1531,8 @@ export const Footer = () => {
         const p = self.progress;
         window.dispatchEvent(new CustomEvent("footer-progress", { detail: p }));
 
-        // AS SOON AS user starts scrolling UP from contact mode, immediately begin forming Abdullah's face
+        // As user scrolls UP from contact mode: activate team-particles for progressive breakdown
         if (self.direction === -1 && activatedRef.current) {
-          activatedRef.current = false;
-          setActivated(false);
-          window.dispatchEvent(
-            new CustomEvent("footer-contact-click", { detail: false }),
-          );
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
@@ -1549,6 +1544,13 @@ export const Footer = () => {
               },
             }),
           );
+          if (p < 0.82) {
+            activatedRef.current = false;
+            setActivated(false);
+            window.dispatchEvent(
+              new CustomEvent("footer-contact-click", { detail: false }),
+            );
+          }
         }
 
         // If user scrolls back down into the bottom of the footer without contact active, reset to idle fluid pool
