@@ -35,6 +35,17 @@ export const Hero = ({
     if (!section) return;
 
     const ctx = gsap.context(() => {
+      const total = words.length;
+      const lastIdx = total - 1;
+      const endY = -((total - 1) / total) * 100;
+      const websiteEl = wordItemsRef.current[lastIdx];
+
+      // Clear any previous transforms from hot-reload/stale states before calculating measurements
+      const validEls = [buildDreamRef.current, websiteEl, reelListRef.current, rowRef.current].filter(Boolean);
+      gsap.set(validEls, {
+        clearProps: "transform,scale,x,y,opacity",
+      });
+
       // Safe entry animation
       gsap.set(rowRef.current, { y: 60, opacity: 0 });
       gsap.to(rowRef.current, {
@@ -44,10 +55,6 @@ export const Hero = ({
         ease: "power4.out",
         delay: 3.2,
       });
-
-      const total = words.length;
-      const lastIdx = total - 1;
-      const endY = -((total - 1) / total) * 100;
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -87,8 +94,6 @@ export const Hero = ({
       });
 
       // ── Phase 2 (spinRatio → swapTime): zoom into last word ──
-      const websiteEl = wordItemsRef.current[lastIdx];
-
       // Fade all reel words except the last one
       words.forEach((_, i) => {
         if (i < lastIdx) {

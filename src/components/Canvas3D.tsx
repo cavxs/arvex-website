@@ -3339,9 +3339,11 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
       state.camera.position.y - dy * (viewport.height / windowHeight);
     meshRef.current.position.z = 0.1; // Place slightly in front of other particle planes
 
-    // Calculate base dimensions in 3D units directly from actual HTML bounding rect
-    const finalWidth = rect.width * (viewport.width / windowWidth);
-    const finalHeight = rect.height * (viewport.height / windowHeight);
+    // Calculate base dimensions in 3D units using unscaled layout offsetWidth/Height
+    const baseW = (cardEl as HTMLElement).offsetWidth || rect.width;
+    const baseH = (cardEl as HTMLElement).offsetHeight || rect.height;
+    const finalWidth = baseW * (viewport.width / windowWidth);
+    const finalHeight = baseH * (viewport.height / windowHeight);
     meshRef.current.scale.set(finalWidth, finalHeight, 1.0);
 
     // Update shader uniforms
