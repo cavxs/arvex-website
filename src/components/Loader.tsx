@@ -2,6 +2,31 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 
+// Fine-tuning configuration for matching the 3D particle ARVEX behind the loader across devices
+export const LOADER_ANIMATION_CONFIG = {
+  // Mobile devices (< 768px: iPhones, Android phones)
+  mobile: {
+    yOffset: "-17.5vh", // Upward translation on phones
+    scale: 2, // Smaller expansion on phones
+  },
+
+  // Tablet / iPad (768px - 1023px)
+  tablet: {
+    yOffset: "-18.5vh", // Upward translation on iPads / tablets
+    scale: 2.2, // Moderate expansion on tablets
+  },
+
+  // Desktop / PC (>= 1024px) - your perfected settings
+  desktop: {
+    yOffset: "-21.5vh",
+    scale: 2.65,
+  },
+
+  // Animation duration and easing
+  duration: 0.95,
+  ease: "expo.inOut",
+};
+
 export default function Loader({
   ready,
   onComplete,
@@ -45,16 +70,6 @@ export default function Loader({
     // Disable scrolling during intro loading
     document.body.style.overflow = "hidden";
 
-    // Set initial center layout
-    if (logoWrapperRef.current) {
-      gsap.set(logoWrapperRef.current, {
-        left: "50%",
-        top: "50%",
-        xPercent: -50,
-        yPercent: -50,
-      });
-    }
-
     let animId: number;
 
     const updateProgress = () => {
@@ -92,38 +107,44 @@ export default function Loader({
     };
   }, []);
 
+  const getResponsiveConfig = () => {
+    if (typeof window === "undefined") return LOADER_ANIMATION_CONFIG.desktop;
+    const w = window.innerWidth;
+    if (w < 768) {
+      return LOADER_ANIMATION_CONFIG.mobile;
+    }
+    if (w < 1024) {
+      return LOADER_ANIMATION_CONFIG.tablet;
+    }
+    return LOADER_ANIMATION_CONFIG.desktop;
+  };
+
   const triggerSplashSequence = () => {
     const tl = gsap.timeline();
+    const config = getResponsiveConfig();
 
     // 1. Fade out percentage text softly
     tl.to(percentRef.current, {
       opacity: 0,
       y: 10,
-      duration: 0.35,
+      duration: 0.3,
       ease: "power2.out",
     });
 
-    // 2. Expand & shift logo to final splash position
-    tl.to(logoWrapperRef.current, {
-      left: "50vw",
-      top: "30vh",
-      xPercent: -50,
-      yPercent: -50,
-      duration: 0.95,
-      ease: "expo.inOut",
-    });
-
+    // 2. Expand & shift logo upwards using responsive config
     tl.to(
-      [logoGrayRef.current, logoWhiteRef.current],
+      logoWrapperRef.current,
       {
-        fontSize: "24vw",
-        duration: 0.95,
-        ease: "expo.inOut",
+        y: config.yOffset,
+        scale: config.scale,
+        transformOrigin: "center center",
+        duration: LOADER_ANIMATION_CONFIG.duration,
+        ease: LOADER_ANIMATION_CONFIG.ease,
       },
       "<",
     );
 
-    // 3. Slide up dark curtain
+    // 3. Slide up dark curtain (reveals site bottom first)
     tl.to(
       containerRef.current,
       {
@@ -146,26 +167,28 @@ export default function Loader({
       style={{
         position: "fixed",
         inset: 0,
+        width: "100vw",
+        height: "100vh",
         backgroundColor: "#0a0a0c",
         zIndex: 9999,
         clipPath: "inset(0% 0% 0% 0%)",
         overflow: "hidden",
         pointerEvents: "none",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
       <div
         ref={logoWrapperRef}
         style={{
-          position: "fixed",
-          left: "50%",
-          top: "50%",
-          transform: "translate(-50%, -50%)",
-          padding: "0.3em 0.15em",
-          whiteSpace: "nowrap",
+          position: "relative",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
+          justifyContent: "center",
           pointerEvents: "none",
+          userSelect: "none",
         }}
       >
         <div style={{ position: "relative", display: "inline-block" }}>
@@ -178,10 +201,10 @@ export default function Loader({
               color: "rgba(255, 255, 255, 0.18)",
               fontFamily: "'Inter Custom', sans-serif",
               fontWeight: 900,
-              fontSize: "10vw",
-              letterSpacing: "0.05em",
+              fontSize: "clamp(3.5rem, 11vw, 8.5rem)",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
-              lineHeight: 1.1,
+              lineHeight: 1.0,
               whiteSpace: "nowrap",
               fontOpticalSizing: "auto",
               display: "block",
@@ -202,10 +225,10 @@ export default function Loader({
               color: "#ffffff",
               fontFamily: "'Inter Custom', sans-serif",
               fontWeight: 900,
-              fontSize: "10vw",
-              letterSpacing: "0.05em",
+              fontSize: "clamp(3.5rem, 11vw, 8.5rem)",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
-              lineHeight: 1.1,
+              lineHeight: 1.0,
               whiteSpace: "nowrap",
               fontOpticalSizing: "auto",
               display: "block",
@@ -218,18 +241,23 @@ export default function Loader({
           </h1>
         </div>
 
-        {/* Live Percentage Counter */}
+        {/* Live Percentage Counter positioned absolute below ARVEX */}
         <div
           ref={percentRef}
           style={{
+            position: "absolute",
+            top: "100%",
+            left: "50%",
+            transform: "translateX(-50%)",
             marginTop: "1.5rem",
-            fontSize: "1.1rem",
+            fontSize: "clamp(0.85rem, 1.2vw, 1.1rem)",
             fontWeight: 600,
             fontFamily: "'Inter Custom', sans-serif",
             letterSpacing: "0.25em",
             color: "rgba(255, 255, 255, 0.7)",
             fontVariantNumeric: "tabular-nums",
             textAlign: "center",
+            whiteSpace: "nowrap",
           }}
         >
           {progress}%
