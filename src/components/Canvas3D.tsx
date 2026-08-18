@@ -141,6 +141,10 @@ function InteractiveSocialLink({
     }
   });
 
+  const { viewport } = useThree();
+  const socialScaleFactor = Math.max(0.45, Math.min(1.0, (viewport.width / 12) / 1.15));
+  const responsiveSocialSize = 0.038 * socialScaleFactor;
+
   return (
     <group position={position as any}>
       <ShapeMorpher
@@ -149,7 +153,7 @@ function InteractiveSocialLink({
         primaryShapeKey="active"
         activeShape={activated ? "active" : "idle"}
         particleColor="#0a0a0c"
-        particleSize={0.038}
+        particleSize={responsiveSocialSize}
         particleOpacity={0.95}
         morphDuration={1.8}
         entryDuration={0.01}
@@ -464,6 +468,10 @@ const ParticleText = ({
 
   // Responsive scale factor for the logo
   const logoScale = Math.min(1.2, viewport.width / 12) * scaleMultiplier;
+
+  // Responsive particle size: dynamically scales with viewport width so mobile particles match desktop delicacy
+  const viewportScaleFactor = Math.max(0.42, Math.min(1.0, (viewport.width / 12) / 1.15));
+  const responsiveParticleSize = particleSize * viewportScaleFactor;
 
   const [inFooterState, setInFooterState] = useState(false);
 
@@ -787,7 +795,7 @@ const ParticleText = ({
         activeShape={activeShapeResolved}
         scatterProgress={teamScatterRef}
         loading={loading}
-        particleSize={particleSize}
+        particleSize={responsiveParticleSize}
         particleColor={particleColor}
         idleSpeed={idleSpeed}
         idleAmplitude={idleAmplitude}

@@ -456,6 +456,9 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     if (materialRef.current) {
       materialRef.current.uniforms["texturePosition"].value = gpuCompute.getCurrentRenderTarget(positionVar).texture;
       materialRef.current.uniforms["u_scatterProgress"].value = currentScatter;
+      if (props.particleSize !== undefined) {
+        materialRef.current.uniforms["u_particleSize"].value = props.particleSize;
+      }
     }
   });
 
