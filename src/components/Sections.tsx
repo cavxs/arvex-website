@@ -951,20 +951,8 @@ export const Apps = ({
   const [currentApp, setCurrentApp] = useState<string>("home");
   const isPinnedRef = useRef(false);
   const entranceTriggeredRef = useRef(false);
-  const [appsProgress, setAppsProgress] = useState(0);
   const progressRef = useRef(0);
   const darkProgressRef = useRef(0);
-
-  useEffect(() => {
-    const handleAppsProgress = (e: Event) => {
-      const p = (e as CustomEvent).detail;
-      setAppsProgress(p);
-    };
-    window.addEventListener("apps-progress", handleAppsProgress);
-    return () => {
-      window.removeEventListener("apps-progress", handleAppsProgress);
-    };
-  }, []);
 
   const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
 
@@ -999,12 +987,12 @@ export const Apps = ({
       const dp = darkProgressRef.current;
 
       // Mouse influence ramps up smoothly with darkProgress [0.20 -> 0.95] from the start,
-      // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= 0.62)
+      // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= 0.82)
       const darkInfluence = isPinnedRef.current
         ? 1.0
         : Math.max(0.0, Math.min(1.0, (dp - 0.20) / 0.75));
       const smoothedEntry = 1.0 - Math.pow(1.0 - darkInfluence, 2);
-      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - 0.62) / 0.23));
+      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - 0.82) / 0.16));
       const activeInfluence = smoothedEntry * zoomShutoff;
 
       const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
@@ -1053,15 +1041,15 @@ export const Apps = ({
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
-      // If we are past the Apps text visibility range (progressRef.current >= 0.75), ignore
-      if (progressRef.current >= 0.75) return;
+      // If we are past the Apps text visibility range (progressRef.current >= 0.85), ignore
+      if (progressRef.current >= 0.85) return;
 
       const p = typeof (e as CustomEvent).detail === "number" ? (e as CustomEvent).detail : 0;
       darkProgressRef.current = p;
 
       // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
       if (isPinnedRef.current) {
-        if (textRef.current && progressRef.current < 0.62) {
+        if (textRef.current && progressRef.current < 0.82) {
           textRef.current.style.opacity = "1";
         }
         return;
@@ -1086,7 +1074,7 @@ export const Apps = ({
   useEffect(() => {
     const handleAppChange = (e: Event) => {
       const app = (e as CustomEvent).detail as string;
-      if (progressRef.current < 0.75 && app) {
+      if (progressRef.current < 0.85 && app) {
         setCurrentApp(app);
       }
     };
@@ -1118,7 +1106,7 @@ export const Apps = ({
             );
             if (self.isActive) {
               entranceTriggeredRef.current = true;
-              if (textRef.current && progressRef.current < 0.62) {
+              if (textRef.current && progressRef.current < 0.82) {
                 textRef.current.style.opacity = "1";
               }
             }
@@ -1158,7 +1146,8 @@ export const Apps = ({
             const appRanges = [
               { id: "aether", start: 0.10, end: 0.28 },
               { id: "neural", start: 0.28, end: 0.46 },
-              { id: "vortex", start: 0.46, end: 0.62 },
+              { id: "vortex", start: 0.46, end: 0.64 },
+              { id: "explore", start: 0.64, end: 0.82 },
             ];
             appRanges.forEach((app) => {
               const fillEl = document.getElementById(`progress-fill-${app.id}`);
@@ -1170,8 +1159,8 @@ export const Apps = ({
             });
             
             const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
-            const zoomStart = 0.62;
-            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / 0.23));
+            const zoomStart = 0.82;
+            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / 0.16));
 
             // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
             const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
@@ -1192,24 +1181,6 @@ export const Apps = ({
         },
       });
 
-      // Broadcast apps-progress
-      const appsProgressObj = { progress: 0 };
-      tl.to(
-        appsProgressObj,
-        {
-          progress: 1,
-          ease: "none",
-          duration: 1.0,
-          onUpdate: () => {
-            window.dispatchEvent(
-              new CustomEvent("apps-progress", {
-                detail: appsProgressObj.progress,
-              }),
-            );
-          },
-        },
-        0,
-      );
     }, containerRef);
 
     return () => ctx.revert();
@@ -1364,12 +1335,6 @@ export const Apps = ({
                 const isAnyActive = currentApp !== "home";
                 const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
 
-                // Compute per-app scroll progress (0.0 to 1.0)
-                const rawAppP =
-                  (appsProgress - app.start) / (app.end - app.start);
-                const appP = Math.max(0, Math.min(1, rawAppP));
-                const fillHeightPercentage = (appP * 100).toFixed(1);
-
                 return (
                   <div
                     key={idx}
@@ -1403,7 +1368,7 @@ export const Apps = ({
                           left: 0,
                           top: 0,
                           width: "100%",
-                          height: `${fillHeightPercentage}%`,
+                          height: "0%",
                           background: "#ffffff",
                           boxShadow: isActive
                             ? "0 0 8px rgba(255, 255, 255, 0.8)"
@@ -1439,56 +1404,6 @@ export const Apps = ({
                   </div>
                 );
               })}
-
-              {currentApp !== "home" &&
-                !["aether", "neural", "vortex"].includes(currentApp) && (
-                  <div
-                    className="app-card"
-                    style={{
-                      position: "relative",
-                      paddingLeft: "1.25rem",
-                      transition: "all 0.4s ease",
-                      opacity: 1.0,
-                      marginTop: "0.25rem",
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: "2px",
-                        borderRadius: "1px",
-                        background: "#38bdf8",
-                        boxShadow: "0 0 10px #38bdf8",
-                      }}
-                    />
-                    <span
-                      className="app-card-title"
-                      style={{
-                        fontSize: "0.85rem",
-                        fontWeight: 700,
-                        color: "#38bdf8",
-                        display: "block",
-                        letterSpacing: "0.05em",
-                      }}
-                    >
-                      CUSTOM APP
-                    </span>
-                    <span
-                      className="app-card-desc"
-                      style={{
-                        fontSize: "0.75rem",
-                        color: "rgba(255, 255, 255, 0.7)",
-                        display: "block",
-                        marginTop: "3px",
-                      }}
-                    >
-                      Interactive easter egg application
-                    </span>
-                  </div>
-                )}
             </div>
             </div>
           </div>,

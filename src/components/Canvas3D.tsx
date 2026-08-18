@@ -1407,6 +1407,8 @@ const PhoneHTML = () => {
         nextApp = "neural";
       } else if (p >= 0.46 && p < 0.64) {
         nextApp = "vortex";
+      } else if (p >= 0.64 && p < 0.82) {
+        nextApp = "explore";
       } else {
         nextApp = "home";
       }
@@ -1453,9 +1455,9 @@ const PhoneHTML = () => {
       );
       const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-      // 2. Zoom Phase (Zooms directly into the settled Home Screen at progress > 0.62)
+      // 2. Zoom Phase (Zooms directly into the settled Home Screen after interactive exploration at progress > 0.82)
       const zoomProgress =
-        currentProgress > 0.62 ? (currentProgress - 0.62) / 0.38 : 0.0;
+        currentProgress > 0.82 ? (currentProgress - 0.82) / 0.18 : 0.0;
       const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
       const isVisible =
@@ -1466,9 +1468,9 @@ const PhoneHTML = () => {
       }
 
       // Subpixel grid & matrix shader progress sequence offloaded to WebGL GPU
-      const shaderZoomP = progress > 0.62 ? zoomProgress : 0.0;
+      const shaderZoomP = progress > 0.82 ? zoomProgress : 0.0;
       const shaderMatrixP =
-        progress > 0.62 && zoomProgress > 0.9
+        progress > 0.82 && zoomProgress > 0.9
           ? (zoomProgress - 0.9) / 0.1
           : 0.0;
 
@@ -1576,9 +1578,9 @@ const PhoneHTML = () => {
           mobilePhoneScaleMultiplier;
         const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
-        // Rotation - 100% face-on (0 deg rotation) when on Home screen (progress >= 0.62)
+        // Rotation - 100% face-on (0 deg rotation) when on Home screen / Explore phase (progress >= 0.82)
         const isHome = activeApp === "home";
-        const isAppDisplayPhase = currentProgress < 0.62;
+        const isAppDisplayPhase = currentProgress < 0.82;
         const targetYDest = isHome && isAppDisplayPhase ? 27 : 0;
         const targetXDest = isHome && isAppDisplayPhase ? 3 : 0;
         const targetZDest = 0;
@@ -2207,11 +2209,22 @@ const PhoneHTML = () => {
                   boxSizing: "border-box",
                   transition:
                     "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
-                  opacity: activeApp === "home" ? 1 : 0,
-                  transform: activeApp === "home" ? "scale(1)" : "scale(0.92)",
-                  visibility: activeApp === "home" ? "visible" : "hidden",
-                  pointerEvents: activeApp === "home" ? "auto" : "none",
-                  zIndex: activeApp === "home" ? 10 : 1,
+                  opacity:
+                    activeApp === "home" || activeApp === "explore" ? 1 : 0,
+                  transform:
+                    activeApp === "home" || activeApp === "explore"
+                      ? "scale(1)"
+                      : "scale(0.92)",
+                  visibility:
+                    activeApp === "home" || activeApp === "explore"
+                      ? "visible"
+                      : "hidden",
+                  pointerEvents:
+                    activeApp === "home" || activeApp === "explore"
+                      ? "auto"
+                      : "none",
+                  zIndex:
+                    activeApp === "home" || activeApp === "explore" ? 10 : 1,
                   backgroundImage: currentWallpaper.includes("gradient")
                     ? currentWallpaper
                     : `url(${currentWallpaper})`,
@@ -3233,7 +3246,7 @@ const PhoneHTML = () => {
                 width: "120px",
                 height: "5px",
                 backgroundColor:
-                  activeApp === "home"
+                  activeApp === "home" || activeApp === "explore"
                     ? "rgba(255, 255, 255, 0.25)"
                     : "rgba(255, 255, 255, 0.5)",
                 borderRadius: "2.5px",
@@ -3249,7 +3262,7 @@ const PhoneHTML = () => {
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor =
-                  activeApp === "home"
+                  activeApp === "home" || activeApp === "explore"
                     ? "rgba(255, 255, 255, 0.25)"
                     : "rgba(255, 255, 255, 0.5)";
                 e.currentTarget.style.transform = "translateX(-50%)";
