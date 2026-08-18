@@ -953,6 +953,7 @@ export const Apps = ({
   const entranceTriggeredRef = useRef(false);
   const [appsProgress, setAppsProgress] = useState(0);
   const progressRef = useRef(0);
+  const darkProgressRef = useRef(0);
 
   useEffect(() => {
     const handleAppsProgress = (e: Event) => {
@@ -995,17 +996,20 @@ export const Apps = ({
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
       const p = progressRef.current;
+      const dp = darkProgressRef.current;
 
-      // Mouse fluid tilt influence is completely shut down (0) whenever zooming into or out of the phone (p >= 0.62)
-      const isZooming = p >= 0.62;
-      const activeInfluence =
-        (isPinnedRef.current || entranceTriggeredRef.current) && !isZooming
-          ? 1.0
-          : 0;
+      // Mouse influence ramps up smoothly with darkProgress [0.45 -> 0.95] from the start,
+      // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= 0.62)
+      const darkInfluence = isPinnedRef.current
+        ? 1.0
+        : Math.max(0.0, Math.min(1.0, (dp - 0.45) / 0.50));
+      const smoothedEntry = 1.0 - Math.pow(1.0 - darkInfluence, 2);
+      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - 0.62) / 0.23));
+      const activeInfluence = smoothedEntry * zoomShutoff;
 
       const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
 
-      if (activeInfluence > 0.01) {
+      if (activeInfluence > 0.005) {
         const textRotY = mx * 8.0 * activeInfluence;
         const textRotX = -my * 5.0 * activeInfluence;
         const textTransX = mx * 12.0 * activeInfluence;
@@ -1053,6 +1057,7 @@ export const Apps = ({
       if (progressRef.current >= 0.75) return;
 
       const p = typeof (e as CustomEvent).detail === "number" ? (e as CustomEvent).detail : 0;
+      darkProgressRef.current = p;
 
       // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
       if (isPinnedRef.current) {

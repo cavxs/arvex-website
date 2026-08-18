@@ -142,7 +142,10 @@ function InteractiveSocialLink({
   });
 
   const { viewport } = useThree();
-  const socialScaleFactor = Math.max(0.45, Math.min(1.0, (viewport.width / 12) / 1.15));
+  const socialScaleFactor = Math.max(
+    0.45,
+    Math.min(1.0, viewport.width / 12 / 1.15),
+  );
   const responsiveSocialSize = 0.038 * socialScaleFactor;
 
   return (
@@ -470,7 +473,10 @@ const ParticleText = ({
   const logoScale = Math.min(1.2, viewport.width / 12) * scaleMultiplier;
 
   // Responsive particle size: dynamically scales with viewport width so mobile particles match desktop delicacy
-  const viewportScaleFactor = Math.max(0.42, Math.min(1.0, (viewport.width / 12) / 1.15));
+  const viewportScaleFactor = Math.max(
+    0.42,
+    Math.min(1.0, viewport.width / 12 / 1.15),
+  );
   const responsiveParticleSize = particleSize * viewportScaleFactor;
 
   const [inFooterState, setInFooterState] = useState(false);
@@ -1492,7 +1498,10 @@ const PhoneHTML = () => {
         const my = mouseRef.current.y;
 
         // Mouse fluid tilt influence smoothly ramps down as zoom starts (and smoothly ramps up in reverse)
-        const zoomShutoff = Math.max(0.0, Math.min(1.0, 1.0 - zoomProgress * 3.5));
+        const zoomShutoff = Math.max(
+          0.0,
+          Math.min(1.0, 1.0 - zoomProgress * 3.5),
+        );
         const mouseInfluence = Math.min(1.0, smoothedEntry) * zoomShutoff;
 
         // Spacetime distortion parameters on direct phone hover
@@ -1593,7 +1602,10 @@ const PhoneHTML = () => {
         currentRotZRef.current = lerp(currentRotZRef.current, rotZ, lerpRate);
 
         if (wrapperRef.current) {
-          const housingFade = Math.max(0.0, Math.min(1.0, (0.65 - zoomProgress) / 0.15));
+          const housingFade = Math.max(
+            0.0,
+            Math.min(1.0, (0.65 - zoomProgress) / 0.15),
+          );
           wrapperRef.current.style.willChange =
             zoomProgress > 0 ? "transform, opacity" : "auto";
           wrapperRef.current.style.opacity = housingFade.toFixed(3);
@@ -3701,7 +3713,7 @@ export default function Canvas3D({
             left: "calc(100% - 18vw - 460px)",
             width: "auto",
             whiteSpace: "nowrap",
-            top: "18vh",
+            top: "14vh",
             display: "flex",
             alignItems: "center",
             justifyContent: "flex-start",
