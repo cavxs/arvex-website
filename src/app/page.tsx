@@ -85,34 +85,28 @@ const ScrollIndicator = () => {
 const ContactButton = ({
   isOpen,
   onToggle,
-  visible = true,
 }: {
   isOpen: boolean;
   onToggle: () => void;
-  visible?: boolean;
 }) => {
   const [isDark, setIsDark] = useState(false);
+  const [inFooter, setInFooter] = useState(false);
 
   useEffect(() => {
-    const checkTheme = () => {
-      const hasDarkClass =
-        document.documentElement.classList.contains("dark-theme");
-      setIsDark(hasDarkClass);
+    const handleDarkProgress = (e: Event) => {
+      const p = (e as CustomEvent).detail;
+      setIsDark(p > 0.5);
+    };
+    const handleInFooter = (e: Event) => {
+      setInFooter(Boolean((e as CustomEvent).detail));
     };
 
-    checkTheme();
-
-    const observer = new MutationObserver(checkTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    window.addEventListener("scroll", checkTheme);
+    window.addEventListener("dark-progress", handleDarkProgress);
+    window.addEventListener("in-footer", handleInFooter);
 
     return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", checkTheme);
+      window.removeEventListener("dark-progress", handleDarkProgress);
+      window.removeEventListener("in-footer", handleInFooter);
     };
   }, []);
 
@@ -133,8 +127,8 @@ const ContactButton = ({
         top: "2.5rem",
         right: "3vw",
         zIndex: 1000,
-        opacity: visible ? 1 : 0,
-        pointerEvents: visible ? "auto" : "none",
+        opacity: inFooter ? 0 : 1,
+        pointerEvents: inFooter ? "none" : "auto",
         transition: "opacity 0.4s ease",
       }}
     >
@@ -192,7 +186,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [canvasReady, setCanvasReady] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
-  const [isInFooter, setIsInFooter] = useState(false);
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
   const bgAlgoArvexRef = useRef<HTMLHeadingElement>(null);
@@ -235,8 +228,7 @@ export default function Home() {
       setCanvasReady(true);
     };
     const handleInFooter = (e: Event) => {
-      const inFooter = (e as CustomEvent).detail;
-      setIsInFooter(inFooter);
+      const inFooter = Boolean((e as CustomEvent).detail);
       if (inFooter) {
         setIsContactOpen(false);
       }
@@ -398,7 +390,6 @@ export default function Home() {
             <ContactButton
               isOpen={isContactOpen}
               onToggle={() => setIsContactOpen((prev) => !prev)}
-              visible={!isInFooter}
             />
             <ContactArcMenu
               isOpen={isContactOpen}

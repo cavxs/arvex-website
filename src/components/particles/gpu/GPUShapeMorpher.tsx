@@ -23,6 +23,7 @@ export interface GPUShapeMorpherProps {
   shapes: Record<string, Point3D[]>;
   primaryShapeKey?: string;
   activeShape?: string;
+  getActiveShape?: () => string | undefined;
   particleSize?: number;
   particleColor?: string;
   scatterProgress?: number | React.MutableRefObject<number>;
@@ -420,15 +421,18 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     if (localRef.current) localRef.current.worldToLocal(mouseVec);
     uniforms["u_mouse"].value.copy(mouseVec);
     
-    const isFluidActive = props.activeShape === "idle" || props.fluidIdle;
+    const activeShape = props.getActiveShape
+      ? props.getActiveShape()
+      : props.activeShape;
+    const isFluidActive = activeShape === "idle" || props.fluidIdle;
     uniforms["u_isFluid"].value = isFluidActive ? 1.0 : 0.0;
     
     // Morph Segment Logic
-    let shape1 = props.activeShape || props.primaryShapeKey || "";
+    let shape1 = activeShape || props.primaryShapeKey || "";
     let shape2 = shape1;
     let morphProgress = 0.0;
 
-    if (props.getSegment && !props.activeShape) {
+    if (props.getSegment && !activeShape) {
       const seg = props.getSegment();
       if (seg) {
         shape1 = seg.from;
@@ -495,7 +499,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
       let pRead = fbos.pressureRead;
       let pWrite = fbos.pressureWrite;
       
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 20; i++) {
           materials.jacobi.uniforms.tPressure.value = pRead.texture;
           gl.setRenderTarget(pWrite);
           gl.render(quadScene, orthoCamera);

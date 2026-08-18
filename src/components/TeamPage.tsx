@@ -141,7 +141,6 @@ export default function TeamSection() {
         start: "top top",
         end: "+=600%",
         pin: true,
-        anticipatePin: 1,
         scrub: true,
         onEnter: () => {
           // Bring 3D Canvas face dots container to layer above footer background

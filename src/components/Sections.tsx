@@ -41,7 +41,12 @@ export const Hero = ({
       const websiteEl = wordItemsRef.current[lastIdx];
 
       // Clear any previous transforms from hot-reload/stale states before calculating measurements
-      const validEls = [buildDreamRef.current, websiteEl, reelListRef.current, rowRef.current].filter(Boolean);
+      const validEls = [
+        buildDreamRef.current,
+        websiteEl,
+        reelListRef.current,
+        rowRef.current,
+      ].filter(Boolean);
       gsap.set(validEls, {
         clearProps: "transform,scale,x,y,opacity",
       });
@@ -392,7 +397,10 @@ export const Works = ({
         );
       }
 
-      if (descriptionRef.current && descriptionRef.current.innerText !== description) {
+      if (
+        descriptionRef.current &&
+        descriptionRef.current.innerText !== description
+      ) {
         if (cancelDescScramble.current) cancelDescScramble.current();
         cancelDescScramble.current = scrambleText(
           descriptionRef.current,
@@ -627,7 +635,8 @@ export const Works = ({
 
       // 3. Slide the website watermark (bgWebsiteRef) to the left with smooth speed
       if (bgWebsiteRef.current) {
-        const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
+        const isMobilePhone =
+          typeof window !== "undefined" && window.innerWidth < 768;
         tl.to(
           bgWebsiteRef.current,
           {
@@ -992,12 +1001,16 @@ export const Apps = ({
       const zoomDuration = SITE_CONFIG.apps.zoomDuration;
       const darkInfluence = isPinnedRef.current
         ? 1.0
-        : Math.max(0.0, Math.min(1.0, (dp - 0.20) / 0.75));
+        : Math.max(0.0, Math.min(1.0, (dp - 0.2) / 0.75));
       const smoothedEntry = 1.0 - Math.pow(1.0 - darkInfluence, 2);
-      const zoomShutoff = Math.max(0.0, 1.0 - Math.max(0.0, (p - zoomStart) / zoomDuration));
+      const zoomShutoff = Math.max(
+        0.0,
+        1.0 - Math.max(0.0, (p - zoomStart) / zoomDuration),
+      );
       const activeInfluence = smoothedEntry * zoomShutoff;
 
-      const isMobilePhone = typeof window !== "undefined" && window.innerWidth < 768;
+      const isMobilePhone =
+        typeof window !== "undefined" && window.innerWidth < 768;
 
       if (activeInfluence > 0.005) {
         const textRotY = mx * 8.0 * activeInfluence;
@@ -1027,10 +1040,14 @@ export const Apps = ({
         }
       } else {
         if (textWrapperRef.current) {
-          textWrapperRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "none";
+          textWrapperRef.current.style.transform = isMobilePhone
+            ? "translateX(-50%)"
+            : "none";
         }
         if (bgAppsRef.current) {
-          bgAppsRef.current.style.transform = isMobilePhone ? "translateX(-50%)" : "none";
+          bgAppsRef.current.style.transform = isMobilePhone
+            ? "translateX(-50%)"
+            : "none";
         }
       }
 
@@ -1047,7 +1064,10 @@ export const Apps = ({
       // If we are past the Apps text visibility range, ignore
       if (progressRef.current >= zoomStart + 0.03) return;
 
-      const p = typeof (e as CustomEvent).detail === "number" ? (e as CustomEvent).detail : 0;
+      const p =
+        typeof (e as CustomEvent).detail === "number"
+          ? (e as CustomEvent).detail
+          : 0;
       darkProgressRef.current = p;
 
       // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
@@ -1115,7 +1135,7 @@ export const Apps = ({
           onToggle: (self) => {
             isPinnedRef.current = self.isActive;
             window.dispatchEvent(
-              new CustomEvent("apps-visibility", { detail: self.isActive })
+              new CustomEvent("apps-visibility", { detail: self.isActive }),
             );
             if (self.isActive) {
               entranceTriggeredRef.current = true;
@@ -1127,12 +1147,13 @@ export const Apps = ({
           onLeave: () => {
             if (textRef.current) textRef.current.style.opacity = "0";
             if (bgAppsRef.current) {
-              gsap.to(bgAppsRef.current, { 
-                opacity: 0, 
+              gsap.to(bgAppsRef.current, {
+                opacity: 0,
                 duration: 0.2,
                 onComplete: () => {
-                  if (bgAppsRef.current) bgAppsRef.current.style.display = "none";
-                }
+                  if (bgAppsRef.current)
+                    bgAppsRef.current.style.display = "none";
+                },
               });
             }
           },
@@ -1152,7 +1173,7 @@ export const Apps = ({
 
             // Dispatch apps-progress on every scroll frame
             window.dispatchEvent(
-              new CustomEvent("apps-progress", { detail: p })
+              new CustomEvent("apps-progress", { detail: p }),
             );
 
             // Update per-app vertical progress lines continuously on every scroll tick
@@ -1165,15 +1186,24 @@ export const Apps = ({
                 fillEl.style.height = `${(fillP * 100).toFixed(1)}%`;
               }
             });
-            
-            const exitP = Math.max(0.0, Math.min(1.0, (p - zoomStart) / zoomDuration));
+
+            const exitP = Math.max(
+              0.0,
+              Math.min(1.0, (p - zoomStart) / zoomDuration),
+            );
 
             // 1. Watermark chars ('A', 'P', 'P', 'S') slide down yPercent 0 -> 100
-            const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+            const watermarkChars = document.querySelectorAll(
+              ".bg-apps-char-inner",
+            );
             watermarkChars.forEach((el, idx) => {
               const charDelay = idx * 0.08;
-              const charP = Math.max(0, Math.min(1, (exitP - charDelay) / (1 - charDelay)));
-              (el as HTMLElement).style.transform = `translateY(${charP * 100}%)`;
+              const charP = Math.max(
+                0,
+                Math.min(1, (exitP - charDelay) / (1 - charDelay)),
+              );
+              (el as HTMLElement).style.transform =
+                `translateY(${charP * 100}%)`;
             });
 
             // Smoothly fade out text and cards during the zoom phase (and restore in reverse)
@@ -1183,10 +1213,9 @@ export const Apps = ({
               const slideY = exitP * 30;
               textRef.current.style.transform = `translateY(${slideY.toFixed(1)}px)`;
             }
-          }
+          },
         },
       });
-
     }, containerRef);
 
     return () => ctx.revert();
@@ -1227,28 +1256,31 @@ export const Apps = ({
                 willChange: "opacity, transform",
               }}
             >
-              {(Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>).map(
-                (appKey) => {
-                  const content = APP_CONTENT[appKey];
-                  const isActive = currentApp === appKey;
+              {(
+                Object.keys(APP_CONTENT) as Array<keyof typeof APP_CONTENT>
+              ).map((appKey) => {
+                const content = APP_CONTENT[appKey];
+                const isActive = currentApp === appKey;
 
-                  return (
-                    <div
-                      key={appKey}
-                      id={`content-${appKey}`}
-                      style={{
-                        position: appKey === "home" ? "relative" : "absolute",
-                        top: appKey === "home" ? "auto" : 0,
-                        left: appKey === "home" ? "auto" : 0,
-                        width: "100%",
-                        opacity: isActive ? 1 : 0,
-                        transform: isActive ? "translateY(0px)" : "translateY(10px)",
-                        transition:
-                          "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
-                        pointerEvents: isActive ? "auto" : "none",
-                        visibility: isActive ? "visible" : "hidden",
-                      }}
-                    >
+                return (
+                  <div
+                    key={appKey}
+                    id={`content-${appKey}`}
+                    style={{
+                      position: appKey === "home" ? "relative" : "absolute",
+                      top: appKey === "home" ? "auto" : 0,
+                      left: appKey === "home" ? "auto" : 0,
+                      width: "100%",
+                      opacity: isActive ? 1 : 0,
+                      transform: isActive
+                        ? "translateY(0px)"
+                        : "translateY(10px)",
+                      transition:
+                        "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+                      pointerEvents: isActive ? "auto" : "none",
+                      visibility: isActive ? "visible" : "hidden",
+                    }}
+                  >
                     <span
                       className={`subheader-${appKey}`}
                       style={{
@@ -1293,95 +1325,94 @@ export const Apps = ({
                     </p>
                   </div>
                 );
-              },
-            )}
+              })}
 
-            <div
-              ref={cardsContainerRef}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "1.25rem",
-                pointerEvents: "auto",
-                WebkitMaskImage:
-                  "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
-              }}
-            >
-              {SITE_CONFIG.apps.appRanges.map((app, idx) => {
-                const isActive = currentApp === app.id;
-                const isAnyActive = currentApp !== "home";
-                const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
+              <div
+                ref={cardsContainerRef}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1.25rem",
+                  pointerEvents: "auto",
+                  WebkitMaskImage:
+                    "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%)",
+                }}
+              >
+                {SITE_CONFIG.apps.appRanges.map((app, idx) => {
+                  const isActive = currentApp === app.id;
+                  const isAnyActive = currentApp !== "home";
+                  const opacity = isAnyActive ? (isActive ? 1.0 : 0.4) : 1.0;
 
-                return (
-                  <div
-                    key={idx}
-                    className="app-card"
-                    style={{
-                      position: "relative",
-                      paddingLeft: "1.25rem",
-                      transition: "opacity 0.4s ease",
-                      opacity: opacity,
-                    }}
-                  >
-                    {/* Vertical Scroll Progress Line Indicator */}
+                  return (
                     <div
-                      className="app-card-progress-line"
+                      key={idx}
+                      className="app-card"
                       style={{
-                        position: "absolute",
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: "2px",
-                        borderRadius: "1px",
-                        background: "rgba(255, 255, 255, 0.15)",
-                        overflow: "hidden",
-                        transition: "opacity 0.3s ease",
+                        position: "relative",
+                        paddingLeft: "1.25rem",
+                        transition: "opacity 0.4s ease",
+                        opacity: opacity,
                       }}
                     >
+                      {/* Vertical Scroll Progress Line Indicator */}
                       <div
-                        id={`progress-fill-${app.id}`}
+                        className="app-card-progress-line"
                         style={{
                           position: "absolute",
                           left: 0,
                           top: 0,
-                          width: "100%",
-                          height: "0%",
-                          background: "#ffffff",
-                          boxShadow: isActive
-                            ? "0 0 8px rgba(255, 255, 255, 0.8)"
-                            : "none",
+                          bottom: 0,
+                          width: "2px",
+                          borderRadius: "1px",
+                          background: "rgba(255, 255, 255, 0.15)",
+                          overflow: "hidden",
+                          transition: "opacity 0.3s ease",
                         }}
-                      />
+                      >
+                        <div
+                          id={`progress-fill-${app.id}`}
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            top: 0,
+                            width: "100%",
+                            height: "0%",
+                            background: "#ffffff",
+                            boxShadow: isActive
+                              ? "0 0 8px rgba(255, 255, 255, 0.8)"
+                              : "none",
+                          }}
+                        />
+                      </div>
+
+                      <span
+                        className="app-card-title"
+                        style={{
+                          fontSize: "0.85rem",
+                          fontWeight: 700,
+                          color: "#ffffff",
+                          display: "block",
+                          letterSpacing: "0.05em",
+                        }}
+                      >
+                        {splitTextIntoLetters(app.name)}
+                      </span>
+
+                      <span
+                        className="app-card-desc"
+                        style={{
+                          fontSize: "0.75rem",
+                          color: "#64748b",
+                          display: "block",
+                          marginTop: "3px",
+                        }}
+                      >
+                        {splitTextIntoLetters(app.desc)}
+                      </span>
                     </div>
-
-                    <span
-                      className="app-card-title"
-                      style={{
-                        fontSize: "0.85rem",
-                        fontWeight: 700,
-                        color: "#ffffff",
-                        display: "block",
-                        letterSpacing: "0.05em",
-                      }}
-                    >
-                      {splitTextIntoLetters(app.name)}
-                    </span>
-
-                    <span
-                      className="app-card-desc"
-                      style={{
-                        fontSize: "0.75rem",
-                        color: "#64748b",
-                        display: "block",
-                        marginTop: "3px",
-                      }}
-                    >
-                      {splitTextIntoLetters(app.desc)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
             </div>
           </div>,
           document.body,
@@ -1461,8 +1492,9 @@ export const Footer = () => {
   }, []);
 
   useEffect(() => {
-    // ScrollTrigger refresh to ensure footer layout is calculated correctly after pinning
-    ScrollTrigger.refresh();
+    requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
 
     const darkSlider = document.querySelector(".dark-slider");
 
@@ -1487,21 +1519,27 @@ export const Footer = () => {
       },
       onUpdate: (self) => {
         const p = self.progress;
-        window.dispatchEvent(
-          new CustomEvent("footer-progress", { detail: p }),
-        );
+        window.dispatchEvent(new CustomEvent("footer-progress", { detail: p }));
         const isInFooterNow =
           p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25);
         if (isInFooterNow !== lastInFooter) {
           lastInFooter = isInFooterNow;
           if (isInFooterNow) {
             document.documentElement.classList.remove("dark-theme");
-            window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0.0 }));
-            window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+            window.dispatchEvent(
+              new CustomEvent("dark-progress", { detail: 0.0 }),
+            );
+            window.dispatchEvent(
+              new CustomEvent("in-footer", { detail: true }),
+            );
           } else {
             document.documentElement.classList.add("dark-theme");
-            window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
-            window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
+            window.dispatchEvent(
+              new CustomEvent("dark-progress", { detail: 1.0 }),
+            );
+            window.dispatchEvent(
+              new CustomEvent("in-footer", { detail: false }),
+            );
           }
         }
         if (self.direction === -1) {

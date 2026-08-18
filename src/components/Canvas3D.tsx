@@ -247,7 +247,10 @@ const ParticleText = ({
   const [isTeamMode, setIsTeamMode] = useState(false);
   const isTeamModeRef = useRef(false);
   const [teamActiveShape, setTeamActiveShape] = useState<string>("abdullah");
+  const teamActiveShapeRef = useRef("abdullah");
   const [teamOpacity, setTeamOpacity] = useState(0.0);
+  const inFooterRef = useRef(false);
+  const footerContactActiveRef = useRef(false);
 
   const teamYOffsetRef = useRef(0.0);
   const teamYRef = useRef(0.0);
@@ -263,7 +266,9 @@ const ParticleText = ({
 
   useEffect(() => {
     const handleFooterContactClick = (e: Event) => {
-      setFooterContactActive((e as CustomEvent).detail);
+      const active = Boolean((e as CustomEvent).detail);
+      footerContactActiveRef.current = active;
+      setFooterContactActive(active);
     };
     const handleDarkProgress = (e: Event) => {
       darkProgressRef.current = (e as CustomEvent).detail;
@@ -306,7 +311,10 @@ const ParticleText = ({
         }
         setIsTeamMode(detail.active);
         isTeamModeRef.current = detail.active;
-        if (detail.shape) setTeamActiveShape(detail.shape);
+        if (detail.shape) {
+          teamActiveShapeRef.current = detail.shape;
+          setTeamActiveShape(detail.shape);
+        }
         if (detail.opacity !== undefined) {
           setTeamOpacity(detail.opacity);
           teamOpacityTargetRef.current = detail.opacity;
@@ -323,8 +331,8 @@ const ParticleText = ({
       }
     };
     const handleInFooter = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      setInFooterState(Boolean(detail));
+      const detail = Boolean((e as CustomEvent).detail);
+      inFooterRef.current = detail;
     };
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("particles-hidden", handleParticlesHidden);
@@ -530,7 +538,7 @@ const ParticleText = ({
         progress: Math.min(1.0, worksProgress / 0.4),
       };
     }
-  }, [isTeamMode, inFooterState]);
+  }, [isTeamMode]);
 
   useFrame((state) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
@@ -542,7 +550,7 @@ const ParticleText = ({
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const maxScroll = docHeight - vh;
 
-    const inFooter = inFooterState;
+    const inFooter = inFooterRef.current;
 
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
@@ -766,13 +774,12 @@ const ParticleText = ({
     }
   });
 
-  const activeShapeResolved = footerContactActive
-    ? undefined
-    : inFooterState
-      ? "idle"
-      : isTeamMode
-        ? teamActiveShape
-        : undefined;
+  const getActiveShape = useCallback(() => {
+    if (footerContactActiveRef.current) return undefined;
+    if (inFooterRef.current) return "idle";
+    if (isTeamModeRef.current) return teamActiveShapeRef.current;
+    return undefined;
+  }, []);
 
   return (
     <group ref={parentGroupRef} position={[position[0], 0, position[2]]}>
@@ -781,7 +788,7 @@ const ParticleText = ({
         shapes={shapes}
         primaryShapeKey="arvex"
         getSegment={getSegment}
-        activeShape={activeShapeResolved}
+        getActiveShape={getActiveShape}
         scatterProgress={teamScatterRef}
         loading={loading}
         particleSize={responsiveParticleSize}
