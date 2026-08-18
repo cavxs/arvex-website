@@ -226,7 +226,7 @@ export default function TeamSection() {
             new CustomEvent("team-particles", {
               detail: {
                 active: false,
-                shape: "abdullah",
+                shape: "team2",
                 opacity: 0,
                 scatterProgress: 1.0,
                 yOffset: 0,

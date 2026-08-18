@@ -211,4 +211,13 @@ export const SITE_CONFIG = {
     fadeDuration: 0.04,          // How fast HUD elements and text titles crossfade between stages
     exitProgress: 0.88,          // When the Matrix binary canvas begins smoothly exiting into the Team section
   },
+
+  team: {
+    enterPortion: 0.12,
+    exitPortion: 0.12,
+  },
+
+  footer: {
+    fluidDispersionThreshold: 0.25, // Scroll progress (0.0 to 1.0) into footer when particles disperse into fluid floor
+  },
 };

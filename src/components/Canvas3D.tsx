@@ -542,31 +542,7 @@ const ParticleText = ({
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const maxScroll = docHeight - vh;
 
-    const canvasContainer =
-      typeof document !== "undefined"
-        ? document.getElementById("canvas-container")
-        : null;
-    if (canvasContainer && canvasContainer.style.display === "none") {
-      canvasContainer.style.display = "block";
-    }
-
-    let inFooter = inFooterState;
-    if (typeof document !== "undefined") {
-      const footerEl = document.getElementById("footer");
-      if (footerEl) {
-        const rect = footerEl.getBoundingClientRect();
-        if (rect.top < vh + 100) {
-          inFooter = true;
-          // Progress goes from 0 (at vh+100) to 1.0 (at top=0)
-          footerProgressRef.current = Math.max(
-            0.0,
-            Math.min(1.0, 1.0 - rect.top / (vh + 100)),
-          );
-        } else {
-          footerProgressRef.current = 0;
-        }
-      }
-    }
+    const inFooter = inFooterState;
 
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const targetProgress = Math.min(1.0, Math.max(0.0, scrollY / pinRange));
@@ -620,11 +596,7 @@ const ParticleText = ({
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
     const targetScatter =
       isTeamMode && !inFooter ? teamScatterTargetRef.current : 0;
-    // Map footer color to scroll progress: only dark when fully down in footer (progress > 0.85), immediately white when dark slider appears
-    const fp = footerProgressRef.current;
-    const targetFooterColor = inFooter
-      ? Math.max(0.0, Math.min(1.0, (fp - 0.70) / 0.30))
-      : 0.0;
+    const targetFooterColor = inFooter ? 1.0 : 0.0;
 
     const rawMx = state.pointer ? state.pointer.x : 0;
     const rawMy = state.pointer ? state.pointer.y : 0;

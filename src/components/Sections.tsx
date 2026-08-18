@@ -1466,17 +1466,18 @@ export const Footer = () => {
 
     const darkSlider = document.querySelector(".dark-slider");
 
+    let lastInFooter = false;
+
     const trigger = ScrollTrigger.create({
       trigger: footerRef.current,
       start: "top bottom",
       end: "top 20%",
       scrub: true,
       onEnter: () => {
-        document.documentElement.classList.remove("dark-theme");
-        window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0.0 }));
-        window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+        // Do not force in-footer here; let onUpdate determine when the threshold is reached
       },
       onLeaveBack: () => {
+        lastInFooter = false;
         document.documentElement.classList.add("dark-theme");
         window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
         window.dispatchEvent(
@@ -1489,12 +1490,19 @@ export const Footer = () => {
         window.dispatchEvent(
           new CustomEvent("footer-progress", { detail: p }),
         );
-        if (p > 0.85) {
-          document.documentElement.classList.remove("dark-theme");
-          window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
-        } else {
-          document.documentElement.classList.add("dark-theme");
-          window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
+        const isInFooterNow =
+          p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25);
+        if (isInFooterNow !== lastInFooter) {
+          lastInFooter = isInFooterNow;
+          if (isInFooterNow) {
+            document.documentElement.classList.remove("dark-theme");
+            window.dispatchEvent(new CustomEvent("dark-progress", { detail: 0.0 }));
+            window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
+          } else {
+            document.documentElement.classList.add("dark-theme");
+            window.dispatchEvent(new CustomEvent("dark-progress", { detail: 1.0 }));
+            window.dispatchEvent(new CustomEvent("in-footer", { detail: false }));
+          }
         }
         if (self.direction === -1) {
           const maxScroll =
