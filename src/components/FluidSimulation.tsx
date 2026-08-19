@@ -35,7 +35,10 @@ uniform float radius;
 void main() {
     vec2 p = vUv - point;
     p.x *= aspect.x;
-    float splat = exp(-dot(p, p) / radius);
+    float d2 = dot(p, p);
+    float splat = exp(-d2 / radius);
+    // Guarantee 100% feathering to 0 at perimeter to prevent sharp boundaries
+    splat *= smoothstep(radius * 3.5, radius * 0.4, d2);
     vec3 base = texture(uTarget, vUv).xyz;
     fragColor = vec4(base + splat * color, 1.0);
 }
@@ -53,7 +56,18 @@ uniform float dissipation;
 
 void main() {
     vec2 coord = vUv - dt * texture(uVelocity, vUv).xy * texelSize;
-    fragColor = dissipation * texture(uSource, coord);
+    
+    // 5-tap Gaussian diffusion advection: eliminates sharp shock fronts and creates silky smooth smoke
+    vec4 c = texture(uSource, coord) * 0.40;
+    c += texture(uSource, coord + vec2(texelSize.x, 0.0)) * 0.15;
+    c += texture(uSource, coord - vec2(texelSize.x, 0.0)) * 0.15;
+    c += texture(uSource, coord + vec2(0.0, texelSize.y)) * 0.15;
+    c += texture(uSource, coord - vec2(0.0, texelSize.y)) * 0.15;
+    
+    // Boundary absorption: smoothly fade fluid that reaches simulation grid boundaries
+    vec2 distToEdge = min(coord, 1.0 - coord);
+    float edgeDamping = smoothstep(0.0, 0.04, min(distToEdge.x, distToEdge.y));
+    fragColor = dissipation * edgeDamping * c;
 }
 `;
 
@@ -142,9 +156,13 @@ void main() {
     // Normalize color hue to ensure 100% pure luminous color with zero dirty gray shadows
     vec3 normalizedColor = color / alpha;
     
-    // Smooth, feathered cubic falloff: pure opacity at center, tapering cleanly to 0
-    float smoothAlpha = smoothstep(0.002, 0.65, alpha);
-    float finalAlpha = (smoothAlpha * smoothAlpha * (3.0 - 2.0 * smoothAlpha)) * opacity;
+    // Smooth, continuous power falloff without any threshold step or cutoffs
+    float finalAlpha = pow(clamp(alpha * 1.6, 0.0, 1.0), 1.5) * opacity;
+    
+    // Smooth boundary vignette: feathers fluid to exact 0 near all screen edges
+    vec2 edgeDist = min(vUv, 1.0 - vUv);
+    float edgeFade = smoothstep(0.0, 0.05, edgeDist.x) * smoothstep(0.0, 0.05, edgeDist.y);
+    finalAlpha *= edgeFade;
     
     // Full vibrant saturation
     vec3 lightModeColor = normalizedColor;
@@ -362,6 +380,28 @@ export default function FluidSimulation({
     let firstMove = true;
     const splatQueue: Array<{ x: number; y: number; dx: number; dy: number; r: number; g: number; b: number }> = [];
 
+    const isInPhoneSection = () => {
+      const appsEl = typeof document !== "undefined" ? document.getElementById("apps") : null;
+      if (appsEl) {
+        const rect = appsEl.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const isInTeamSection = () => {
+      const teamEl = typeof document !== "undefined" ? document.getElementById("team") : null;
+      if (teamEl) {
+        const rect = teamEl.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const handleMouseMove = (e: MouseEvent) => {
       const x = e.clientX / window.innerWidth;
       const y = 1.0 - e.clientY / window.innerHeight; // Invert for WebGL coordinates
@@ -375,6 +415,13 @@ export default function FluidSimulation({
 
       const dx = x - lastX;
       const dy = y - lastY;
+
+      // Completely disable fluid in the Phone section
+      if (isInPhoneSection()) {
+        lastX = x;
+        lastY = y;
+        return;
+      }
 
       // Only queue splats if there is actual movement
       if (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001) {
@@ -427,6 +474,21 @@ export default function FluidSimulation({
     const triggerScrollFluid = (deltaY: number, clientX?: number, clientY?: number) => {
       if (Math.abs(deltaY) < 1.0) return;
 
+      const scrollYPos = typeof window !== "undefined" ? window.scrollY : 0;
+      const maxScroll =
+        typeof document !== "undefined"
+          ? Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+          : 10000;
+
+      // Do not trigger when at the top and trying to scroll up, or at the bottom and trying to scroll down
+      if (scrollYPos <= 4 && deltaY < 0) return;
+      if (scrollYPos >= maxScroll - 4 && deltaY > 0) return;
+
+      // Disable scroll fluid effect in Phone Section or Team Section
+      if (isInPhoneSection() || isInTeamSection()) {
+        return;
+      }
+
       activeTicks = 90; // Keep simulation active for smooth dissipation
 
       const speed = Math.min(Math.abs(deltaY) / 45.0, 2.5);
@@ -437,7 +499,6 @@ export default function FluidSimulation({
       const mousePosY = clientY !== undefined ? 1.0 - clientY / window.innerHeight : lastY;
 
       // Dynamic chromatic rainbow color cycling with scroll depth
-      const scrollYPos = typeof window !== "undefined" ? window.scrollY : 0;
       const timeVal = performance.now() * 0.0005;
       const scrollHue = (timeVal + scrollYPos * 0.0012) % 1.0;
 
