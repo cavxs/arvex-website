@@ -4,6 +4,7 @@ import React, { useRef, useMemo, useEffect, useState, useImperativeHandle } from
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 import { Point3D, TimelineSegment } from "./types";
 
 export interface ShapeMorpherProps {
@@ -178,6 +179,11 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobilePhone()) {
+        mouse.current.x = -999;
+        mouse.current.y = -999;
+        return;
+      }
       mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
@@ -471,8 +477,10 @@ const ShapeMorpher = React.forwardRef<THREE.Group, ShapeMorpherProps>((props, re
     }
     
     // Scale-aware repulsion radius so cursor repulsion bubble stays consistent regardless of model scale
+    // On mobile phones, particle scattering from touch/tap is strictly disabled
+    const isMobile = isMobilePhone();
     const influenceFactor = isFluidActive ? mouseInfluence.current : 1.0;
-    const effectiveMouseRadius = (mouseRadius * influenceFactor) / (groupScaleX || 1.0);
+    const effectiveMouseRadius = isMobile ? 0 : (mouseRadius * influenceFactor) / (groupScaleX || 1.0);
     const repulsionRadiusSq = effectiveMouseRadius * effectiveMouseRadius;
     const time = state.clock.getElapsedTime();
     const tProgress = entryProgress.current.value;

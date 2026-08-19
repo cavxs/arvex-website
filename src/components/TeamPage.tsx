@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { getParallaxState } from "@/utils/parallaxInput";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -84,6 +85,7 @@ export default function TeamSection() {
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobilePhone()) return;
       mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
     };
@@ -97,7 +99,10 @@ export default function TeamSection() {
 
     const animateMouse = () => {
       const parallax = getParallaxState();
-      if (parallax.isGyroActive) {
+      if (isMobilePhone()) {
+        mouseRef.current.targetX = parallax.isGyroActive ? parallax.targetX : 0;
+        mouseRef.current.targetY = parallax.isGyroActive ? parallax.targetY : 0;
+      } else if (parallax.isGyroActive) {
         mouseRef.current.targetX = parallax.targetX;
         mouseRef.current.targetY = parallax.targetY;
       }

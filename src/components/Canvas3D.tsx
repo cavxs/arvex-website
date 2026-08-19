@@ -28,6 +28,7 @@ import {
 import ScreenShaderOverlay from "./ScreenShaderOverlay";
 import FluidDevMenu from "./FluidDevMenu";
 import { getParallaxState } from "@/utils/parallaxInput";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 
 const iconShapesCache = new Map<string, any>();
 
@@ -652,8 +653,9 @@ const ParticleText = ({
     springDampingRef.current = inFooter && isTeamMode ? 12.0 : 8.5;
 
     const parallax = getParallaxState();
-    const rawMx = parallax.isGyroActive ? parallax.x : (state.pointer ? state.pointer.x : 0);
-    const rawMy = parallax.isGyroActive ? parallax.y : (state.pointer ? state.pointer.y : 0);
+    const isMobileDevice = isMobilePhone();
+    const rawMx = isMobileDevice ? (parallax.isGyroActive ? parallax.x : 0) : (parallax.isGyroActive ? parallax.x : (state.pointer ? state.pointer.x : 0));
+    const rawMy = isMobileDevice ? (parallax.isGyroActive ? parallax.y : 0) : (parallax.isGyroActive ? parallax.y : (state.pointer ? state.pointer.y : 0));
     // Disable parallax rotation and offsets when in the footer
     const targetMouseX = (isTeamMode || inFooter) && !inFooter ? rawMx : 0;
     const targetMouseY = (isTeamMode || inFooter) && !inFooter ? rawMy : 0;
@@ -1314,8 +1316,9 @@ const SceneController = () => {
 
     const parallax = getParallaxState();
     const isGyro = parallax.isGyroActive;
-    const targetRotX = isGyro ? parallax.y * 0.035 : pointer.y * 0.03;
-    const targetRotY = isGyro ? parallax.x * 0.015 : pointer.x * 0.03;
+    const isMobileDevice = isMobilePhone();
+    const targetRotX = isMobileDevice ? (isGyro ? parallax.y * 0.035 : 0) : (isGyro ? parallax.y * 0.035 : pointer.y * 0.03);
+    const targetRotY = isMobileDevice ? (isGyro ? parallax.x * 0.015 : 0) : (isGyro ? parallax.x * 0.015 : pointer.x * 0.03);
     state.camera.rotation.x = THREE.MathUtils.lerp(
       state.camera.rotation.x,
       targetRotX,

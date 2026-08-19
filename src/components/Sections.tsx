@@ -7,6 +7,7 @@ import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 import { getParallaxState } from "@/utils/parallaxInput";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 gsap.registerPlugin(ScrollTrigger);
 
 export const Hero = ({
@@ -968,6 +969,7 @@ export const Apps = ({
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobilePhone()) return;
       mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
     };
@@ -981,7 +983,10 @@ export const Apps = ({
 
     const animateTextMouse = () => {
       const parallax = getParallaxState();
-      if (parallax.isGyroActive) {
+      if (isMobilePhone()) {
+        mouseRef.current.targetX = parallax.isGyroActive ? parallax.targetX : 0;
+        mouseRef.current.targetY = parallax.isGyroActive ? parallax.targetY : 0;
+      } else if (parallax.isGyroActive) {
         mouseRef.current.targetX = parallax.targetX;
         mouseRef.current.targetY = parallax.targetY;
       }
@@ -1016,8 +1021,7 @@ export const Apps = ({
       );
       const activeInfluence = smoothedEntry * zoomShutoff;
 
-      const isMobilePhone =
-        typeof window !== "undefined" && window.innerWidth < 768;
+      const isMobile = isMobilePhone();
 
       if (activeInfluence > 0.005) {
         const textRotY = mx * 8.0 * activeInfluence;
@@ -1026,7 +1030,7 @@ export const Apps = ({
         const textTransY = -my * 8.0 * activeInfluence;
 
         if (textWrapperRef.current) {
-          if (isMobilePhone) {
+          if (isMobile) {
             textWrapperRef.current.style.transform = `translateX(-50%) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
           } else {
             textWrapperRef.current.style.transform = `translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
@@ -1039,7 +1043,7 @@ export const Apps = ({
           const bgTransX = mx * -18.0 * activeInfluence;
           const bgTransY = -my * -12.0 * activeInfluence;
 
-          if (isMobilePhone) {
+          if (isMobile) {
             bgAppsRef.current.style.transform = `translateX(-50%) translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
           } else {
             bgAppsRef.current.style.transform = `translate3d(${bgTransX.toFixed(1)}px, ${bgTransY.toFixed(1)}px, 0px) rotateX(${bgRotX.toFixed(2)}deg) rotateY(${bgRotY.toFixed(2)}deg)`;
@@ -1047,14 +1051,14 @@ export const Apps = ({
         }
       } else {
         if (textWrapperRef.current) {
-          textWrapperRef.current.style.transform = isMobilePhone
-            ? "translateX(-50%)"
-            : "none";
+          textWrapperRef.current.style.transform = isMobile
+            ? "translateX(-50%) translate3d(0,0,0) rotateX(0deg) rotateY(0deg)"
+            : "translate3d(0,0,0) rotateX(0deg) rotateY(0deg)";
         }
         if (bgAppsRef.current) {
-          bgAppsRef.current.style.transform = isMobilePhone
-            ? "translateX(-50%)"
-            : "none";
+          bgAppsRef.current.style.transform = isMobile
+            ? "translateX(-50%) translate3d(0,0,0) rotateX(0deg) rotateY(0deg)"
+            : "translate3d(0,0,0) rotateX(0deg) rotateY(0deg)";
         }
       }
 

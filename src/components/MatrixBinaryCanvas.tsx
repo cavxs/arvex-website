@@ -675,6 +675,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
       if (scrollY >= docHeight - vh - 800) {
         matrixProgressRef.current = 0;
       }
+      // On scroll, invalidate previous mouse position to prevent phantom velocity explosions
+      mouseRef.current.prevX = -999;
+      mouseRef.current.prevY = -999;
+      mouseRef.current.vx = 0;
+      mouseRef.current.vy = 0;
     };
 
     window.addEventListener("matrix-progress", handleMatrixProgress);
@@ -695,7 +700,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
       vx: number,
       vy: number,
     ) => {
-      const speed = Math.hypot(vx, vy);
+      const clampedVx = Math.max(-18, Math.min(18, vx));
+      const clampedVy = Math.max(-18, Math.min(18, vy));
+      const speed = Math.hypot(clampedVx, clampedVy);
       const cols = velColsRef.current;
       const rows = velRowsRef.current;
       const gridW = widthRef.current / (cols || 1);
@@ -705,7 +712,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
       if (grid.length > 0 && cols > 0 && rows > 0) {
         const centerC = Math.floor(x / gridW);
         const centerR = Math.floor(y / gridH);
-        const radiusCells = 5;
+        const radiusCells = 4;
 
         for (
           let r = Math.max(0, centerR - radiusCells);
@@ -725,12 +732,12 @@ export const MatrixBinaryCanvas: React.FC = () => {
               const falloff = Math.pow(1 - dist / maxR, 2);
               const idx = r * cols + c;
               if (grid[idx]) {
-                grid[idx].vx += vx * 0.45 * falloff;
-                grid[idx].vy += vy * 0.45 * falloff;
+                grid[idx].vx += clampedVx * 0.35 * falloff;
+                grid[idx].vy += clampedVy * 0.35 * falloff;
                 grid[idx].density = Math.min(
                   1.0,
                   grid[idx].density +
-                    (0.45 + Math.min(0.55, speed * 0.04)) * falloff,
+                    (0.35 + Math.min(0.35, speed * 0.03)) * falloff,
                 );
               }
             }
@@ -740,18 +747,18 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
       // Spawn dynamic fluid 0/1 particles (heavily reduced)
       const particles = particlesRef.current;
-      const maxParticles = 40;
+      const maxParticles = 30;
 
-      // Spawn at most 1 particle per motion step, and only 35% of the time
-      if (Math.random() < 0.35 && particles.length < maxParticles) {
+      // Spawn at most 1 particle per motion step, and only 30% of the time
+      if (Math.random() < 0.30 && particles.length < maxParticles) {
         const angle = Math.random() * Math.PI * 2;
-        const offsetR = Math.random() * 16;
+        const offsetR = Math.random() * 14;
         const px = x + Math.cos(angle) * offsetR;
         const py = y + Math.sin(angle) * offsetR;
 
-        const splatSpeed = 0.5 + Math.random() * 1.8;
-        const pVx = vx * 0.15 + Math.cos(angle) * splatSpeed;
-        const pVy = vy * 0.15 + Math.sin(angle) * splatSpeed;
+        const splatSpeed = 0.5 + Math.random() * 1.5;
+        const pVx = clampedVx * 0.12 + Math.cos(angle) * splatSpeed;
+        const pVy = clampedVy * 0.12 + Math.sin(angle) * splatSpeed;
 
         const randType = Math.random();
         const type =
@@ -775,7 +782,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     const handlePointerMove = (e: MouseEvent) => {
       const now = performance.now();
-      const dt = Math.max(1, now - (mouseRef.current.lastTime || now));
+      const lastTime = mouseRef.current.lastTime || now;
+      const dt = Math.max(16, Math.min(100, now - lastTime));
       mouseRef.current.lastTime = now;
 
       const currentX = e.clientX;
@@ -784,8 +792,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
       let vx = 0;
       let vy = 0;
       if (mouseRef.current.prevX !== -999) {
-        vx = (currentX - mouseRef.current.prevX) / (dt / 16.6);
-        vy = (currentY - mouseRef.current.prevY) / (dt / 16.6);
+        const rawVx = (currentX - mouseRef.current.prevX) / (dt / 16.6);
+        const rawVy = (currentY - mouseRef.current.prevY) / (dt / 16.6);
+        // Strictly clamp calculated velocities so they never explode
+        vx = Math.max(-18, Math.min(18, rawVx));
+        vy = Math.max(-18, Math.min(18, rawVy));
       }
 
       mouseRef.current.x = currentX;
@@ -796,7 +807,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
       mouseRef.current.prevY = currentY;
       mouseRef.current.active = true;
 
-      injectFluidSplats(currentX, currentY, vx, vy);
+      if (Math.abs(vx) > 0.05 || Math.abs(vy) > 0.05) {
+        injectFluidSplats(currentX, currentY, vx, vy);
+      }
     };
 
     window.addEventListener("mousemove", handlePointerMove);
@@ -1218,7 +1231,16 @@ export const MatrixBinaryCanvas: React.FC = () => {
             mouseRef.current.clockTrailLength,
           );
 
-          let baseAlpha = 0;
+          const dx = Math.max(0, Math.abs(cell.x - centerX) - halfTextW * 0.95);
+          const dy = Math.max(0, Math.abs(cell.y - centerY) - halfTextH * 1.2);
+          const distToText = Math.hypot(dx, dy);
+          const falloff = Math.max(0.20, 1.0 - distToText / maxTextDist);
+
+          // Ambient matrix background presence: soft, subtle matrix digits across the algorithms view
+          let baseAlpha =
+            Math.min(0.28, Math.max(0, (progress - cell.threshold) * 2.5)) *
+            falloff *
+            0.45;
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;
@@ -1260,11 +1282,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
           if (hudState.isHUD && stageFade > 0.02) {
             baseAlpha = Math.min(
               0.95,
-              (hudState.isAccent ? 0.75 : 0.45) * stageFade * progress,
+              baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade * progress,
             );
             cell.timer += 2;
           } else if (density > 0.01) {
-            baseAlpha = Math.min(0.9, density * 0.75 * progress);
+            baseAlpha = Math.min(0.9, baseAlpha + density * 0.75 * progress);
             cell.timer += 2;
           } else {
             cell.timer++;

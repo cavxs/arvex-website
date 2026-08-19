@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 
 /**
  * Unified Parallax & Gyroscope Input Controller
@@ -59,11 +60,14 @@ class ParallaxInputManager {
     this.isTouch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
-      window.innerWidth < 900;
+      isMobilePhone();
 
-    // 1. Desktop Mouse Movement
+    // 1. Desktop Mouse Movement (Strictly ignored on mobile phones)
     const handleMouseMove = (e: MouseEvent) => {
-      // If we don't have active gyro, let mouse control the parallax
+      // On mobile phones, parallax is strictly driven by the gyroscope, never taps/scrolls/mouse
+      if (isMobilePhone()) return;
+
+      // If we don't have active gyro, let desktop mouse control the parallax
       if (!this.isGyroActive) {
         this.targetX = (e.clientX / window.innerWidth) * 2 - 1;
         this.targetY = -(e.clientY / window.innerHeight) * 2 + 1;

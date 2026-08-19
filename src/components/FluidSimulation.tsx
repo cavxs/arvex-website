@@ -557,6 +557,94 @@ export default function FluidSimulation({
     window.addEventListener("wheel", handleWheel, { passive: true });
     window.addEventListener("scroll", handleScroll, { passive: true });
 
+    // ─── MOBILE TOUCH FLUID INTERACTION ──────────────────────────────────────
+    const touchMap = new Map<number, { x: number; y: number }>();
+
+    const handleTouchStart = (e: TouchEvent) => {
+      activeTicks = 90;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const x = t.clientX / window.innerWidth;
+        const y = 1.0 - t.clientY / window.innerHeight;
+        touchMap.set(t.identifier, { x, y });
+        lastX = x;
+        lastY = y;
+
+        if (!isInPhoneSection()) {
+          const timeVal = performance.now() * 0.00035;
+          const hue = (timeVal + x * 0.35 + y * 0.35) % 1.0;
+          const rgb = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue, darkProgress);
+
+          splatQueue.push({
+            x,
+            y,
+            dx: (Math.random() - 0.5) * 8.0,
+            dy: (Math.random() - 0.5) * 8.0,
+            r: rgb[0] * 0.45,
+            g: rgb[1] * 0.45,
+            b: rgb[2] * 0.45,
+          });
+        }
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      activeTicks = 90;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const x = t.clientX / window.innerWidth;
+        const y = 1.0 - t.clientY / window.innerHeight;
+        const prev = touchMap.get(t.identifier);
+
+        lastX = x;
+        lastY = y;
+
+        if (prev) {
+          const dx = x - prev.x;
+          const dy = y - prev.y;
+
+          if (!isInPhoneSection() && (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001)) {
+            const distance = Math.hypot(dx, dy);
+            const steps = Math.min(20, Math.ceil(distance / 0.0025));
+            const timeVal = performance.now() * 0.00035;
+
+            for (let s = 0; s < steps; s++) {
+              const frac = s / steps;
+              const stepHue = (timeVal + (prev.x + dx * frac) * 0.35 + (prev.y + dy * frac) * 0.35) % 1.0;
+              const rgb = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(stepHue, darkProgress);
+              const densityIntensity = 0.55 / steps;
+
+              splatQueue.push({
+                x: prev.x + dx * frac,
+                y: prev.y + dy * frac,
+                dx: dx * 40.0,
+                dy: dy * 40.0,
+                r: rgb[0] * densityIntensity,
+                g: rgb[1] * densityIntensity,
+                b: rgb[2] * densityIntensity,
+              });
+
+              if (splatQueue.length > 50) {
+                splatQueue.shift();
+              }
+            }
+          }
+        }
+        touchMap.set(t.identifier, { x, y });
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        touchMap.delete(e.changedTouches[i].identifier);
+      }
+    };
+
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+    window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
+
     // Listen to scroll transition progress to dark mode
     let darkProgress = 0;
     const handleDarkProgress = (e: Event) => {
@@ -576,7 +664,7 @@ export default function FluidSimulation({
     let activeTicks = 120; // Start active for initial 120 frames
 
     const handleSplatActivity = () => {
-      activeTicks = 90; // Keep fluid active for 90 frames after mouse movement
+      activeTicks = 90; // Keep fluid active for 90 frames after movement
     };
     window.addEventListener("mousemove", handleSplatActivity);
 
@@ -726,8 +814,13 @@ export default function FluidSimulation({
     return () => {
       window.removeEventListener("resize", resize);
       window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mousemove", handleSplatActivity);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchmove", handleTouchMove);
+      window.removeEventListener("touchend", handleTouchEnd);
+      window.removeEventListener("touchcancel", handleTouchEnd);
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("matrix-mode", handleMatrixMode);
       cancelAnimationFrame(animationFrameId);

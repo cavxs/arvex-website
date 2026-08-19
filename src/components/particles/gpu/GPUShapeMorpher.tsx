@@ -18,6 +18,7 @@ import {
   subtractFrag
 } from "./shaders";
 import { Point3D } from "../types";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 
 export interface GPUShapeMorpherProps {
   shapes: Record<string, Point3D[]>;
@@ -331,6 +332,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobilePhone()) return;
       hasMovedMouse.current = true;
       globalMouse.current.x = e.clientX;
       globalMouse.current.y = e.clientY;
@@ -354,11 +356,11 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     const currentDamping = typeof props.springDamping === "number" ? props.springDamping : (props.springDamping?.current ?? 8.5);
     uniforms["u_springDamping"].value = currentDamping;
     
-    // Mouse
+    // Mouse (Strictly disabled on mobile phones to prevent tap/scroll scattering)
     const { pointer, viewport } = state;
     let mx = -99999;
     let my = -99999;
-    if (hasMovedMouse.current) {
+    if (hasMovedMouse.current && !isMobilePhone()) {
       if (props.useGlobalMouse && typeof window !== "undefined") {
         mx = (globalMouse.current.x / window.innerWidth) * viewport.width - viewport.width / 2;
         my = -(globalMouse.current.y / window.innerHeight) * viewport.height + viewport.height / 2;
