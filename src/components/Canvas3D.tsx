@@ -27,6 +27,7 @@ import {
 } from "./PhoneApps";
 import ScreenShaderOverlay from "./ScreenShaderOverlay";
 import FluidDevMenu from "./FluidDevMenu";
+import { getParallaxState } from "@/utils/parallaxInput";
 
 const iconShapesCache = new Map<string, any>();
 
@@ -650,8 +651,9 @@ const ParticleText = ({
     // Everywhere else: use standard responsive damping (8.5) to keep all original effects punchy
     springDampingRef.current = inFooter && isTeamMode ? 12.0 : 8.5;
 
-    const rawMx = state.pointer ? state.pointer.x : 0;
-    const rawMy = state.pointer ? state.pointer.y : 0;
+    const parallax = getParallaxState();
+    const rawMx = parallax.isGyroActive ? parallax.x : (state.pointer ? state.pointer.x : 0);
+    const rawMy = parallax.isGyroActive ? parallax.y : (state.pointer ? state.pointer.y : 0);
     // Disable parallax rotation and offsets when in the footer
     const targetMouseX = (isTeamMode || inFooter) && !inFooter ? rawMx : 0;
     const targetMouseY = (isTeamMode || inFooter) && !inFooter ? rawMy : 0;
@@ -755,10 +757,31 @@ const ParticleText = ({
           }
         }
       } else {
-        parentGroupRef.current.rotation.x = 0;
-        parentGroupRef.current.rotation.y = 0;
-        parentGroupRef.current.position.y = currentY;
-        parentGroupRef.current.position.x = -darkProgress * 6.0;
+        // Hero ARVEX 3D Parallax: Distinct calibration for Desktop vs Mobile/Gyroscope
+        const isGyro = parallax.isGyroActive;
+        const maxTiltY = isGyro ? 0.09 : 0.22;
+        const maxTiltX = isGyro ? 0.20 : 0.16;
+        const maxTransX = isGyro ? 0.05 : 0.35; // Constrained horizontally on mobile so letters never clip screen edges
+        const maxTransY = isGyro ? 0.32 : 0.22; // Ample vertical travel on mobile since screens are tall
+
+        const heroTiltY = rawMx * maxTiltY;
+        const heroTiltX = -rawMy * maxTiltX;
+        const heroTransX = rawMx * maxTransX;
+        const heroTransY = rawMy * maxTransY;
+        const heroInfluence = Math.max(0.0, 1.0 - sProgress);
+
+        parentGroupRef.current.rotation.x = THREE.MathUtils.lerp(
+          parentGroupRef.current.rotation.x,
+          heroTiltX * heroInfluence,
+          0.1,
+        );
+        parentGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+          parentGroupRef.current.rotation.y,
+          heroTiltY * heroInfluence,
+          0.1,
+        );
+        parentGroupRef.current.position.y = currentY + heroTransY * heroInfluence;
+        parentGroupRef.current.position.x = -darkProgress * 6.0 + heroTransX * heroInfluence;
         parentGroupRef.current.scale.setScalar(currentScale);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
@@ -1289,8 +1312,10 @@ const SceneController = () => {
       0.1,
     );
 
-    const targetRotX = pointer.y * 0.03;
-    const targetRotY = pointer.x * 0.03;
+    const parallax = getParallaxState();
+    const isGyro = parallax.isGyroActive;
+    const targetRotX = isGyro ? parallax.y * 0.035 : pointer.y * 0.03;
+    const targetRotY = isGyro ? parallax.x * 0.015 : pointer.x * 0.03;
     state.camera.rotation.x = THREE.MathUtils.lerp(
       state.camera.rotation.x,
       targetRotX,
@@ -1522,6 +1547,13 @@ const PhoneHTML = () => {
       if (isVisible) {
         const time = performance.now() / 1000;
         const idleY = Math.sin(time * 1.5) * 0.8; // +/- 0.8vh
+
+        // Read unified parallax coordinates (gyroscope on mobile, mouse on desktop)
+        const parallax = getParallaxState();
+        if (parallax.isGyroActive) {
+          mouseRef.current.targetX = parallax.targetX;
+          mouseRef.current.targetY = parallax.targetY;
+        }
 
         // Smooth lerp mouse coordinates
         mouseRef.current.x = lerp(

@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
+import { getParallaxState } from "@/utils/parallaxInput";
 gsap.registerPlugin(ScrollTrigger);
 
 export const Hero = ({
@@ -979,6 +980,12 @@ export const Apps = ({
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
     const animateTextMouse = () => {
+      const parallax = getParallaxState();
+      if (parallax.isGyroActive) {
+        mouseRef.current.targetX = parallax.targetX;
+        mouseRef.current.targetY = parallax.targetY;
+      }
+
       mouseRef.current.x = lerp(
         mouseRef.current.x,
         mouseRef.current.targetX,

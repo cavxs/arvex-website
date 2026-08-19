@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
+import { getParallaxState } from "@/utils/parallaxInput";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -95,6 +96,12 @@ export default function TeamSection() {
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
     const animateMouse = () => {
+      const parallax = getParallaxState();
+      if (parallax.isGyroActive) {
+        mouseRef.current.targetX = parallax.targetX;
+        mouseRef.current.targetY = parallax.targetY;
+      }
+
       mouseRef.current.x = lerp(
         mouseRef.current.x,
         mouseRef.current.targetX,
