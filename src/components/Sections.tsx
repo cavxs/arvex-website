@@ -1677,6 +1677,9 @@ export const Footer = () => {
         }}
       >
         <div
+          id="footer-work-together-btn"
+          role="button"
+          tabIndex={0}
           onMouseEnter={() => !activated && setHovered(true)}
           onMouseLeave={() => !activated && setHovered(false)}
           onClick={() => {

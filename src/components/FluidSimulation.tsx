@@ -402,6 +402,8 @@ export default function FluidSimulation({
       return false;
     };
 
+    let lastWheelTime = 0;
+
     const handleMouseMove = (e: MouseEvent) => {
       const x = e.clientX / window.innerWidth;
       const y = 1.0 - e.clientY / window.innerHeight; // Invert for WebGL coordinates
@@ -416,10 +418,12 @@ export default function FluidSimulation({
       const dx = x - lastX;
       const dy = y - lastY;
 
+      // Always synchronize live mouse coordinates
+      lastX = x;
+      lastY = y;
+
       // Completely disable fluid in the Phone section
       if (isInPhoneSection()) {
-        lastX = x;
-        lastY = y;
         return;
       }
 
@@ -460,9 +464,6 @@ export default function FluidSimulation({
           }
         }
       }
-
-      lastX = x;
-      lastY = y;
     };
 
     window.addEventListener("mousemove", handleMouseMove);
@@ -494,7 +495,7 @@ export default function FluidSimulation({
       const speed = Math.min(Math.abs(deltaY) / 45.0, 2.5);
       const direction = Math.sign(deltaY); // +1 scrolling down, -1 scrolling up
 
-      // Anchor exclusively at the mouse cursor
+      // Anchor exclusively at the real mouse cursor location
       const mousePosX = clientX !== undefined ? clientX / window.innerWidth : lastX;
       const mousePosY = clientY !== undefined ? 1.0 - clientY / window.innerHeight : lastY;
 
@@ -532,10 +533,14 @@ export default function FluidSimulation({
     };
 
     const handleWheel = (e: WheelEvent) => {
+      lastWheelTime = performance.now();
       triggerScrollFluid(e.deltaY, e.clientX, e.clientY);
     };
 
     const handleScroll = () => {
+      // Prevent duplicate triggering when wheel events already handled this gesture
+      if (performance.now() - lastWheelTime < 60) return;
+
       const currentScrollY = window.scrollY;
       const now = performance.now();
       const dt = Math.max(now - lastScrollTime, 8);
@@ -546,7 +551,7 @@ export default function FluidSimulation({
       lastScrollY = currentScrollY;
       lastScrollTime = now;
 
-      triggerScrollFluid(velocity);
+      triggerScrollFluid(velocity, lastX * window.innerWidth, (1.0 - lastY) * window.innerHeight);
     };
 
     window.addEventListener("wheel", handleWheel, { passive: true });

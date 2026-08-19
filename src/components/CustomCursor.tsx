@@ -160,7 +160,7 @@ export default function CustomCursor() {
     }
 
     const clickableParent = el.closest(
-      "a, button, [role='button'], .btn, #dock-music-btn, #music-play-btn, #music-back-btn, #home-camera-btn, #camera-set-wallpaper-btn, #dock-messages-btn",
+      "a, button, [role='button'], .btn, .contact-channel-card, .footer-hero-line, .footer-click-indicator, #footer-work-together-btn, [data-clickable], #dock-music-btn, #music-play-btn, #music-back-btn, #home-camera-btn, #camera-set-wallpaper-btn, #dock-messages-btn",
     );
     if (clickableParent) return true;
 
