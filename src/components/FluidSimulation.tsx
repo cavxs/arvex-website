@@ -28,19 +28,31 @@ in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D uTarget;
 uniform vec2 aspect;
-uniform vec2 point;
-uniform vec3 color;
+uniform vec2 point0;
+uniform vec2 point1;
+uniform vec3 color0;
+uniform vec3 color1;
 uniform float radius;
 
 void main() {
-    vec2 p = vUv - point;
-    p.x *= aspect.x;
-    float d2 = dot(p, p);
+    vec2 p0 = point0;
+    vec2 p1 = point1;
+    vec2 pa = (vUv - p0);
+    vec2 ba = (p1 - p0);
+    pa.x *= aspect.x;
+    ba.x *= aspect.x;
+    
+    float l2 = dot(ba, ba);
+    float h = l2 > 1e-7 ? clamp(dot(pa, ba) / l2, 0.0, 1.0) : 0.0;
+    vec2 d = pa - ba * h;
+    float d2 = dot(d, d);
+    
     float splat = exp(-d2 / radius);
-    // Guarantee 100% feathering to 0 at perimeter to prevent sharp boundaries
-    splat *= smoothstep(radius * 3.5, radius * 0.4, d2);
+    splat *= smoothstep(radius * 4.0, radius * 0.25, d2);
+    
+    vec3 c = mix(color0, color1, h);
     vec3 base = texture(uTarget, vUv).xyz;
-    fragColor = vec4(base + splat * color, 1.0);
+    fragColor = vec4(base + splat * c, 1.0);
 }
 `;
 
@@ -378,7 +390,13 @@ export default function FluidSimulation({
     let lastX = 0.5;
     let lastY = 0.5;
     let firstMove = true;
-    const splatQueue: Array<{ x: number; y: number; dx: number; dy: number; r: number; g: number; b: number }> = [];
+    interface SplatItem {
+      x0: number; y0: number; x1: number; y1: number;
+      dx0: number; dy0: number; dx1: number; dy1: number;
+      r0: number; g0: number; b0: number;
+      r1: number; g1: number; b1: number;
+    }
+    const splatQueue: SplatItem[] = [];
 
     const isInPhoneSection = () => {
       const appsEl = typeof document !== "undefined" ? document.getElementById("apps") : null;
@@ -415,8 +433,10 @@ export default function FluidSimulation({
         return;
       }
 
-      const dx = x - lastX;
-      const dy = y - lastY;
+      const p0x = lastX;
+      const p0y = lastY;
+      const p1x = x;
+      const p1y = y;
 
       // Always synchronize live mouse coordinates
       lastX = x;
@@ -427,41 +447,28 @@ export default function FluidSimulation({
         return;
       }
 
+      const dx = p1x - p0x;
+      const dy = p1y - p0y;
+
       // Only queue splats if there is actual movement
-      if (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001) {
-        const distance = Math.hypot(dx, dy);
-        const steps = Math.min(24, Math.ceil(distance / 0.002));
-
+      if (Math.abs(dx) > 0.00005 || Math.abs(dy) > 0.00005) {
         const timeVal = performance.now() * 0.00035;
-        for (let i = 0; i < steps; i++) {
-          const t = i / steps;
-          let rgb: [number, number, number];
-          if (isMatrixMode) {
-            rgb = [0.06, 0.95, 0.45];
-          } else {
-            const stepHue =
-              (timeVal +
-                (lastX + dx * t) * 0.35 +
-                (lastY + dy * t) * 0.35) %
-              1.0;
-            rgb = getCuratedColor(stepHue, darkProgress);
-          }
+        const hue0 = (timeVal + p0x * 0.35 + p0y * 0.35) % 1.0;
+        const hue1 = (timeVal + p1x * 0.35 + p1y * 0.35) % 1.0;
+        const rgb0 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue0, darkProgress);
+        const rgb1 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue1, darkProgress);
 
-          const densityIntensity = 0.52 / steps;
+        const densityIntensity = 0.55;
 
-          splatQueue.push({
-            x: lastX + dx * t,
-            y: lastY + dy * t,
-            dx: dx * 36.0, // Stable, rich velocity that flows like liquid silk
-            dy: dy * 36.0,
-            r: rgb[0] * densityIntensity,
-            g: rgb[1] * densityIntensity,
-            b: rgb[2] * densityIntensity,
-          });
+        splatQueue.push({
+          x0: p0x, y0: p0y, x1: p1x, y1: p1y,
+          dx0: dx * 36.0, dy0: dy * 36.0, dx1: dx * 36.0, dy1: dy * 36.0,
+          r0: rgb0[0] * densityIntensity, g0: rgb0[1] * densityIntensity, b0: rgb0[2] * densityIntensity,
+          r1: rgb1[0] * densityIntensity, g1: rgb1[1] * densityIntensity, b1: rgb1[2] * densityIntensity,
+        });
 
-          if (splatQueue.length > 50) {
-            splatQueue.shift();
-          }
+        if (splatQueue.length > 50) {
+          splatQueue.shift();
         }
       }
     };
@@ -500,8 +507,7 @@ export default function FluidSimulation({
       const mousePosY = clientY !== undefined ? 1.0 - clientY / window.innerHeight : lastY;
 
       // Dynamic chromatic rainbow color cycling with scroll depth
-      const timeVal = performance.now() * 0.0005;
-      const scrollHue = (timeVal + scrollYPos * 0.0012) % 1.0;
+      const scrollHue = (performance.now() * 0.0005 + scrollYPos * 0.0012) % 1.0;
 
       // Smooth vertical surge velocity aligned with the scroll
       const verticalVelocity = direction * Math.min(Math.abs(deltaY) * 0.45, 45.0);
@@ -515,15 +521,16 @@ export default function FluidSimulation({
         const hueK = (scrollHue + k * 0.08) % 1.0;
         const rgbK = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hueK, darkProgress);
         const densityK = (0.42 * speed) / count;
+        const posX = Math.max(0.02, Math.min(0.98, mousePosX + lateralSpread));
+        const posY = Math.max(0.02, Math.min(0.98, mousePosY + ySpread));
+        const velX = (Math.random() - 0.5) * 12.0 * speed;
+        const velY = verticalVelocity * (0.85 + Math.random() * 0.3);
 
         splatQueue.push({
-          x: Math.max(0.02, Math.min(0.98, mousePosX + lateralSpread)),
-          y: Math.max(0.02, Math.min(0.98, mousePosY + ySpread)),
-          dx: (Math.random() - 0.5) * 12.0 * speed, // Gentle natural drift
-          dy: verticalVelocity * (0.85 + Math.random() * 0.3),
-          r: rgbK[0] * densityK,
-          g: rgbK[1] * densityK,
-          b: rgbK[2] * densityK,
+          x0: posX, y0: posY, x1: posX, y1: posY,
+          dx0: velX, dy0: velY, dx1: velX, dy1: velY,
+          r0: rgbK[0] * densityK, g0: rgbK[1] * densityK, b0: rgbK[2] * densityK,
+          r1: rgbK[0] * densityK, g1: rgbK[1] * densityK, b1: rgbK[2] * densityK,
         });
       }
 
@@ -574,15 +581,14 @@ export default function FluidSimulation({
           const timeVal = performance.now() * 0.00035;
           const hue = (timeVal + x * 0.35 + y * 0.35) % 1.0;
           const rgb = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue, darkProgress);
+          const densityIntensity = 0.45;
 
           splatQueue.push({
-            x,
-            y,
-            dx: (Math.random() - 0.5) * 8.0,
-            dy: (Math.random() - 0.5) * 8.0,
-            r: rgb[0] * 0.45,
-            g: rgb[1] * 0.45,
-            b: rgb[2] * 0.45,
+            x0: x, y0: y, x1: x, y1: y,
+            dx0: (Math.random() - 0.5) * 8.0, dy0: (Math.random() - 0.5) * 8.0,
+            dx1: (Math.random() - 0.5) * 8.0, dy1: (Math.random() - 0.5) * 8.0,
+            r0: rgb[0] * densityIntensity, g0: rgb[1] * densityIntensity, b0: rgb[2] * densityIntensity,
+            r1: rgb[0] * densityIntensity, g1: rgb[1] * densityIntensity, b1: rgb[2] * densityIntensity,
           });
         }
       }
@@ -603,30 +609,23 @@ export default function FluidSimulation({
           const dx = x - prev.x;
           const dy = y - prev.y;
 
-          if (!isInPhoneSection() && (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001)) {
-            const distance = Math.hypot(dx, dy);
-            const steps = Math.min(20, Math.ceil(distance / 0.0025));
+          if (!isInPhoneSection() && (Math.abs(dx) > 0.00005 || Math.abs(dy) > 0.00005)) {
             const timeVal = performance.now() * 0.00035;
+            const hue0 = (timeVal + prev.x * 0.35 + prev.y * 0.35) % 1.0;
+            const hue1 = (timeVal + x * 0.35 + y * 0.35) % 1.0;
+            const rgb0 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue0, darkProgress);
+            const rgb1 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue1, darkProgress);
+            const densityIntensity = 0.55;
 
-            for (let s = 0; s < steps; s++) {
-              const frac = s / steps;
-              const stepHue = (timeVal + (prev.x + dx * frac) * 0.35 + (prev.y + dy * frac) * 0.35) % 1.0;
-              const rgb = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(stepHue, darkProgress);
-              const densityIntensity = 0.55 / steps;
+            splatQueue.push({
+              x0: prev.x, y0: prev.y, x1: x, y1: y,
+              dx0: dx * 40.0, dy0: dy * 40.0, dx1: dx * 40.0, dy1: dy * 40.0,
+              r0: rgb0[0] * densityIntensity, g0: rgb0[1] * densityIntensity, b0: rgb0[2] * densityIntensity,
+              r1: rgb1[0] * densityIntensity, g1: rgb1[1] * densityIntensity, b1: rgb1[2] * densityIntensity,
+            });
 
-              splatQueue.push({
-                x: prev.x + dx * frac,
-                y: prev.y + dy * frac,
-                dx: dx * 40.0,
-                dy: dy * 40.0,
-                r: rgb[0] * densityIntensity,
-                g: rgb[1] * densityIntensity,
-                b: rgb[2] * densityIntensity,
-              });
-
-              if (splatQueue.length > 50) {
-                splatQueue.shift();
-              }
+            if (splatQueue.length > 50) {
+              splatQueue.shift();
             }
           }
         }
@@ -699,8 +698,10 @@ export default function FluidSimulation({
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, velocity!.read.texture);
           gl.uniform2f(gl.getUniformLocation(splatProgram.program, "aspect"), canvas.width / canvas.height, 1.0);
-          gl.uniform2f(gl.getUniformLocation(splatProgram.program, "point"), splat.x, splat.y);
-          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color"), splat.dx, splat.dy, 0.0);
+          gl.uniform2f(gl.getUniformLocation(splatProgram.program, "point0"), splat.x0, splat.y0);
+          gl.uniform2f(gl.getUniformLocation(splatProgram.program, "point1"), splat.x1, splat.y1);
+          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color0"), splat.dx0, splat.dy0, 0.0);
+          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color1"), splat.dx1, splat.dy1, 0.0);
           gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splatRadius);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           velocity!.swap();
@@ -709,7 +710,8 @@ export default function FluidSimulation({
           gl.bindFramebuffer(gl.FRAMEBUFFER, density!.write.fbo);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, density!.read.texture);
-          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color"), splat.r, splat.g, splat.b);
+          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color0"), splat.r0, splat.g0, splat.b0);
+          gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color1"), splat.r1, splat.g1, splat.b1);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           density!.swap();
         });
