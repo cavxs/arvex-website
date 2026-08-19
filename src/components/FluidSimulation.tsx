@@ -35,7 +35,6 @@ uniform float radius;
 void main() {
     vec2 p = vUv - point;
     p.x *= aspect.x;
-    p.y *= aspect.y;
     float splat = exp(-dot(p, p) / radius);
     vec3 base = texture(uTarget, vUv).xyz;
     fragColor = vec4(base + splat * color, 1.0);
@@ -134,37 +133,38 @@ uniform float uTime;
 
 void main() {
     vec3 color = texture(uDensity, vUv).rgb;
-    
-    // The alpha represents the strength of the color (dye concentration)
     float alpha = max(color.r, max(color.g, color.b));
-    
-    // Normalize color to preserve vibrant hue and saturation as density fades
-    vec3 normalizedColor = vec3(0.0);
-    if (alpha > 0.0001) {
-        normalizedColor = color / alpha;
+    if (alpha < 0.0001) {
+        fragColor = vec4(0.0);
+        return;
     }
     
-    // Smooth, feathered alpha transition
-    float finalAlpha = smoothstep(0.01, 1.0, alpha) * opacity;
+    // Normalize color hue to ensure 100% pure luminous color with zero dirty gray shadows
+    vec3 normalizedColor = color / alpha;
     
-    // In light theme (uRainbow == 0.0), render slightly darker colors for contrast on white.
-    // In dark theme (uRainbow == 1.0), render full vibrancy.
-    vec3 lightModeColor = normalizedColor * 0.75;
-    vec3 finalColor = mix(lightModeColor, normalizedColor, uRainbow);
+    // Smooth, feathered cubic falloff: pure opacity at center, tapering cleanly to 0
+    float smoothAlpha = smoothstep(0.002, 0.65, alpha);
+    float finalAlpha = (smoothAlpha * smoothAlpha * (3.0 - 2.0 * smoothAlpha)) * opacity;
     
-    // Dummy usage of unused uniforms to prevent WebGL compiler optimization warnings
+    // Full vibrant saturation
+    vec3 lightModeColor = normalizedColor;
+    vec3 finalColor = mix(lightModeColor, normalizedColor * 1.25, uRainbow);
+    
     float dummy = texelSize.x * uTime * 0.00001;
     fragColor = vec4(finalColor, finalAlpha + dummy);
 }
 `;
 
 function getCuratedColor(t: number, darkProgress: number): [number, number, number] {
-  // Curated color palette: Royal Blue -> Deep Indigo -> Purple -> Teal -> Royal Blue
+  // Rich, vibrant, ultra-chromatic rainbow spectrum
   const colors = [
-    [0.18, 0.40, 1.00], // Royal Blue
-    [0.40, 0.28, 0.95], // Deep Indigo
-    [0.60, 0.22, 0.90], // Purple
-    [0.12, 0.70, 0.78], // Teal
+    [0.00, 0.88, 1.00], // Electric Cyan
+    [0.20, 0.45, 1.00], // Vivid Azure Blue
+    [0.58, 0.18, 1.00], // Neon Purple / Violet
+    [1.00, 0.12, 0.72], // Hot Pink / Magenta
+    [1.00, 0.28, 0.22], // Radiant Coral / Red
+    [1.00, 0.78, 0.05], // Vivid Gold / Yellow
+    [0.05, 0.95, 0.55], // Emerald Green
   ];
 
   const idx = t * colors.length;
@@ -172,12 +172,14 @@ function getCuratedColor(t: number, darkProgress: number): [number, number, numb
   const nextI = (i + 1) % colors.length;
   const frac = idx - Math.floor(idx);
 
-  const r = colors[i][0] * (1.0 - frac) + colors[nextI][0] * frac;
-  const g = colors[i][1] * (1.0 - frac) + colors[nextI][1] * frac;
-  const b = colors[i][2] * (1.0 - frac) + colors[nextI][2] * frac;
+  // Smooth cubic interpolation between adjacent colors
+  const smoothFrac = frac * frac * (3.0 - 2.0 * frac);
+  const r = colors[i][0] * (1.0 - smoothFrac) + colors[nextI][0] * smoothFrac;
+  const g = colors[i][1] * (1.0 - smoothFrac) + colors[nextI][1] * smoothFrac;
+  const b = colors[i][2] * (1.0 - smoothFrac) + colors[nextI][2] * smoothFrac;
 
-  // In light theme, darken slightly to stand out beautifully on white background
-  const multiplier = 0.65 + 0.35 * darkProgress;
+  // In light theme, keep colors highly saturated and punchy
+  const multiplier = 0.90 + 0.25 * darkProgress;
   return [r * multiplier, g * multiplier, b * multiplier];
 }
 
@@ -191,10 +193,10 @@ interface FluidSimulationProps {
 }
 
 export default function FluidSimulation({
-  opacity = 0.18,
-  dissipation = 0.98,
-  velocityDissipation = 0.98,
-  pressureIterations = 16,
+  opacity = 0.85,
+  dissipation = 0.94,
+  velocityDissipation = 0.965,
+  pressureIterations = 20,
   splatRadius = 0.0015,
   inkColorRGB = [0.07, 0.07, 0.09], // Very subtle dark slate/black
 }: FluidSimulationProps) {
@@ -342,7 +344,7 @@ export default function FluidSimulation({
         gl.deleteFramebuffer(divergence.fbo);
       }
 
-      simWidth = 128;
+      simWidth = 256;
       simHeight = Math.round(simWidth * (displayHeight / displayWidth));
 
       density = createDoubleFBO(simWidth, simHeight);
@@ -376,43 +378,36 @@ export default function FluidSimulation({
 
       // Only queue splats if there is actual movement
       if (Math.abs(dx) > 0.0001 || Math.abs(dy) > 0.0001) {
-        // Decrease step size to 0.002 to create dense, continuous overlapping splats
         const distance = Math.hypot(dx, dy);
-        const steps = Math.min(25, Math.ceil(distance / 0.002));
+        const steps = Math.min(24, Math.ceil(distance / 0.002));
 
-        const timeVal = performance.now() * 0.00025;
+        const timeVal = performance.now() * 0.00035;
         for (let i = 0; i < steps; i++) {
           const t = i / steps;
-          // Shift color hue along the trail coordinates to create a beautiful gradient
           let rgb: [number, number, number];
           if (isMatrixMode) {
-            // Vibrant matrix green
-            rgb = [0.06, 0.73, 0.35];
+            rgb = [0.06, 0.95, 0.45];
           } else {
-            const stepHue = (timeVal + (lastX + dx * t) * 0.12 + (lastY + dy * t) * 0.12) % 1.0;
+            const stepHue =
+              (timeVal +
+                (lastX + dx * t) * 0.35 +
+                (lastY + dy * t) * 0.35) %
+              1.0;
             rgb = getCuratedColor(stepHue, darkProgress);
           }
 
-          // Random coordinate offset to scatter density and break circular sequences
-          const randAngle = Math.random() * 2.0 * Math.PI;
-          const randRadius = Math.random() * splatRadius * 0.35;
-          const offsetX = Math.cos(randAngle) * randRadius;
-          const offsetY = Math.sin(randAngle) * randRadius;
-
-          // Scale density per step based on the number of steps to maintain a constant overall density
-          const densityIntensity = 0.40 / steps;
+          const densityIntensity = 0.52 / steps;
 
           splatQueue.push({
-            x: lastX + dx * t + offsetX,
-            y: lastY + dy * t + offsetY,
-            dx: dx * 160.0, // Swirls occur naturally, no high-frequency perpendicular waves
-            dy: dy * 160.0,
+            x: lastX + dx * t,
+            y: lastY + dy * t,
+            dx: dx * 36.0, // Stable, rich velocity that flows like liquid silk
+            dy: dy * 36.0,
             r: rgb[0] * densityIntensity,
             g: rgb[1] * densityIntensity,
             b: rgb[2] * densityIntensity,
           });
-          
-          // Cap the queue to prevent infinite growth and memory leaks
+
           if (splatQueue.length > 50) {
             splatQueue.shift();
           }
@@ -424,6 +419,77 @@ export default function FluidSimulation({
     };
 
     window.addEventListener("mousemove", handleMouseMove);
+
+    // ─── SCROLL SPEED & DIRECTION FLUID EMANATION ────────────────────────────
+    let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let lastScrollTime = performance.now();
+
+    const triggerScrollFluid = (deltaY: number, clientX?: number, clientY?: number) => {
+      if (Math.abs(deltaY) < 1.0) return;
+
+      activeTicks = 90; // Keep simulation active for smooth dissipation
+
+      const speed = Math.min(Math.abs(deltaY) / 45.0, 2.5);
+      const direction = Math.sign(deltaY); // +1 scrolling down, -1 scrolling up
+
+      // Anchor exclusively at the mouse cursor
+      const mousePosX = clientX !== undefined ? clientX / window.innerWidth : lastX;
+      const mousePosY = clientY !== undefined ? 1.0 - clientY / window.innerHeight : lastY;
+
+      // Dynamic chromatic rainbow color cycling with scroll depth
+      const scrollYPos = typeof window !== "undefined" ? window.scrollY : 0;
+      const timeVal = performance.now() * 0.0005;
+      const scrollHue = (timeVal + scrollYPos * 0.0012) % 1.0;
+
+      // Smooth vertical surge velocity aligned with the scroll
+      const verticalVelocity = direction * Math.min(Math.abs(deltaY) * 0.45, 45.0);
+
+      // Emits fluid exclusively from the mouse cursor tip
+      const count = Math.min(Math.max(2, Math.ceil(speed * 2.2)), 4);
+      for (let k = 0; k < count; k++) {
+        const lateralSpread = (Math.random() - 0.5) * 0.012;
+        const ySpread = (Math.random() - 0.5) * 0.008;
+
+        const hueK = (scrollHue + k * 0.08) % 1.0;
+        const rgbK = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hueK, darkProgress);
+        const densityK = (0.42 * speed) / count;
+
+        splatQueue.push({
+          x: Math.max(0.02, Math.min(0.98, mousePosX + lateralSpread)),
+          y: Math.max(0.02, Math.min(0.98, mousePosY + ySpread)),
+          dx: (Math.random() - 0.5) * 12.0 * speed, // Gentle natural drift
+          dy: verticalVelocity * (0.85 + Math.random() * 0.3),
+          r: rgbK[0] * densityK,
+          g: rgbK[1] * densityK,
+          b: rgbK[2] * densityK,
+        });
+      }
+
+      while (splatQueue.length > 50) {
+        splatQueue.shift();
+      }
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      triggerScrollFluid(e.deltaY, e.clientX, e.clientY);
+    };
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const now = performance.now();
+      const dt = Math.max(now - lastScrollTime, 8);
+      const deltaY = currentScrollY - lastScrollY;
+
+      // Calculate scroll velocity (px per frame)
+      const velocity = (deltaY / dt) * 16.6;
+      lastScrollY = currentScrollY;
+      lastScrollTime = now;
+
+      triggerScrollFluid(velocity);
+    };
+
+    window.addEventListener("wheel", handleWheel, { passive: true });
+    window.addEventListener("scroll", handleScroll, { passive: true });
 
     // Listen to scroll transition progress to dark mode
     let darkProgress = 0;
@@ -594,6 +660,8 @@ export default function FluidSimulation({
     return () => {
       window.removeEventListener("resize", resize);
       window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("matrix-mode", handleMatrixMode);
       cancelAnimationFrame(animationFrameId);

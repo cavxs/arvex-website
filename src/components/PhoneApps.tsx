@@ -2188,25 +2188,39 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
       if (videoRef.current && !cameraError && stream) {
         ctx.drawImage(videoRef.current, 0, 0, width, height);
       } else {
-        // Fallback snapshot styling if device camera unavailable
+        // Fallback snapshot styling: Stylized Holographic Face Portrait
         const grad = ctx.createLinearGradient(0, 0, width, height);
-        grad.addColorStop(0, "#0f172a");
-        grad.addColorStop(0.5, "#1e1b4b");
+        grad.addColorStop(0, "#090d16");
+        grad.addColorStop(0.35, "#1e1b4b");
+        grad.addColorStop(0.75, "#312e81");
         grad.addColorStop(1, "#030712");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
 
-        // Draw camera lens aperture graphic
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
-        ctx.lineWidth = 3;
+        // Glowing Holographic Portrait Frame
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 24;
         ctx.beginPath();
-        ctx.arc(width / 2, height / 2 - 40, 70, 0, Math.PI * 2);
+        ctx.arc(width / 2, height / 2 - 50, 95, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.shadowBlur = 0;
 
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "700 20px sans-serif";
+        // Avatar Face Graphic
+        ctx.font = "80px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("ARVEX CAMERA", width / 2, height / 2 - 40);
+        ctx.textBaseline = "middle";
+        ctx.fillText("👤", width / 2, height / 2 - 55);
+
+        // Holographic Badge: YOU
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "900 24px sans-serif";
+        ctx.fillText("YOU", width / 2, height / 2 + 75);
+
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.font = "700 12px sans-serif";
+        ctx.fillText("AUTHENTICATED ARVEX IDENTITY", width / 2, height / 2 + 102);
       }
 
       // Watermark Footer
@@ -2223,19 +2237,29 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
 
       ctx.fillStyle = "rgba(255,255,255,0.6)";
       ctx.font = "10px monospace";
-      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      ctx.fillText(`AUTHENTICATED CAPTURE • ${timeStr}`, width / 2, height - 18);
+      const timeStr = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      ctx.fillText(
+        `AUTHENTICATED CAPTURE • ${timeStr}`,
+        width / 2,
+        height - 18,
+      );
 
       const dataUrl = canvas.toDataURL("image/png");
       setCapturedImage(dataUrl);
       addPhotoToRAM(dataUrl);
       setPhotos(getRAMPhotos());
+      window.dispatchEvent(new CustomEvent("camera-photo-taken"));
     }
   };
 
   const retakePhoto = () => {
     setCapturedImage(null);
     setViewingGallery(false);
+    window.dispatchEvent(new CustomEvent("camera-photo-reset"));
     // Restart video element stream
     setTimeout(() => {
       if (stream && videoRef.current) {
@@ -2250,6 +2274,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
   const setAsWallpaper = (imgUrl: string) => {
     addPhotoToRAM(imgUrl);
     window.dispatchEvent(new CustomEvent("set-wallpaper", { detail: imgUrl }));
+    window.dispatchEvent(new CustomEvent("wallpaper-set-complete"));
     onBack();
   };
 
@@ -2396,6 +2421,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
             }}
           >
             <button
+              id="camera-set-wallpaper-btn"
               onClick={() => setAsWallpaper(capturedImage)}
               style={{
                 background: "linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)",
@@ -2505,6 +2531,34 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
       ) : (
         /* 3. Live Camera Viewfinder Mode */
         <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column" }}>
+          {/* Privacy Notice Pill */}
+          <div
+            style={{
+              position: "absolute",
+              top: "60px",
+              left: "50%",
+              transform: "translateX(-50%)",
+              background: "rgba(0, 0, 0, 0.65)",
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
+              border: "1px solid rgba(255, 255, 255, 0.15)",
+              borderRadius: "20px",
+              padding: "5px 12px",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "10px",
+              fontWeight: "600",
+              color: "rgba(255, 255, 255, 0.85)",
+              zIndex: 25,
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+            }}
+          >
+            <span>🔒</span>
+            <span>100% On-Device · We never store images</span>
+          </div>
+
           <video
             ref={videoRef}
             autoPlay
@@ -2526,29 +2580,54 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                background: "linear-gradient(180deg, #090d16 0%, #1e1b4b 100%)",
+                background: "radial-gradient(circle at 50% 40%, #1e1b4b 0%, #090d16 80%, #030712 100%)",
                 padding: "20px",
                 textAlign: "center",
+                position: "relative",
+                overflow: "hidden",
               }}
             >
+              {/* Stylized Face Silhouette Frame */}
               <div
                 style={{
-                  width: "70px",
-                  height: "70px",
+                  width: "130px",
+                  height: "130px",
                   borderRadius: "50%",
-                  border: "2px solid rgba(56, 189, 248, 0.4)",
+                  border: "2px solid #38bdf8",
+                  boxShadow: "0 0 35px rgba(56, 189, 248, 0.4), inset 0 0 25px rgba(56, 189, 248, 0.2)",
                   display: "flex",
+                  flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: "28px",
-                  marginBottom: "12px",
+                  marginBottom: "14px",
+                  background: "rgba(15, 23, 42, 0.6)",
+                  position: "relative",
                 }}
               >
-                📷
+                <span style={{ fontSize: "44px" }}>👤</span>
+                <span
+                  style={{
+                    position: "absolute",
+                    bottom: "-10px",
+                    background: "linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)",
+                    color: "#ffffff",
+                    fontSize: "10px",
+                    fontWeight: 900,
+                    letterSpacing: "0.12em",
+                    padding: "2px 10px",
+                    borderRadius: "8px",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.5)",
+                  }}
+                >
+                  YOU
+                </span>
               </div>
-              <h3 style={{ fontSize: "16px", fontWeight: "700", margin: "0 0 4px 0" }}>ARVEX CAMERA</h3>
-              <p style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)" }}>
-                Live viewfinder ready. Snap to capture a high-res photo with Arvex watermark!
+
+              <h3 style={{ fontSize: "14px", fontWeight: "800", margin: "8px 0 4px 0", letterSpacing: "0.06em" }}>
+                CAMERA PRESET READY
+              </h3>
+              <p style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)", maxWidth: "220px", margin: 0 }}>
+                Tap the shutter below to snap your photo & set your custom phone wallpaper!
               </p>
             </div>
           )}
@@ -2570,6 +2649,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
           >
             {/* Large Shutter Button */}
             <div
+              id="camera-shutter-btn"
               onClick={takePhoto}
               style={{
                 width: "68px",
@@ -3158,18 +3238,6 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
 
   const playlist = [
     {
-      title: "Peaceful Piano",
-      artist: "Aether Acoustic",
-      album: "Serenity Sessions",
-      duration: "00:45",
-      totalSeconds: 45,
-      bpm: "64 BPM",
-      audioSrc: "/assets/music/peaceful_piano.mp3",
-      coverGradient: "linear-gradient(135deg, #10b981 0%, #059669 50%, #0f172a 100%)",
-      accentColor: "#34d399",
-      icon: "🎹",
-    },
-    {
       title: "Arvex Clearer View",
       artist: "Arvex Sound System",
       album: "Arvex Originals",
@@ -3177,9 +3245,23 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
       totalSeconds: 45,
       bpm: "88 BPM",
       audioSrc: "/assets/music/Arvex_Clearer_View.mp3",
-      coverGradient: "linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)",
+      coverGradient:
+        "linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)",
       accentColor: "#a855f7",
       icon: "🌌",
+    },
+    {
+      title: "Peaceful Piano",
+      artist: "Aether Acoustic",
+      album: "Serenity Sessions",
+      duration: "00:45",
+      totalSeconds: 45,
+      bpm: "64 BPM",
+      audioSrc: "/assets/music/peaceful_piano.mp3",
+      coverGradient:
+        "linear-gradient(135deg, #10b981 0%, #059669 50%, #0f172a 100%)",
+      accentColor: "#34d399",
+      icon: "🎹",
     },
     {
       title: "Rock Music",
@@ -3232,8 +3314,19 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
     if (isPlaying) {
       audioRef.current.pause();
       setIsPlaying(false);
+      window.dispatchEvent(
+        new CustomEvent("music-playing-state", { detail: false }),
+      );
     } else {
-      audioRef.current.play().then(() => setIsPlaying(true)).catch((err) => console.warn(err));
+      audioRef.current
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+          window.dispatchEvent(
+            new CustomEvent("music-playing-state", { detail: true }),
+          );
+        })
+        .catch((err) => console.warn(err));
     }
   };
 
@@ -3362,6 +3455,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
         }}
       >
         <div
+          id="music-back-btn"
           onClick={onBack}
           style={{
             fontSize: "11px",
@@ -3628,6 +3722,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
         </span>
 
         <div
+          id="music-play-btn"
           onClick={togglePlay}
           style={{
             width: "52px",
@@ -3972,10 +4067,12 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
 // ─── MESSAGES APP ───────────────────────────────────────────────────────────
 export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
   const [inputText, setInputText] = useState<string>("");
-  const [messages, setMessages] = useState<Array<{ sender: "bot" | "user"; text: string }>>([
+  const [messages, setMessages] = useState<
+    Array<{ sender: "bot" | "user"; text: string }>
+  >([
     {
       sender: "bot",
-      text: "👋 Welcome to Arvex OS! We build high-performance 3D web systems, native AI mobile apps, and custom web applications. How can we help you today?",
+      text: "Hey! 👋 Welcome to Arvex HQ. Send us a message or brief about your project, and drop your email below so we can get right back to you!",
     },
   ]);
   const [isTyping, setIsTyping] = useState<boolean>(false);
@@ -3987,16 +4084,43 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
     setInputText("");
     setIsTyping(true);
 
+    const emailMatch = userMsg.match(
+      /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/i,
+    );
+    const extractedEmail = emailMatch ? emailMatch[0] : undefined;
+
+    // Send to backend API
+    fetch("/api/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: userMsg, email: extractedEmail }),
+    }).catch((err) => console.warn("Failed to store message:", err));
+
+    window.dispatchEvent(new CustomEvent("message-sent-complete"));
+
     setTimeout(() => {
-      let reply = "Thanks for reaching out! Our team is ready to turn your project vision into reality. Email us directly at contact@arvex.ai.";
-      if (userMsg.toLowerCase().includes("service")) {
-        reply = "We offer 3D WebGL Development, Custom Mobile Systems, AI Core Integrations, and High-Performance Frontend Systems.";
-      } else if (userMsg.toLowerCase().includes("price") || userMsg.toLowerCase().includes("cost")) {
-        reply = "We tailor custom proposals depending on project scope. Reach out via contact@arvex.ai for a quick estimate!";
+      let reply = "";
+      if (extractedEmail) {
+        reply = `Got it! We received your message and sent a confirmation. Our team will review your project details and follow up directly at ${extractedEmail}! 🚀`;
+      } else if (
+        userMsg.toLowerCase().includes("service") ||
+        userMsg.toLowerCase().includes("build")
+      ) {
+        reply =
+          "We offer 3D WebGL Development, Custom Mobile Systems, and AI Integrations. Drop your email so our engineers can send over tailored proposals! 📬";
+      } else if (
+        userMsg.toLowerCase().includes("price") ||
+        userMsg.toLowerCase().includes("cost")
+      ) {
+        reply =
+          "We tailor custom proposals depending on project scope. Drop your email and we'll send a quick estimate right over!";
+      } else {
+        reply =
+          "Message received! 📬 What's the best email address for our team to follow up with you on?";
       }
       setMessages((prev) => [...prev, { sender: "bot", text: reply }]);
       setIsTyping(false);
-    }, 1000);
+    }, 900);
   };
 
   return (

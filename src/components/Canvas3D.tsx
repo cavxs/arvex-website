@@ -1386,36 +1386,32 @@ const PhoneHTML = () => {
       mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
 
-      const winW = window.innerWidth;
-      const winH = window.innerHeight;
-      const isMobilePhone = winW < 768;
-      const mobileScaleMult = isMobilePhone ? 0.48 : 1.0;
-      const phoneW = 384 * mobileScaleMult;
-      const phoneH = 744 * mobileScaleMult;
-      const left = winW / 2 - phoneW / 2;
-      const top = winH / 2 - phoneH / 2;
+      if (screenRef.current) {
+        const rect = screenRef.current.getBoundingClientRect();
+        const isOver =
+          e.clientX >= rect.left - 15 &&
+          e.clientX <= rect.right + 15 &&
+          e.clientY >= rect.top - 15 &&
+          e.clientY <= rect.bottom + 15;
 
-      const isOver =
-        e.clientX >= left - 20 &&
-        e.clientX <= left + phoneW + 20 &&
-        e.clientY >= top - 20 &&
-        e.clientY <= top + phoneH + 20;
+        isOverPhoneRef.current = isOver;
 
-      isOverPhoneRef.current = isOver;
+        if (isOver && rect.width > 0 && rect.height > 0) {
+          const phoneCenterX = rect.left + rect.width / 2;
+          const phoneCenterY = rect.top + rect.height / 2;
+          localMouseRef.current.targetX =
+            (e.clientX - phoneCenterX) / (rect.width / 2);
+          localMouseRef.current.targetY =
+            -(e.clientY - phoneCenterY) / (rect.height / 2);
+        }
 
-      if (isOver) {
-        const phoneCenterX = winW / 2;
-        const phoneCenterY = winH / 2;
-        localMouseRef.current.targetX =
-          (e.clientX - phoneCenterX) / (phoneW / 2);
-        localMouseRef.current.targetY =
-          -(e.clientY - phoneCenterY) / (phoneH / 2);
-      }
-
-      if (lensRef.current) {
-        const px = e.clientX - left;
-        const py = e.clientY - top;
-        lensRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0px) translate(-50%, -50%)`;
+        if (lensRef.current && rect.width > 0 && rect.height > 0) {
+          const scaleX = 360 / rect.width;
+          const scaleY = 720 / rect.height;
+          const px = (e.clientX - rect.left) * scaleX;
+          const py = (e.clientY - rect.top) * scaleY;
+          lensRef.current.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0px) translate(-50%, -50%)`;
+        }
       }
     };
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
@@ -2783,6 +2779,7 @@ const PhoneHTML = () => {
 
                       {/* Camera Icon (Active) */}
                       <div
+                        id="home-camera-btn"
                         style={{
                           display: "flex",
                           flexDirection: "column",
@@ -2959,6 +2956,7 @@ const PhoneHTML = () => {
 
                   {/* Messages Icon */}
                   <div
+                    id="dock-messages-btn"
                     style={{
                       width: "48px",
                       height: "48px",
@@ -2995,6 +2993,7 @@ const PhoneHTML = () => {
 
                   {/* Music Icon */}
                   <div
+                    id="dock-music-btn"
                     style={{
                       width: "48px",
                       height: "48px",
@@ -3853,10 +3852,10 @@ export default function Canvas3D({
           }}
         />
         <FluidSimulation
-          opacity={0.65}
+          opacity={0.85}
           dissipation={0.94}
-          velocityDissipation={0.98}
-          splatRadius={0.0007}
+          velocityDissipation={0.965}
+          splatRadius={0.0015}
         />
         <Canvas
           frameloop="always"

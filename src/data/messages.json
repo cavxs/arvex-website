@@ -1,0 +1,53 @@
+[
+  {
+    "id": "msg-1787102522358-7v2f5",
+    "text": "hello there",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:22:02.358Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787102062874-8lj56",
+    "text": "game@mail.com",
+    "email": "game@mail.com",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:14:22.874Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787102054264-x2uo9",
+    "text": "fuck you actually",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:14:14.264Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787102029079-dtuzt",
+    "text": "you are so cool",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:13:49.080Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787102026784-a9ln7",
+    "text": "thank you guys",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:13:46.784Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787101966791-665ep",
+    "text": "hmxhecks@gmail.com",
+    "email": "hmxhecks@gmail.com",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:12:46.791Z",
+    "read": false
+  },
+  {
+    "id": "msg-1787101956040-qef4p",
+    "text": "hello there",
+    "sender": "user",
+    "timestamp": "2026-08-19T01:12:36.040Z",
+    "read": false
+  }
+]
