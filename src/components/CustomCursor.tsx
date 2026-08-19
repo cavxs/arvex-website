@@ -22,7 +22,7 @@ export default function CustomCursor() {
   const isClickableRef = useRef(false);
   const isOverTargetBtnRef = useRef(false);
   const isMatrixModeRef = useRef(false);
-  const isLoadedRef = useRef(true);
+  const isLoadedRef = useRef(false);
 
   const guideModeRef = useRef<GuideMode>(null);
   const hasPlayedMusicRef = useRef(false);
@@ -399,13 +399,39 @@ export default function CustomCursor() {
     let mouseX = -100;
     let mouseY = -100;
 
+    // Check if loader is already gone on mount
+    const loaderContainer = typeof document !== "undefined" ? document.getElementById("loader-container") : null;
+    if (!loaderContainer || loaderContainer.style.display === "none") {
+      isLoadedRef.current = true;
+    }
+
+    const handleLoaderExitStart = () => {
+      isLoadedRef.current = true;
+      if (cursor) {
+        cursor.style.display = "block";
+        if (lastMousePosRef.current.x > 0) {
+          cursor.style.opacity = "1";
+          cursor.style.transform = `translate3d(${lastMousePosRef.current.x}px, ${lastMousePosRef.current.y}px, 0) translate(-50%, -50%)`;
+          if (
+            !document.documentElement.classList.contains("custom-cursor-active")
+          ) {
+            document.documentElement.classList.add("custom-cursor-active");
+          }
+          updateCursorStyle();
+        }
+      }
+    };
+
+    window.addEventListener("loader-exit-start", handleLoaderExitStart);
+    window.addEventListener("loader-complete", handleLoaderExitStart);
+
     const onMouseMove = (e: MouseEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
       lastMousePosRef.current.x = e.clientX;
       lastMousePosRef.current.y = e.clientY;
 
-      if (cursor) {
+      if (cursor && isLoadedRef.current) {
         if (
           !document.documentElement.classList.contains("custom-cursor-active")
         ) {
@@ -540,7 +566,7 @@ export default function CustomCursor() {
       if (cursor) cursor.style.opacity = "0";
     };
     const onMouseEnter = () => {
-      if (cursor && mouseX > -50) cursor.style.opacity = "1";
+      if (cursor && isLoadedRef.current && mouseX > -50) cursor.style.opacity = "1";
     };
 
     document.addEventListener("mouseleave", onMouseLeave);
@@ -548,6 +574,8 @@ export default function CustomCursor() {
 
     return () => {
       window.removeEventListener("resize", resizeCanvas);
+      window.removeEventListener("loader-exit-start", handleLoaderExitStart);
+      window.removeEventListener("loader-complete", handleLoaderExitStart);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseover", onMouseOver);
       document.removeEventListener("mouseleave", onMouseLeave);
