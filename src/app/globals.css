@@ -61,9 +61,10 @@ html {
   background: var(--background);
 }
 
-*,
-*::before,
-*::after {
+html.custom-cursor-active,
+html.custom-cursor-active *,
+html.custom-cursor-active *::before,
+html.custom-cursor-active *::after {
   cursor: none !important;
 }
 

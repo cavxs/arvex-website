@@ -123,7 +123,7 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     posVar.material.uniforms["u_dt"] = { value: 0.016 };
     
     velVar.material.uniforms["u_dt"] = { value: 0.016 };
-    velVar.material.uniforms["u_mouse"] = { value: new THREE.Vector3(0, 0, 0) };
+    velVar.material.uniforms["u_mouse"] = { value: new THREE.Vector3(-99999, -99999, 0) };
     velVar.material.uniforms["u_scatterProgress"] = { value: 0.0 };
     velVar.material.uniforms["u_morphProgress"] = { value: 1.0 };
     velVar.material.uniforms["u_time"] = { value: 0.0 };
@@ -277,75 +277,6 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
   const currentShape1 = useRef("");
   const currentShape2 = useRef("");
 
-  const resetParticlesToLeft = (shapeKey: string) => {
-    if (!gpuCompute || !positionVar || !velocityVar) return;
-    const targetPoints = props.shapes[shapeKey];
-    if (!targetPoints) return;
-
-    const dtPosition = gpuCompute.createTexture();
-    const dtVelocity = gpuCompute.createTexture();
-    const posArray = dtPosition.image.data as Float32Array;
-    const velArray = dtVelocity.image.data as Float32Array;
-
-    for (let i = 0; i < particleCount; i++) {
-      const idx = i * 4;
-      const pIdx = i % targetPoints.length;
-      const pt = targetPoints[pIdx];
-
-      // True 3D Spherical/Conical shockwave dispersion from left epicenter (-9.0, 0.0, 0.0)
-      const theta = Math.random() * Math.PI * 2;
-      const phi = (Math.random() - 0.5) * Math.PI * 0.9;
-      const dist = 1.0 + Math.pow(Math.random(), 0.6) * 8.0;
-
-      const blastDirX = Math.cos(phi) * Math.cos(theta) * 0.75 + 1.1; // Forward +X conical blast bias
-      const blastDirY = Math.sin(phi) * 1.35;
-      const blastDirZ = Math.cos(phi) * Math.sin(theta) * 1.35;
-
-      const originX = -8.5;
-      const originY = 0.0;
-      const originZ = 0.0;
-
-      posArray[idx + 0] = originX + blastDirX * dist;
-      posArray[idx + 1] = originY + blastDirY * dist;
-      posArray[idx + 2] = originZ + blastDirZ * dist;
-      posArray[idx + 3] = 1.0;
-
-      // High-velocity radial shockwave velocity bursting into the screen
-      const blastSpeed = 18.0 + Math.random() * 20.0;
-      velArray[idx + 0] = Math.max(10.0, blastDirX * blastSpeed);
-      velArray[idx + 1] = blastDirY * blastSpeed * 0.8;
-      velArray[idx + 2] = blastDirZ * blastSpeed * 0.8;
-      velArray[idx + 3] = 1.0;
-    }
-
-    dtPosition.needsUpdate = true;
-    dtVelocity.needsUpdate = true;
-
-    if (positionVar.renderTargets && velocityVar.renderTargets) {
-      gpuCompute.renderTexture(dtPosition, positionVar.renderTargets[0]);
-      gpuCompute.renderTexture(dtPosition, positionVar.renderTargets[1]);
-      gpuCompute.renderTexture(dtVelocity, velocityVar.renderTargets[0]);
-      gpuCompute.renderTexture(dtVelocity, velocityVar.renderTargets[1]);
-    }
-  };
-
-  useEffect(() => {
-    const handleTeamParticles = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (
-        detail &&
-        detail.active &&
-        detail.shape === "team1" &&
-        detail.scatterProgress > 0.4
-      ) {
-        resetParticlesToLeft("team1");
-      }
-    };
-    window.addEventListener("team-particles", handleTeamParticles);
-    return () =>
-      window.removeEventListener("team-particles", handleTeamParticles);
-  }, [gpuCompute, positionVar, velocityVar, props.shapes, particleCount]);
-
   const darkProgressRef = useRef(0.0);
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
@@ -395,17 +326,18 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     return geo;
   }, [particleCount, texWidth]);
 
-  const globalMouse = useRef({ x: typeof window !== "undefined" ? window.innerWidth / 2 : 0, y: typeof window !== "undefined" ? window.innerHeight / 2 : 0 });
+  const hasMovedMouse = useRef(false);
+  const globalMouse = useRef({ x: -99999, y: -99999 });
 
   useEffect(() => {
-    if (!props.useGlobalMouse) return;
     const handleMouseMove = (e: MouseEvent) => {
+      hasMovedMouse.current = true;
       globalMouse.current.x = e.clientX;
       globalMouse.current.y = e.clientY;
     };
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [props.useGlobalMouse]);
+  }, []);
 
   useFrame((state, delta) => {
     if (!gpuCompute || !positionVar || !velocityVar) return;
@@ -424,13 +356,16 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     
     // Mouse
     const { pointer, viewport } = state;
-    let mx, my;
-    if (props.useGlobalMouse && typeof window !== "undefined") {
-      mx = (globalMouse.current.x / window.innerWidth) * viewport.width - viewport.width / 2;
-      my = -(globalMouse.current.y / window.innerHeight) * viewport.height + viewport.height / 2;
-    } else {
-      mx = (pointer.x * viewport.width) / 2;
-      my = (pointer.y * viewport.height) / 2;
+    let mx = -99999;
+    let my = -99999;
+    if (hasMovedMouse.current) {
+      if (props.useGlobalMouse && typeof window !== "undefined") {
+        mx = (globalMouse.current.x / window.innerWidth) * viewport.width - viewport.width / 2;
+        my = -(globalMouse.current.y / window.innerHeight) * viewport.height + viewport.height / 2;
+      } else {
+        mx = (pointer.x * viewport.width) / 2;
+        my = (pointer.y * viewport.height) / 2;
+      }
     }
     
     const mouseVec = new THREE.Vector3(mx, my, 0);

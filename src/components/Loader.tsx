@@ -151,6 +151,9 @@ export default function Loader({
         clipPath: "inset(0% 0% 100% 0%)",
         duration: 1.15,
         ease: "expo.inOut",
+        onStart: () => {
+          window.dispatchEvent(new CustomEvent("loader-exit-start"));
+        },
         onComplete: () => {
           document.body.style.overflow = "";
           if (containerRef.current) {

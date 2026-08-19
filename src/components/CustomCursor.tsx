@@ -8,10 +8,24 @@ export default function CustomCursor() {
   const isClickableRef = useRef(false);
   const isMatrixModeRef = useRef(false);
 
+  const isLoadedRef = useRef(false);
+
+  useEffect(() => {
+    const handleLoaderStartExit = () => {
+      isLoadedRef.current = true;
+    };
+    window.addEventListener("loader-exit-start", handleLoaderStartExit);
+    window.addEventListener("loader-complete", handleLoaderStartExit);
+    return () => {
+      window.removeEventListener("loader-exit-start", handleLoaderStartExit);
+      window.removeEventListener("loader-complete", handleLoaderStartExit);
+    };
+  }, []);
+
   // Updates cursor dimensions, colors, and borders using smooth CSS transitions
   const updateCursorStyle = () => {
     const cursor = cursorRef.current;
-    if (!cursor) return;
+    if (!cursor || !isLoadedRef.current) return;
 
     if (isDragRef.current) {
       cursor.style.width = "40px";
@@ -84,11 +98,16 @@ export default function CustomCursor() {
     let currentY = -100;
 
     const onMouseMove = (e: MouseEvent) => {
+      if (!isLoadedRef.current) return;
       mouseX = e.clientX;
       mouseY = e.clientY;
 
       if (cursor) {
-        if (cursor.style.opacity === "0") cursor.style.opacity = "1";
+        if (!document.documentElement.classList.contains("custom-cursor-active")) {
+          document.documentElement.classList.add("custom-cursor-active");
+        }
+        cursor.style.display = "block";
+        cursor.style.opacity = "1";
         cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
       }
 
@@ -184,10 +203,10 @@ export default function CustomCursor() {
     updateLoop();
 
     const onMouseLeave = () => {
-      if (cursor) cursor.style.opacity = "0";
+      if (cursor && isLoadedRef.current) cursor.style.opacity = "0";
     };
     const onMouseEnter = () => {
-      if (cursor) cursor.style.opacity = "1";
+      if (cursor && isLoadedRef.current && mouseX > -50) cursor.style.opacity = "1";
     };
 
     document.addEventListener("mouseleave", onMouseLeave);
@@ -229,11 +248,13 @@ export default function CustomCursor() {
           pointerEvents: "none",
           zIndex: 99999,
           opacity: 0,
+          display: "none",
+          transform: "translate3d(-9999px, -9999px, 0)",
           mixBlendMode: "difference", // Hardware-accelerated dynamic color inversion
           borderStyle: "solid",
           borderWidth: "0px",
           borderColor: "transparent",
-          transition: "opacity 0.2s ease, transform 0.08s ease-out, width 0.25s cubic-bezier(0.25, 1, 0.5, 1), height 0.25s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.3s ease, border-color 0.3s ease, border-width 0.3s ease",
+          transition: "opacity 0.2s ease, width 0.25s cubic-bezier(0.25, 1, 0.5, 1), height 0.25s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.3s ease, border-color 0.3s ease, border-width 0.3s ease",
         }}
       />
     </>

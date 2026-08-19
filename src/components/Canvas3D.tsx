@@ -302,8 +302,8 @@ const ParticleText = ({
                   ? -3.0
                   : -4.5
                 : isMobile
-                  ? 0
-                  : -0.85;
+                  ? -0.25
+                  : -1.45;
             teamYRef.current = initialY;
           }
           if (
@@ -603,7 +603,7 @@ const ParticleText = ({
     const isMobile =
       typeof window !== "undefined" ? window.innerWidth < 900 : false;
 
-    const finalBaseX = isMobile ? 0 : -0.85;
+    const finalBaseX = isMobile ? -0.25 : -1.45;
     const fp = footerProgressRef.current;
 
     const baseTeamY = isMobile ? 0.75 : 0;
@@ -626,19 +626,12 @@ const ParticleText = ({
       }
     }
 
-    const isTeam1 = teamActiveShapeRef.current === "team1";
-    const teamStartX = isTeam1 ? (isMobile ? -3.0 : -4.5) : finalBaseX;
-
     const targetX = inFooter
       ? isTeamMode
         ? THREE.MathUtils.lerp(finalBaseX, 0, u)
         : 0
       : isTeamMode
-        ? THREE.MathUtils.lerp(
-            teamStartX,
-            finalBaseX,
-            Math.max(0, 1.0 - teamScatterRef.current),
-          )
+        ? finalBaseX
         : -darkProgress * 6.0;
 
     let footerTransitionScatter = 0.0;

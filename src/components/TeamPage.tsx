@@ -57,6 +57,11 @@ export default function TeamSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const roleRef = useRef<HTMLSpanElement>(null);
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const taglineRef = useRef<HTMLSpanElement>(null);
+  const descRef = useRef<HTMLParagraphElement>(null);
+  const skillsRef = useRef<HTMLDivElement>(null);
   const stInstanceRef = useRef<ScrollTrigger | null>(null);
 
   const updateActiveMember = useCallback((index: number) => {
@@ -93,29 +98,51 @@ export default function TeamSection() {
       mouseRef.current.x = lerp(
         mouseRef.current.x,
         mouseRef.current.targetX,
-        0.05,
+        0.06,
       );
       mouseRef.current.y = lerp(
         mouseRef.current.y,
         mouseRef.current.targetY,
-        0.05,
+        0.06,
       );
 
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
       const cY = contentYRef.current;
 
-      const textRotY = mx * 8.0;
-      const textRotX = -my * 5.0;
-      const textTransX = mx * 12.0;
-      const textTransY = -my * 8.0;
-
+      // Base right panel container positioning
       if (detailsRef.current) {
-        detailsRef.current.style.transform = `translateY(calc(-50% + ${cY}px)) translate3d(${textTransX.toFixed(1)}px, ${textTransY.toFixed(1)}px, 0px) rotateX(${textRotX.toFixed(2)}deg) rotateY(${textRotY.toFixed(2)}deg)`;
+        detailsRef.current.style.transform = `translateY(calc(-50% + ${cY}px))`;
       }
 
+      // 1. Text above it (Role tag): subtle background floating layer
+      if (roleRef.current) {
+        roleRef.current.style.transform = `translate3d(${(mx * 8.0).toFixed(1)}px, ${(-my * 5.0).toFixed(1)}px, 10px)`;
+      }
+
+      // 2. Najm / Ibrahim Heading: bold 3D foreground prominence & tilt
+      if (nameRef.current) {
+        nameRef.current.style.transform = `translate3d(${(mx * 24.0).toFixed(1)}px, ${(-my * 15.0).toFixed(1)}px, 45px) rotateX(${(-my * 9.0).toFixed(2)}deg) rotateY(${(mx * 11.0).toFixed(2)}deg)`;
+      }
+
+      // 3. Tagline text below heading: mid-layer depth
+      if (taglineRef.current) {
+        taglineRef.current.style.transform = `translate3d(${(mx * 16.0).toFixed(1)}px, ${(-my * 10.0).toFixed(1)}px, 25px) rotateX(${(-my * 4.0).toFixed(2)}deg) rotateY(${(mx * 5.0).toFixed(2)}deg)`;
+      }
+
+      // 4. Description bio paragraph: smooth reading layer
+      if (descRef.current) {
+        descRef.current.style.transform = `translate3d(${(mx * 12.0).toFixed(1)}px, ${(-my * 7.5).toFixed(1)}px, 15px)`;
+      }
+
+      // 5. Skill pills below it: highest spatial depth floating chips
+      if (skillsRef.current) {
+        skillsRef.current.style.transform = `translate3d(${(mx * 28.0).toFixed(1)}px, ${(-my * 18.0).toFixed(1)}px, 60px) rotateX(${(-my * 7.0).toFixed(2)}deg) rotateY(${(mx * 9.0).toFixed(2)}deg)`;
+      }
+
+      // 6. Header ("The Team"): ambient top parallax
       if (headerRef.current) {
-        headerRef.current.style.transform = `translateY(${cY * 0.5}px) translate3d(${(textTransX * 0.4).toFixed(1)}px, ${(textTransY * 0.4).toFixed(1)}px, 0px)`;
+        headerRef.current.style.transform = `translateY(${cY * 0.5}px) translate3d(${(mx * 6.0).toFixed(1)}px, ${(-my * 4.0).toFixed(1)}px, 0px)`;
       }
 
       animId = requestAnimationFrame(animateMouse);
@@ -184,6 +211,8 @@ export default function TeamSection() {
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
+          if (detailsRef.current) detailsRef.current.style.opacity = "1";
+          if (headerRef.current) headerRef.current.style.opacity = "1";
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
@@ -244,21 +273,16 @@ export default function TeamSection() {
 
           if (p < ENTER_PORTION) {
             const enterProgress = p / ENTER_PORTION;
-            // Particles surge and converge from the left side of the screen as you scroll into the section
-            scatterProgress = Math.pow(1.0 - enterProgress, 2.2);
-            opacity = 0.95;
+            // Smooth, subtle organic dispersion and fade out on scroll up
+            scatterProgress = (1.0 - enterProgress) * 0.35;
+            opacity = 0.95 * Math.pow(enterProgress, 0.7);
             contentOpacity = enterProgress;
             contentY = (1.0 - enterProgress) * 25;
-          } else if (p > 1.0 - EXIT_PORTION) {
-            const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
-            if (idx === 0) {
-              scatterProgress = Math.pow(exitProgress, 1.8);
-            } else {
-              scatterProgress = 0.0;
-            }
+          } else {
+            scatterProgress = 0.0;
             opacity = 0.95;
-            contentOpacity = 1.0 - exitProgress;
-            contentY = -exitProgress * 20;
+            contentOpacity = 1.0;
+            contentY = 0;
           }
 
           contentYRef.current = contentY;
@@ -399,8 +423,9 @@ export default function TeamSection() {
             opacity: 0,
           }}
         >
-          {/* Role Tag */}
+          {/* Role Tag (Text above heading) */}
           <span
+            ref={roleRef}
             style={{
               fontSize: "0.8rem",
               fontWeight: 500,
@@ -408,13 +433,16 @@ export default function TeamSection() {
               letterSpacing: "0.08em",
               textTransform: "uppercase",
               marginBottom: "0.2rem",
+              willChange: "transform",
+              transformStyle: "preserve-3d",
             }}
           >
             {activeMember.role}
           </span>
 
-          {/* Name */}
+          {/* Najm Heading */}
           <h2
+            ref={nameRef}
             style={{
               fontSize: "clamp(1.6rem, 6vw, 4.5rem)",
               fontWeight: 700,
@@ -422,6 +450,8 @@ export default function TeamSection() {
               margin: "0 0 0.4rem 0",
               color: "#ffffff",
               lineHeight: 1.05,
+              willChange: "transform",
+              transformStyle: "preserve-3d",
             }}
           >
             {activeMember.name}
@@ -429,11 +459,14 @@ export default function TeamSection() {
 
           {/* Tagline */}
           <span
+            ref={taglineRef}
             style={{
               fontSize: "0.95rem",
               fontWeight: 400,
               color: "rgba(255, 255, 255, 0.7)",
               marginBottom: "1rem",
+              willChange: "transform",
+              transformStyle: "preserve-3d",
             }}
           >
             {activeMember.tagline}
@@ -441,24 +474,30 @@ export default function TeamSection() {
 
           {/* Bio Description */}
           <p
+            ref={descRef}
             style={{
               fontSize: "1.05rem",
               color: "rgba(255, 255, 255, 0.55)",
               lineHeight: "1.7",
               margin: "0 0 1.5rem 0",
               fontWeight: 400,
+              willChange: "transform",
+              transformStyle: "preserve-3d",
             }}
           >
             {activeMember.description}
           </p>
 
-          {/* Skill Bubbles */}
+          {/* Skill Bubbles (Pills below it) */}
           <div
+            ref={skillsRef}
             style={{
               display: "flex",
               alignItems: "center",
               gap: "0.5rem",
               flexWrap: "wrap",
+              willChange: "transform",
+              transformStyle: "preserve-3d",
             }}
           >
             {activeMember.skills.map((skill, index) => (
