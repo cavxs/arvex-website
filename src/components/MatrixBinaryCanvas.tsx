@@ -1218,13 +1218,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             mouseRef.current.clockTrailLength,
           );
 
-          const dx = Math.max(0, Math.abs(cell.x - centerX) - halfTextW * 0.95);
-          const dy = Math.max(0, Math.abs(cell.y - centerY) - halfTextH * 1.2);
-          const distToText = Math.hypot(dx, dy);
-          const falloff = Math.max(0.18, 1.0 - distToText / maxTextDist);
-
-          let baseAlpha =
-            Math.min(0.48, (progress - cell.threshold) * 3.0) * falloff;
+          let baseAlpha = 0;
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;
@@ -1266,11 +1260,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
           if (hudState.isHUD && stageFade > 0.02) {
             baseAlpha = Math.min(
               0.95,
-              baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade,
+              (hudState.isAccent ? 0.75 : 0.45) * stageFade * progress,
             );
             cell.timer += 2;
           } else if (density > 0.01) {
-            baseAlpha = Math.min(0.9, baseAlpha + density * 0.6);
+            baseAlpha = Math.min(0.9, density * 0.75 * progress);
             cell.timer += 2;
           } else {
             cell.timer++;
