@@ -1351,6 +1351,38 @@ const PhoneHTML = () => {
   >("home");
   const [currentWallpaper, setCurrentWallpaper] =
     useState<string>("/phone-bg.png");
+  const [guideStep, setGuideStep] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleGuideStep = (e: Event) => {
+      const mode = (e as CustomEvent).detail;
+      setGuideStep(mode || null);
+    };
+    window.addEventListener("arvex-guide-step-change", handleGuideStep);
+    return () => {
+      window.removeEventListener("arvex-guide-step-change", handleGuideStep);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Clear any existing tutorial pulse targets
+    const prevTargets = document.querySelectorAll(".tutorial-pulse-target");
+    prevTargets.forEach((el) => el.classList.remove("tutorial-pulse-target"));
+
+    if (!guideStep) return;
+
+    let targetId = "dock-music-btn";
+    if (guideStep === "press-play") targetId = "music-play-btn";
+    else if (guideStep === "go-back") targetId = "music-back-btn";
+    else if (guideStep === "open-camera") targetId = "home-camera-btn";
+    else if (guideStep === "set-wallpaper") targetId = "camera-set-wallpaper-btn";
+    else if (guideStep === "send-message") targetId = "dock-messages-btn";
+
+    const targetEl = document.getElementById(targetId);
+    if (targetEl) {
+      targetEl.classList.add("tutorial-pulse-target");
+    }
+  }, [guideStep]);
 
   useEffect(() => {
     const handleSetWallpaper = (e: Event) => {
@@ -1641,7 +1673,7 @@ const PhoneHTML = () => {
           : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
-        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.48 : 1.0;
+        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.58 : 1.0;
         const baseScale =
           (0.65 + 0.35 * smoothedEntry) *
           (1.0 + 0.03 * hoverProximity) *
@@ -1795,6 +1827,111 @@ const PhoneHTML = () => {
         willChange: "transform",
       }}
     >
+      {/* Ultra-Shiny Onboarding Callout Badge Floating Directly Above Mobile Phone */}
+      {guideStep && (
+        <div
+          style={{
+            position: "absolute",
+            top: "-64px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 99999,
+            background:
+              "linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(9, 9, 14, 0.98) 100%)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+            border: "2px solid rgba(59, 130, 246, 0.9)",
+            borderRadius: "30px",
+            padding: "10px 22px",
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            boxShadow:
+              "0 12px 40px rgba(0, 0, 0, 0.9), 0 0 30px rgba(59, 130, 246, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.4)",
+            animation:
+              "phone-top-callout-shine 2s infinite alternate, phone-top-callout-bounce 1.2s ease-in-out infinite alternate",
+            pointerEvents: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {/* Live Pulse Beacon Dot */}
+          <div
+            style={{
+              width: "9px",
+              height: "9px",
+              borderRadius: "50%",
+              backgroundColor: "#22c55e",
+              boxShadow: "0 0 12px #22c55e",
+              animation: "pulse-glow 1s infinite alternate",
+            }}
+          />
+
+          {/* SVG Bell Icon */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              animation: "bell-shake 1.5s ease-in-out infinite",
+            }}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          </div>
+
+          {/* Shiny Text */}
+          <span
+            style={{
+              fontSize: "0.82rem",
+              fontWeight: 900,
+              letterSpacing: "0.14em",
+              color: "#ffffff",
+              textTransform: "uppercase",
+              fontFamily: "'Inter Custom', system-ui, sans-serif",
+              textShadow: "0 0 12px rgba(255, 255, 255, 0.8)",
+            }}
+          >
+            CHECK PHONE NOTIFICATION BELOW
+          </span>
+
+          {/* SVG Pointing Down Arrow */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              animation:
+                "arrow-down-bounce 0.8s ease-in-out infinite alternate",
+            }}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <polyline points="19 12 12 19 5 12" />
+            </svg>
+          </div>
+        </div>
+      )}
+
       <div
         style={{
           position: "absolute",
@@ -2258,6 +2395,196 @@ const PhoneHTML = () => {
                 <span>100%</span>
               </div>
             </div>
+
+            {/* Dynamic Tutorial Notification Banner */}
+            {(() => {
+              if (!guideStep) return null;
+              let info = {
+                stepLabel: "TUTORIAL",
+                title: "EXPLORE APP",
+                subtitle: "Tap highlighted icon below",
+                icon: "✨",
+                gradient: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+              };
+
+              if (guideStep === "open-music") {
+                info = {
+                  stepLabel: "STEP 1 OF 3",
+                  title: "OPEN THE MUSIC APP",
+                  subtitle: "Tap highlighted music icon below",
+                  icon: "🎵",
+                  gradient: "linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)",
+                };
+              } else if (guideStep === "press-play") {
+                info = {
+                  stepLabel: "STEP 1 OF 3",
+                  title: "PRESS PLAY",
+                  subtitle: "Tap play button to start audio",
+                  icon: "▶",
+                  gradient: "linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)",
+                };
+              } else if (guideStep === "go-back") {
+                info = {
+                  stepLabel: "STEP 1 OF 3",
+                  title: "GO BACK TO HOME",
+                  subtitle: "Tap back arrow button above",
+                  icon: "←",
+                  gradient: "linear-gradient(135deg, #64748b 0%, #334155 100%)",
+                };
+              } else if (guideStep === "open-camera") {
+                info = {
+                  stepLabel: "STEP 2 OF 3",
+                  title: "OPEN THE CAMERA APP",
+                  subtitle: "Tap highlighted camera app icon",
+                  icon: "📷",
+                  gradient: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                };
+              } else if (guideStep === "set-wallpaper") {
+                info = {
+                  stepLabel: "STEP 2 OF 3",
+                  title: "SET AS WALLPAPER",
+                  subtitle: "Tap button to set photo as background",
+                  icon: "🖼",
+                  gradient: "linear-gradient(135deg, #ec4899 0%, #be185d 100%)",
+                };
+              } else if (guideStep === "send-message") {
+                info = {
+                  stepLabel: "STEP 3 OF 3",
+                  title: "SEND US A MESSAGE",
+                  subtitle: "Tap messages icon to get in touch",
+                  icon: "💬",
+                  gradient: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+                };
+              }
+
+              return (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "44px",
+                    left: "10px",
+                    right: "10px",
+                    zIndex: 999,
+                    background: "rgba(10, 10, 18, 0.96)",
+                    backdropFilter: "blur(24px)",
+                    WebkitBackdropFilter: "blur(24px)",
+                    border: "2px solid rgba(59, 130, 246, 0.8)",
+                    borderRadius: "20px",
+                    padding: "12px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    boxShadow:
+                      "0 14px 40px rgba(0, 0, 0, 0.85), 0 0 24px rgba(59, 130, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4)",
+                    animation:
+                      "phone-notification-slide-in 0.4s ease, shiny-border-glow 2.5s infinite alternate",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "42px",
+                      height: "42px",
+                      borderRadius: "12px",
+                      background: info.gradient,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "20px",
+                      flexShrink: 0,
+                      boxShadow:
+                        "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.3)",
+                    }}
+                  >
+                    {info.icon}
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "7px",
+                          height: "7px",
+                          borderRadius: "50%",
+                          backgroundColor: "#22c55e",
+                          boxShadow: "0 0 10px #22c55e",
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontSize: "9px",
+                          fontWeight: 900,
+                          letterSpacing: "0.15em",
+                          color: "#22c55e",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {info.stepLabel}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: "13px",
+                        fontWeight: 900,
+                        color: "#ffffff",
+                        letterSpacing: "0.02em",
+                        lineHeight: 1.2,
+                        marginTop: "2px",
+                      }}
+                    >
+                      {info.title}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "10px",
+                        fontWeight: 500,
+                        color: "rgba(255, 255, 255, 0.7)",
+                        marginTop: "2px",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {info.subtitle}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      width: "28px",
+                      height: "28px",
+                      borderRadius: "50%",
+                      background: "rgba(59, 130, 246, 0.25)",
+                      border: "1px solid rgba(59, 130, 246, 0.5)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "14px",
+                      color: "#ffffff",
+                      flexShrink: 0,
+                      animation:
+                        "notification-arrow-bounce 0.8s ease-in-out infinite alternate",
+                      boxShadow: "0 0 12px rgba(59, 130, 246, 0.5)",
+                    }}
+                  >
+                    ↓
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* App Views Wrapper with Slide/Fade Transitions */}
             <div
@@ -3349,16 +3676,84 @@ const PhoneHTML = () => {
 };
 
 // 3.5 Waving Paper for website mockups
-const WavingPaper = ({ url, index }: { url: string; index: number }) => {
+const WavingPaper = ({
+  url,
+  itemId,
+  index,
+}: {
+  url: string;
+  itemId: string;
+  index: number;
+}) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  const texture = useLoader(THREE.TextureLoader, url);
+  const fallbackTexture = useLoader(THREE.TextureLoader, url);
+  const [activeTexture, setActiveTexture] =
+    useState<THREE.Texture>(fallbackTexture);
   const cardElRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isPlayingRef = useRef(false);
 
   const lastScrollY = useRef(0);
   const velocity = useRef(0);
   const darkProgressRef = useRef(0);
   const [hovered, setHovered] = useState(false);
   const mouseRef = useRef(new THREE.Vector2(0, 0));
+
+  useEffect(() => {
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    const primaryPath = isMobile
+      ? `/assets/website-videos/${itemId}-mobile.mp4`
+      : `/assets/website-videos/${itemId}.mp4`;
+
+    const video = document.createElement("video");
+    video.crossOrigin = "anonymous";
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+
+    let loaded = false;
+    const handleVideoReady = () => {
+      if (loaded) return;
+      loaded = true;
+      const vTexture = new THREE.VideoTexture(video);
+      vTexture.minFilter = THREE.LinearFilter;
+      vTexture.magFilter = THREE.LinearFilter;
+      vTexture.format = THREE.RGBAFormat;
+      vTexture.generateMipmaps = false;
+      vTexture.needsUpdate = true;
+      setActiveTexture(vTexture);
+    };
+
+    const handleError = () => {
+      if (isMobile && video.src.includes("-mobile.mp4")) {
+        video.src = `/assets/website-videos/${itemId}.mp4`;
+        video.load();
+      }
+    };
+
+    video.addEventListener("canplay", handleVideoReady);
+    video.addEventListener("loadeddata", handleVideoReady);
+    video.addEventListener("error", handleError);
+
+    video.src = primaryPath;
+    video.load();
+
+    videoRef.current = video;
+
+    return () => {
+      video.removeEventListener("canplay", handleVideoReady);
+      video.removeEventListener("loadeddata", handleVideoReady);
+      video.removeEventListener("error", handleError);
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      videoRef.current = null;
+      isPlayingRef.current = false;
+    };
+  }, [itemId]);
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
@@ -3439,6 +3834,7 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 
     // Update shader uniforms
     const mat = meshRef.current.material as THREE.ShaderMaterial;
+    if (activeTexture) mat.uniforms.uTexture.value = activeTexture;
     mat.uniforms.uTime.value = state.clock.getElapsedTime();
     mat.uniforms.uVelocity.value = velocity.current;
     mat.uniforms.uWidth.value = finalWidth;
@@ -3518,8 +3914,28 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 
     const darkProgress = darkProgressRef.current;
     const fadeOutFactor = Math.max(0.0, 1.0 - darkProgress * 3.0); // Fades out completely by darkProgress = 0.33
-    mat.uniforms.uOpacity.value =
-      worksAlpha * horizontalVisibility * fadeOutFactor;
+    const currentOpacity = worksAlpha * horizontalVisibility * fadeOutFactor;
+    mat.uniforms.uOpacity.value = currentOpacity;
+
+    // Smart Video Playback Controller: Play video ONLY when card is actively visible on screen
+    if (videoRef.current) {
+      const isCardVisible =
+        currentOpacity > 0.05 &&
+        rightEdge > -50 &&
+        leftEdge < windowWidth + 50;
+
+      if (isCardVisible) {
+        if (!isPlayingRef.current) {
+          isPlayingRef.current = true;
+          videoRef.current.play().catch(() => {});
+        }
+      } else {
+        if (isPlayingRef.current) {
+          isPlayingRef.current = false;
+          videoRef.current.pause();
+        }
+      }
+    }
   });
 
   return (
@@ -3707,7 +4123,7 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
         `}
         uniforms={useMemo(
           () => ({
-            uTexture: { value: texture },
+            uTexture: { value: activeTexture },
             uTime: { value: 0 },
             uVelocity: { value: 0 },
             uOpacity: { value: 0.0 },
@@ -3717,7 +4133,7 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
             uIndex: { value: index },
             uMouse: { value: new THREE.Vector2(0, 0) },
           }),
-          [texture, index],
+          [activeTexture, index],
         )}
         transparent
         depthWrite={false}
@@ -3919,6 +4335,7 @@ export default function Canvas3D({
           {SITE_CONFIG.works.items.map((item, idx) => (
             <WavingPaper
               key={item.id}
+              itemId={item.id}
               url={`/assets/website-pics/${item.id}.png`}
               index={idx}
             />

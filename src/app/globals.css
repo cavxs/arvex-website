@@ -170,14 +170,14 @@ p {
     align-items: center !important;
     justify-content: flex-start !important;
     gap: 1rem !important;
-    padding-top: calc(7vh + env(safe-area-inset-top, 0px)) !important;
+    padding-top: calc(8vh + env(safe-area-inset-top, 0px)) !important;
     padding-bottom: calc(2vh + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   #phone-wrapper {
     width: 100% !important;
-    max-width: 70vw !important;
-    max-height: 50dvh !important;
+    max-width: 82vw !important;
+    max-height: 52dvh !important;
     aspect-ratio: 9 / 19.5 !important;
     margin-left: auto !important;
     margin-right: auto !important;
@@ -185,9 +185,9 @@ p {
 
   .bg-apps-title {
     left: 50% !important;
-    top: calc(3vh + env(safe-area-inset-top, 0px)) !important;
+    top: calc(8.5vh + env(safe-area-inset-top, 0px)) !important;
     transform: translateX(-50%) !important;
-    font-size: clamp(2.2rem, 9vw, 3.8rem) !important;
+    font-size: clamp(2.4rem, 9.5vw, 4rem) !important;
     justify-content: center !important;
     width: 100% !important;
     text-align: center !important;
@@ -195,50 +195,76 @@ p {
     mask-image: none !important;
   }
 
+  .apps-text-wrapper {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: calc(2vh + env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    width: 90vw !important;
+    max-width: 440px !important;
+    z-index: 30 !important;
+    pointer-events: auto !important;
+  }
+
   .apps-text-container {
     right: auto !important;
-    left: 50% !important;
+    left: auto !important;
     top: auto !important;
-    bottom: calc(1.5vh + env(safe-area-inset-bottom, 0px)) !important;
-    transform: translateX(-50%) !important;
-    max-width: 92vw !important;
-    width: 92vw !important;
-    max-height: 48dvh !important;
-    text-align: center !important;
+    bottom: auto !important;
+    transform: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    text-align: left !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 0.2rem !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 0.35rem !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container h2 {
-    font-size: clamp(0.95rem, 3.8vw, 1.4rem) !important;
+    font-size: clamp(1.2rem, 4.5vw, 1.6rem) !important;
     margin-bottom: 0.35rem !important;
-    text-align: center !important;
+    text-align: left !important;
+    color: #ffffff !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container p {
-    font-size: 0.75rem !important;
-    line-height: 1.35 !important;
-    margin-bottom: 0.5rem !important;
-    text-align: center !important;
+    font-size: 0.76rem !important;
+    line-height: 1.4 !important;
+    margin-bottom: 0.6rem !important;
+    text-align: left !important;
+    color: #94a3b8 !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container span {
-    text-align: center !important;
+    text-align: left !important;
   }
 
   .apps-text-container .app-card {
-    padding-left: 0.75rem !important;
+    padding-left: 0.85rem !important;
+    text-align: left !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
+  }
+
+  .apps-text-container .app-card-title {
+    font-size: 0.8rem !important;
+    color: #ffffff !important;
+  }
+
+  .apps-text-container .app-card-desc {
+    font-size: 0.7rem !important;
+    color: #64748b !important;
   }
 }
 
@@ -426,4 +452,100 @@ p {
   100% {
     box-shadow: 0 0 35px rgba(245, 158, 11, 0.8);
   }
+}
+
+/* Tutorial Target Beacon Pulse Effect */
+@keyframes tutorial-target-beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.85), 0 0 20px rgba(59, 130, 246, 0.6);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(59, 130, 246, 0), 0 0 30px rgba(59, 130, 246, 0.9);
+    transform: scale(1.08);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0), 0 0 20px rgba(59, 130, 246, 0.6);
+    transform: scale(1);
+  }
+}
+
+.tutorial-pulse-target {
+  animation: tutorial-target-beacon 1.4s ease-in-out infinite alternate !important;
+  outline: 2px solid rgba(59, 130, 246, 0.85) !important;
+  outline-offset: 2px !important;
+  border-radius: 14px !important;
+  z-index: 50 !important;
+}
+
+@keyframes phone-notification-slide-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes notification-arrow-bounce {
+  0% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes shiny-border-glow {
+  0% {
+    border-color: rgba(59, 130, 246, 0.7);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85), 0 0 18px rgba(59, 130, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+  50% {
+    border-color: rgba(236, 72, 153, 0.9);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85), 0 0 28px rgba(236, 72, 153, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  }
+  100% {
+    border-color: rgba(59, 130, 246, 0.7);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85), 0 0 18px rgba(59, 130, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  }
+}
+
+@keyframes phone-top-callout-shine {
+  0% {
+    border-color: rgba(59, 130, 246, 0.9);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(59, 130, 246, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    border-color: rgba(236, 72, 153, 0.95);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.9), 0 0 35px rgba(236, 72, 153, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+  }
+  100% {
+    border-color: rgba(59, 130, 246, 0.9);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(59, 130, 246, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+  }
+}
+
+@keyframes phone-top-callout-bounce {
+  0% {
+    transform: translateX(-50%) translateY(0px);
+  }
+  100% {
+    transform: translateX(-50%) translateY(-6px);
+  }
+}
+
+@keyframes bell-shake {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-15deg); }
+  40% { transform: rotate(15deg); }
+  60% { transform: rotate(-10deg); }
+  80% { transform: rotate(10deg); }
+}
+
+@keyframes arrow-down-bounce {
+  0% { transform: translateY(-2px); }
+  100% { transform: translateY(4px); }
 }
