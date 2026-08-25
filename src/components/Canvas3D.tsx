@@ -1341,8 +1341,6 @@ const SceneController = () => {
 };
 
 const PhoneHTML = () => {
-  if (isMobilePhone()) return null;
-
   const wrapperRef = useRef<HTMLDivElement>(null);
   const subpixelRef = useRef<HTMLDivElement>(null);
   const binaryOverlayRef = useRef<HTMLDivElement>(null);
