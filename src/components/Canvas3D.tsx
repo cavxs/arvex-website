@@ -3737,8 +3737,6 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 export default function Canvas3D({
   loading = false,
   bgAppsRef,
-  bgWebsiteRef,
-  textRef,
   logoPosition = SITE_CONFIG.three.position,
   logoScale = SITE_CONFIG.three.scaleMultiplier,
   logoDensitySpacing = SITE_CONFIG.three.densitySpacing,
@@ -3754,8 +3752,6 @@ export default function Canvas3D({
 }: {
   loading?: boolean;
   bgAppsRef?: React.RefObject<HTMLDivElement | null>;
-  bgWebsiteRef?: React.RefObject<HTMLDivElement | null>;
-  textRef?: React.RefObject<HTMLElement | null>;
   logoPosition?: [number, number, number];
   logoScale?: number;
   logoDensitySpacing?: number;
@@ -3808,33 +3804,6 @@ export default function Canvas3D({
           pointerEvents: "none",
         }}
       >
-        {/* WEBSITE Watermark */}
-        <div
-          ref={bgWebsiteRef}
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "22%",
-            transform: "translate(-50%, -50%)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "clamp(5.6rem, 22vw, 15.2rem)",
-            fontWeight: 800,
-            letterSpacing: "-0.03em",
-            color: "#0a0a0c",
-            opacity: 0,
-            pointerEvents: "none",
-            zIndex: 0,
-            textTransform: "uppercase",
-            whiteSpace: "nowrap",
-            lineHeight: 1,
-            WebkitFontSmoothing: "antialiased",
-          }}
-        >
-          <span ref={textRef}>{SITE_CONFIG.hero.finalWord}</span>
-        </div>
-
         <div
           ref={bgAppsRef}
           className="bg-apps-title"

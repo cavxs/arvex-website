@@ -234,6 +234,34 @@ export default function Home() {
 
   return (
     <>
+      {/* WEBSITE Watermark (Dynamic Difference Blend over background & cards) */}
+      <div
+        ref={bgWebsiteRef}
+        style={{
+          position: "fixed",
+          left: "50%",
+          top: "22%",
+          transform: "translate(-50%, -50%)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: "clamp(5.6rem, 22vw, 15.2rem)",
+          fontWeight: 800,
+          letterSpacing: "-0.03em",
+          color: "#ffffff",
+          mixBlendMode: "difference",
+          opacity: 0,
+          pointerEvents: "none",
+          zIndex: 5,
+          textTransform: "uppercase",
+          whiteSpace: "nowrap",
+          lineHeight: 1,
+          WebkitFontSmoothing: "antialiased",
+        }}
+      >
+        <span ref={textRef}>{SITE_CONFIG.hero.finalWord}</span>
+      </div>
+
       {/* Shared ALGORITHMS / ARVEX Watermark (Hidden per user request) */}
       <div
         ref={bgAlgoArvexRef}
@@ -278,12 +306,8 @@ export default function Home() {
           }}
         />
 
-        {/* 3D Canvas Background with integrated Watermarks */}
-        <Canvas3D
-          bgAppsRef={bgAppsRef}
-          bgWebsiteRef={bgWebsiteRef}
-          textRef={textRef}
-        />
+        {/* 3D Canvas Background */}
+        <Canvas3D bgAppsRef={bgAppsRef} />
 
         {/* Matrix Floating Binary Canvas Overlay */}
         <MatrixBinaryCanvas />
