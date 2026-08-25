@@ -128,7 +128,7 @@ export default function Home() {
   const bgWebsiteRef = useRef<HTMLDivElement>(null);
   const bgAppsRef = useRef<HTMLDivElement>(null);
   const bgAlgoArvexRef = useRef<HTMLHeadingElement>(null);
-  const textRef = useRef<SVGTextElement>(null);
+  const textRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -172,7 +172,7 @@ export default function Home() {
   useEffect(() => {
     const GLYPHS = "!@#$%^&*()_+{}|:<>?-=[]\\;',./ABCDEFGH0123456789";
     const scrambleText = (
-      element: SVGTextElement,
+      element: HTMLElement,
       targetText: string,
       durationMs = 500,
     ) => {
@@ -234,46 +234,6 @@ export default function Home() {
 
   return (
     <>
-      {/* WEBSITE Watermark */}
-      <div
-        ref={bgWebsiteRef}
-        style={{
-          position: "fixed",
-          left: "50%",
-          top: "22%",
-          transform: "translate(-50%, -50%) scale(5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: "clamp(2rem, 5.5vw, 3.8rem)",
-          color: "#ffffff",
-          mixBlendMode: "difference",
-          opacity: 0,
-          pointerEvents: "none",
-          zIndex: 0,
-        }}
-      >
-        <svg
-          viewBox="0 0 400 100"
-          style={{ width: "4em", height: "1em", overflow: "visible" }}
-        >
-          <text
-            ref={textRef}
-            x="50%"
-            y="50%"
-            dominantBaseline="central"
-            textAnchor="middle"
-            fill="currentColor"
-            fontWeight="800"
-            fontSize="85"
-            letterSpacing="-0.03em"
-            fontFamily="inherit"
-          >
-            {SITE_CONFIG.hero.finalWord}
-          </text>
-        </svg>
-      </div>
-
       {/* Shared ALGORITHMS / ARVEX Watermark (Hidden per user request) */}
       <div
         ref={bgAlgoArvexRef}
@@ -302,8 +262,28 @@ export default function Home() {
       <SmoothScroll>
         <Loader ready={canvasReady} onComplete={handleLoaderComplete} />
 
-        {/* 3D Canvas Background */}
-        <Canvas3D bgAppsRef={bgAppsRef} />
+        {/* Dark Slider Background */}
+        <div
+          className="dark-slider"
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            backgroundColor: "#050508",
+            zIndex: -2,
+            transform: "translateX(100vw)",
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* 3D Canvas Background with integrated Watermarks */}
+        <Canvas3D
+          bgAppsRef={bgAppsRef}
+          bgWebsiteRef={bgWebsiteRef}
+          textRef={textRef}
+        />
 
         {/* Matrix Floating Binary Canvas Overlay */}
         <MatrixBinaryCanvas />
@@ -344,22 +324,6 @@ export default function Home() {
               height: "100%",
               backgroundColor: "#ffffff",
               zIndex: 1,
-            }}
-          />
-
-          {/* Dark Slider Background */}
-          <div
-            className="dark-slider"
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              width: "100vw",
-              height: "100vh",
-              backgroundColor: "#050508",
-              zIndex: -3,
-              transform: "translateX(100vw)",
-              pointerEvents: "none",
             }}
           />
 

@@ -1296,8 +1296,8 @@ const SceneController = () => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
 
-    // Pin range matches Hero height (100vh) + Hero pinning duration (derived from config)
-    const pinRange = vh * (1.0 + SITE_CONFIG.hero.pinDurationPercent / 100);
+    // Pin range matches Hero pinning duration (derived from config)
+    const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
 
     // Panning starts past pinRange (exactly when Hero unpins and Works pins)
     const panStart = pinRange;
@@ -3500,8 +3500,8 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 
     // Opacity: hidden during the Hero section, quickly fades in as the website section begins
     const vh = windowHeight;
-    // Pin range matches Hero height (100vh) + Hero pinning duration (derived from config)
-    const pinRange = vh * (1.0 + SITE_CONFIG.hero.pinDurationPercent / 100);
+    // Pin range matches Hero pinning duration (derived from config)
+    const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
     const worksProgress = Math.min(
       1.0,
       Math.max(0.0, (scrollY - pinRange) / vh),
@@ -3737,6 +3737,8 @@ const WavingPaper = ({ url, index }: { url: string; index: number }) => {
 export default function Canvas3D({
   loading = false,
   bgAppsRef,
+  bgWebsiteRef,
+  textRef,
   logoPosition = SITE_CONFIG.three.position,
   logoScale = SITE_CONFIG.three.scaleMultiplier,
   logoDensitySpacing = SITE_CONFIG.three.densitySpacing,
@@ -3752,6 +3754,8 @@ export default function Canvas3D({
 }: {
   loading?: boolean;
   bgAppsRef?: React.RefObject<HTMLDivElement | null>;
+  bgWebsiteRef?: React.RefObject<HTMLDivElement | null>;
+  textRef?: React.RefObject<HTMLElement | null>;
   logoPosition?: [number, number, number];
   logoScale?: number;
   logoDensitySpacing?: number;
@@ -3768,20 +3772,27 @@ export default function Canvas3D({
   const [eventSource, setEventSource] = useState<HTMLElement | undefined>(
     undefined,
   );
-  const [isAppsVisible, setIsAppsVisible] = useState(true);
 
   useEffect(() => {
-    if (typeof document !== "undefined") {
-      setEventSource(document.body);
-    }
+    const el = document.getElementById("canvas-container");
+    if (el) setEventSource(el);
+  }, []);
 
+  useEffect(() => {
     const handleVisibility = (e: Event) => {
-      setIsAppsVisible((e as CustomEvent).detail);
+      const isVisible = (e as CustomEvent).detail;
+      if (bgAppsRef?.current) {
+        gsap.to(bgAppsRef.current, {
+          opacity: isVisible ? 0.85 : 0,
+          duration: 0.3,
+          ease: "power2.out",
+        });
+      }
     };
     window.addEventListener("apps-visibility", handleVisibility);
     return () =>
       window.removeEventListener("apps-visibility", handleVisibility);
-  }, []);
+  }, [bgAppsRef]);
 
   return (
     <>
@@ -3797,6 +3808,33 @@ export default function Canvas3D({
           pointerEvents: "none",
         }}
       >
+        {/* WEBSITE Watermark */}
+        <div
+          ref={bgWebsiteRef}
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: "22%",
+            transform: "translate(-50%, -50%)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "clamp(5.6rem, 22vw, 15.2rem)",
+            fontWeight: 800,
+            letterSpacing: "-0.03em",
+            color: "#0a0a0c",
+            opacity: 0,
+            pointerEvents: "none",
+            zIndex: 0,
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
+            lineHeight: 1,
+            WebkitFontSmoothing: "antialiased",
+          }}
+        >
+          <span ref={textRef}>{SITE_CONFIG.hero.finalWord}</span>
+        </div>
+
         <div
           ref={bgAppsRef}
           className="bg-apps-title"
@@ -3815,7 +3853,7 @@ export default function Canvas3D({
             WebkitMaskImage:
               "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 100%)",
             pointerEvents: "none",
-            zIndex: -4, // Behind white-bg-window
+            zIndex: 0,
             fontWeight: "800",
             letterSpacing: "normal",
             overflow: "visible",
@@ -3850,17 +3888,6 @@ export default function Canvas3D({
             </span>
           ))}
         </div>
-
-        <div
-          id="white-bg-window"
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundColor: "#ffffff",
-            zIndex: -3,
-            pointerEvents: "none",
-          }}
-        />
         <FluidSimulation
           opacity={0.85}
           dissipation={0.94}

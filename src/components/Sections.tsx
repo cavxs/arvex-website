@@ -26,8 +26,14 @@ export const Hero = ({
   const finalWordLower = SITE_CONFIG.hero.finalWord.toLowerCase();
 
   // Repeating words to create the spinning reel effect, ending with finalWord
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+  useEffect(() => {
+    setIsMobileDevice(window.innerWidth < 768);
+  }, []);
+
+  const repeatCount = isMobileDevice ? 2 : 4;
   const words: string[] = [];
-  for (let i = 0; i < 5; i++) words.push(...baseWords);
+  for (let i = 0; i < repeatCount; i++) words.push(...baseWords);
   words.push(finalWordLower);
 
   const itemH = 1.2; // em
@@ -37,6 +43,7 @@ export const Hero = ({
     if (!section) return;
 
     const ctx = gsap.context(() => {
+      const isMobile = window.innerWidth < 768;
       const total = words.length;
       const lastIdx = total - 1;
       const endY = -((total - 1) / total) * 100;
@@ -89,15 +96,20 @@ export const Hero = ({
         0,
       );
 
-      // Flash each word on/off as it flies by
+      // Smoothly cross-fade each word as it enters and leaves focus
+      const wordStep = (1 / total) * spinRatio;
+      const fadeDur = Math.max(0.005, wordStep * 0.4);
       words.forEach((_, i) => {
         const el = wordItemsRef.current[i];
         if (!el) return;
-        gsap.set(el, { opacity: i === 0 ? 1 : 0.15 });
+        gsap.set(el, { opacity: i === 0 ? 1 : 0.18 });
         const pos = (i / total) * spinRatio;
-        const next = ((i + 1) / total) * spinRatio;
-        if (i > 0) tl.to(el, { opacity: 1, duration: 0.001 }, pos);
-        if (i < total - 1) tl.to(el, { opacity: 0.15, duration: 0.001 }, next);
+        if (i > 0) {
+          tl.to(el, { opacity: 1, duration: fadeDur, ease: "power1.out" }, Math.max(0, pos - fadeDur * 0.5));
+        }
+        if (i < total - 1) {
+          tl.to(el, { opacity: 0.18, duration: fadeDur, ease: "power1.in" }, pos + fadeDur * 0.5);
+        }
       });
 
       // ── Phase 2 (spinRatio → swapTime): zoom into last word ──
@@ -110,11 +122,13 @@ export const Hero = ({
       });
 
       if (websiteEl) {
-        // Animate websiteEl directly to its final zoomed state
+        const targetScale = 4.0;
+
+        // Animate websiteEl from natural 1x size to its final zoomed state
         tl.to(
           websiteEl,
           {
-            scale: 5,
+            scale: targetScale,
             duration: zoomDuration,
             ease: "power2.in",
             x: () => {
@@ -133,7 +147,7 @@ export const Hero = ({
               const secRect = sectionRef.current.getBoundingClientRect();
               const viewH = window.innerHeight;
               const slotCenterY = rect.top + rect.height / 2 - secRect.top;
-              return viewH * 0.35 - slotCenterY;
+              return viewH * 0.22 - slotCenterY;
             },
           },
           spinRatio,
@@ -143,7 +157,7 @@ export const Hero = ({
         tl.to(
           buildDreamRef.current,
           {
-            scale: 5,
+            scale: targetScale,
             duration: zoomDuration,
             ease: "power2.in",
             x: () => {
@@ -163,7 +177,7 @@ export const Hero = ({
                 buildRect.left + buildRect.width / 2 - secRect.left;
 
               const initialDist = buildCenterX - webCenterX;
-              const targetDist = initialDist * 5;
+              const targetDist = initialDist * targetScale;
 
               const finalWebCenterX = window.innerWidth / 2;
               const finalBuildCenterX = finalWebCenterX + targetDist;
@@ -186,9 +200,9 @@ export const Hero = ({
                 buildRect.top + buildRect.height / 2 - secRect.top;
 
               const initialDistY = buildCenterY - webCenterY;
-              const targetDistY = initialDistY * 5;
+              const targetDistY = initialDistY * targetScale;
 
-              const finalWebCenterY = window.innerHeight * 0.35;
+              const finalWebCenterY = window.innerHeight * 0.22;
               const finalBuildCenterY = finalWebCenterY + targetDistY;
 
               return finalBuildCenterY - buildCenterY;
@@ -214,8 +228,8 @@ export const Hero = ({
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
-        paddingBottom: "12vh",
-        overflow: "hidden",
+        paddingBottom: isMobileDevice ? "3.5vh" : "12vh",
+        overflow: isMobileDevice ? "visible" : "hidden",
         position: "relative",
       }}
     >
@@ -280,28 +294,7 @@ export const Hero = ({
                   transformOrigin: "center center",
                 }}
               >
-                {i === words.length - 1 ? (
-                  <svg
-                    viewBox="0 0 400 100"
-                    style={{ width: "4em", height: "1em", overflow: "visible" }}
-                  >
-                    <text
-                      x="50%"
-                      y="50%"
-                      dominantBaseline="central"
-                      textAnchor="middle"
-                      fill="currentColor"
-                      fontWeight="800"
-                      fontSize="85"
-                      letterSpacing="-0.03em"
-                      fontFamily="inherit"
-                    >
-                      {w.toUpperCase()}
-                    </text>
-                  </svg>
-                ) : (
-                  w
-                )}
+                {w}
               </span>
             ))}
           </span>
@@ -434,6 +427,15 @@ export const Works = ({
     });
 
     const ctx = gsap.context(() => {
+      const isMobile = window.innerWidth < 768;
+      const cardEntranceStart = isMobile ? 0.22 : 0.0;
+      const cardEntranceDuration = isMobile ? 0.22 : 0.25;
+      const firstCardEnd = cardEntranceStart + cardEntranceDuration;
+      const descFadeStart = isMobile ? 0.24 : 0.05;
+      const descFadeDuration = isMobile ? 0.18 : 0.20;
+      const scrollDuration = 1.0 - firstCardEnd;
+      const scrambleThreshold = isMobile ? 0.18 : 0.05;
+
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
@@ -441,9 +443,21 @@ export const Works = ({
           end: `+=${SITE_CONFIG.works.scrollDurationPercent}%`,
           scrub: true,
           pin: true,
-          onUpdate: () => {
+          onUpdate: (self) => {
             const windowCenter =
               typeof window !== "undefined" ? window.innerWidth / 2 : 400;
+
+            // Before first card reaches center view, keep watermark as WEBSITE
+            if (self.progress < scrambleThreshold) {
+              if (activeCardRef.current !== -1) {
+                activeCardRef.current = -1;
+                window.dispatchEvent(
+                  new CustomEvent("active-website", { detail: null }),
+                );
+              }
+              return;
+            }
+
             let closestIdx = 0;
             let minVal = 999999;
 
@@ -484,15 +498,15 @@ export const Works = ({
         x: () => (typeof window !== "undefined" ? window.innerWidth : 1000),
       });
 
-      // 1. First card slides in from the right (0 to 0.25 of timeline)
+      // 1. First card slides in from the right
       tl.to(
         horizontalRef.current,
         {
           x: 0,
           ease: "power2.out",
-          duration: 0.25,
+          duration: cardEntranceDuration,
         },
-        0,
+        cardEntranceStart,
       );
 
       // Smooth fade-in entrance for the category & description text as the first card arrives
@@ -507,13 +521,13 @@ export const Works = ({
             opacity: 1,
             y: 0,
             ease: "power2.out",
-            duration: 0.2,
+            duration: descFadeDuration,
           },
-          0.05,
+          descFadeStart,
         );
       }
 
-      // 2. Continuous Horizontal Scroll for the rest of the cards (0.25 to 1.0 of timeline)
+      // 2. Continuous Horizontal Scroll for the rest of the cards
       tl.to(
         horizontalRef.current,
         {
@@ -522,9 +536,9 @@ export const Works = ({
             return -(horizontalRef.current.scrollWidth - window.innerWidth);
           },
           ease: "none",
-          duration: 0.75,
+          duration: scrollDuration,
         },
-        0.25,
+        firstCardEnd,
       );
 
       // 1.5 Transition to Dark Theme only when sliding out to Apps
@@ -578,31 +592,6 @@ export const Works = ({
           { yPercent: 100 },
           { yPercent: 0, ease: "power2.out", duration: 0.35, stagger: 0.05 },
           slideOutStart,
-        );
-      }
-
-      // Slide the white background (#white-bg-window) to transparent immediately as Works begins
-      // Since canvas-container is transparent, this reveals the white body background with fluid simulation on top
-      const whiteBg = document.getElementById("white-bg-window");
-      if (whiteBg) {
-        tl.to(
-          whiteBg,
-          {
-            opacity: 0,
-            ease: "power2.inOut",
-            duration: 0.25,
-          },
-          0,
-        );
-
-        // Instantly move it off-screen at the end of the fade so pointer events and Algorithms work normally
-        tl.set(
-          whiteBg,
-          {
-            x: "-100vw",
-            opacity: 1,
-          },
-          0.25,
         );
       }
 

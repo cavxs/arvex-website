@@ -34,7 +34,7 @@ export const SITE_CONFIG = {
   hero: {
     baseWords: [
       "app",
-      "technology",
+      "tech",
       "identity",
       "brand",
       "interface",
@@ -50,7 +50,7 @@ export const SITE_CONFIG = {
       "agency",
       "solution",
       "software",
-      "innovation",
+      "impact",
       "concept",
       "creation",
     ],
