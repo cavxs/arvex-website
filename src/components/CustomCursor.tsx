@@ -85,63 +85,17 @@ export default function CustomCursor() {
       if (!nextMode) {
         isOverTargetBtnRef.current = false;
       }
-      updateCursorStyle();
-
-      if (nextMode && lastMousePosRef.current.x > 0) {
-        updateArrowAngle(
-          lastMousePosRef.current.x,
-          lastMousePosRef.current.y,
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("arvex-guide-step-change", { detail: nextMode })
         );
       }
+      updateCursorStyle();
     }
   };
 
   const updateArrowAngle = (clientX: number, clientY: number) => {
-    if (!pointerOrbitRef.current) return;
-    const mode = guideModeRef.current;
-
-    let targetEl: HTMLElement | null = null;
-    let fallbackX = window.innerWidth / 2;
-    let fallbackY = window.innerHeight / 2 + 100;
-
-    if (mode === "open-music") {
-      targetEl = document.getElementById("dock-music-btn");
-      fallbackX = window.innerWidth / 2 + 40;
-      fallbackY = window.innerHeight / 2 + 220;
-    } else if (mode === "press-play") {
-      targetEl = document.getElementById("music-play-btn");
-      fallbackX = window.innerWidth / 2;
-      fallbackY = window.innerHeight / 2 + 140;
-    } else if (mode === "go-back") {
-      targetEl = document.getElementById("music-back-btn");
-      fallbackX = window.innerWidth / 2 - 90;
-      fallbackY = window.innerHeight / 2 - 200;
-    } else if (mode === "open-camera") {
-      targetEl = document.getElementById("home-camera-btn");
-      fallbackX = window.innerWidth / 2 + 40;
-      fallbackY = window.innerHeight / 2 - 100;
-    } else if (mode === "set-wallpaper") {
-      targetEl = document.getElementById("camera-set-wallpaper-btn");
-      fallbackX = window.innerWidth / 2;
-      fallbackY = window.innerHeight / 2 + 180;
-    } else if (mode === "send-message") {
-      targetEl = document.getElementById("dock-messages-btn");
-      fallbackX = window.innerWidth / 2 - 40;
-      fallbackY = window.innerHeight / 2 + 220;
-    }
-
-    let targetX = fallbackX;
-    let targetY = fallbackY;
-
-    if (targetEl) {
-      const rect = targetEl.getBoundingClientRect();
-      targetX = rect.left + rect.width / 2;
-      targetY = rect.top + rect.height / 2;
-    }
-
-    const angleRad = Math.atan2(targetY - clientY, targetX - clientX);
-    const angleDeg = (angleRad * 180) / Math.PI;
-    pointerOrbitRef.current.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+    // Legacy helper kept for API safety
   };
 
   // Strictly checks whether a hovered element is a true interactive button/link
@@ -174,71 +128,8 @@ export default function CustomCursor() {
     if (!cursor || !isLoadedRef.current) return;
 
     const textEl = textWrapperRef.current;
-    const textSpan = textContentRef.current;
     const arrowEl = pointerOrbitRef.current;
-    const arrowIndicator = pointerIndicatorRef.current;
-    const mode = guideModeRef.current;
 
-    const isHoveringTarget =
-      isClickableRef.current || (Boolean(mode) && isOverTargetBtnRef.current);
-
-    // ─── 1. INTERACTIVE GUIDE MODES ───────────────────────────────────────
-    if (mode && !isHoveringTarget) {
-      let size = 275;
-      let arrowRadius = 146;
-      let text = "OPEN THE MUSIC APP";
-
-      if (mode === "press-play") {
-        size = 210;
-        arrowRadius = 112;
-        text = "PRESS PLAY";
-      } else if (mode === "go-back") {
-        size = 180;
-        arrowRadius = 98;
-        text = "GO BACK";
-      } else if (mode === "open-camera") {
-        size = 265;
-        arrowRadius = 140;
-        text = "OPEN THE CAMERA";
-      } else if (mode === "set-wallpaper") {
-        size = 270;
-        arrowRadius = 142;
-        text = "SET AS WALLPAPER";
-      } else if (mode === "send-message") {
-        size = 275;
-        arrowRadius = 146;
-        text = "SEND US A MESSAGE";
-      }
-
-      cursor.style.width = `${size}px`;
-      cursor.style.height = `${size}px`;
-      cursor.style.backgroundColor = "#ffffff";
-      cursor.style.backdropFilter = "none";
-      (cursor.style as any).WebkitBackdropFilter = "none";
-      cursor.style.borderWidth = "0px";
-      cursor.style.borderColor = "transparent";
-      cursor.style.boxShadow = "none";
-      cursor.style.mixBlendMode = "difference";
-
-      if (textSpan) {
-        textSpan.textContent = text;
-      }
-      if (textEl) {
-        textEl.style.opacity = "1";
-        textEl.style.transform = "scale(1)";
-        textEl.style.display = "flex";
-      }
-      if (arrowIndicator) {
-        arrowIndicator.style.left = `${arrowRadius}px`;
-      }
-      if (arrowEl) {
-        arrowEl.style.opacity = "1";
-        arrowEl.style.display = "block";
-      }
-      return;
-    }
-
-    // Reset special guide styling when inactive or hovering directly over target
     if (textEl) {
       textEl.style.opacity = "0";
       textEl.style.transform = "scale(0.65)";
