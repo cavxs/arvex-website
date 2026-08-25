@@ -193,27 +193,41 @@ p {
 
   .bg-apps-title {
     left: 50% !important;
-    top: calc(8.5vh + env(safe-area-inset-top, 0px)) !important;
+    top: calc(4vh + env(safe-area-inset-top, 0px)) !important;
     transform: translateX(-50%) !important;
-    font-size: clamp(2.4rem, 9.5vw, 4rem) !important;
+    font-size: clamp(5.8rem, 24vw, 8.8rem) !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.04em !important;
+    line-height: 0.9 !important;
     justify-content: center !important;
     width: 100% !important;
     text-align: center !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
+}
 
+/* Strictly hide mobile horizontal progress bar on Desktop / PC */
+.mobile-apps-progress-container {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
   .apps-text-wrapper {
     position: fixed !important;
     left: 50% !important;
     right: auto !important;
     top: auto !important;
-    bottom: calc(2vh + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(3.5vh + env(safe-area-inset-bottom, 0px)) !important;
     transform: translateX(-50%) !important;
-    width: 90vw !important;
-    max-width: 440px !important;
+    width: 94vw !important;
+    max-width: 480px !important;
     z-index: 30 !important;
     pointer-events: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
   }
 
   .apps-text-container {
@@ -224,55 +238,78 @@ p {
     transform: none !important;
     max-width: 100% !important;
     width: 100% !important;
-    max-height: none !important;
-    text-align: left !important;
+    min-height: 165px !important;
+    text-align: center !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: flex-start !important;
-    justify-content: flex-start !important;
-    gap: 0.35rem !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
+  .app-content-block {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    width: 100% !important;
+  }
+
+  .apps-text-container [class*="subheader-"] {
+    font-size: 0.88rem !important;
+    letter-spacing: 0.16em !important;
+    color: rgba(255, 255, 255, 0.7) !important;
+    margin: 0 auto 0.25rem auto !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    display: inline-block !important;
+  }
+
   .apps-text-container h2 {
-    font-size: clamp(1.2rem, 4.5vw, 1.6rem) !important;
-    margin-bottom: 0.35rem !important;
-    text-align: left !important;
+    font-size: clamp(3.2rem, 11vw, 4.4rem) !important;
+    font-weight: 900 !important;
+    margin: 0 auto 0.35rem auto !important;
+    letter-spacing: -0.045em !important;
+    line-height: 0.98 !important;
+    text-align: center !important;
     color: #ffffff !important;
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75) !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container p {
-    font-size: 0.76rem !important;
-    line-height: 1.4 !important;
-    margin-bottom: 0.6rem !important;
-    text-align: left !important;
-    color: #94a3b8 !important;
+    font-size: clamp(1.15rem, 4vw, 1.35rem) !important;
+    line-height: 1.5 !important;
+    margin: 0 auto 0.65rem auto !important;
+    max-width: 96% !important;
+    text-align: center !important;
+    color: rgba(255, 255, 255, 0.88) !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .apps-text-container span {
-    text-align: left !important;
+    text-align: center !important;
   }
 
-  .apps-text-container .app-card {
-    padding-left: 0.85rem !important;
-    text-align: left !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
+  /* Hide the 4-card list and explore app on mobile */
+  .apps-cards-list,
+  #content-explore {
+    display: none !important;
   }
 
-  .apps-text-container .app-card-title {
-    font-size: 0.8rem !important;
-    color: #ffffff !important;
-  }
-
-  .apps-text-container .app-card-desc {
-    font-size: 0.7rem !important;
-    color: #64748b !important;
+  .mobile-apps-progress-container {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 280px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    margin: 0.6rem auto 0 auto !important;
+    padding: 0.2rem 0 !important;
   }
 }
 

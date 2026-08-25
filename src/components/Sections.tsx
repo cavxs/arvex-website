@@ -1150,8 +1150,13 @@ export const Apps = ({
     if (!section) return;
 
     const ctx = gsap.context(() => {
-      const zoomStart = SITE_CONFIG.apps.zoomStart;
-      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
+      const isMobileDevice =
+        isMobilePhone() ||
+        (typeof window !== "undefined" && window.innerWidth < 900);
+      const zoomStart = isMobileDevice ? 0.64 : SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = isMobileDevice
+        ? 0.36
+        : SITE_CONFIG.apps.zoomDuration;
 
       // Set initial states for clean page mount (all apps' texts and cards)
       const tl = gsap.timeline({
@@ -1207,14 +1212,20 @@ export const Apps = ({
               new CustomEvent("apps-progress", { detail: p }),
             );
 
-            // Update per-app vertical progress lines continuously on every scroll tick
+            // Update per-app vertical & mobile horizontal progress lines continuously on every scroll tick
             const appRanges = SITE_CONFIG.apps.appRanges;
             appRanges.forEach((app) => {
+              const rawP = (p - app.start) / (app.end - app.start);
+              const fillP = Math.max(0, Math.min(1, rawP));
               const fillEl = document.getElementById(`progress-fill-${app.id}`);
+              const mobFillEl = document.getElementById(
+                `mobile-progress-fill-${app.id}`,
+              );
               if (fillEl) {
-                const rawP = (p - app.start) / (app.end - app.start);
-                const fillP = Math.max(0, Math.min(1, rawP));
                 fillEl.style.height = `${(fillP * 100).toFixed(1)}%`;
+              }
+              if (mobFillEl) {
+                mobFillEl.style.width = `${(fillP * 100).toFixed(1)}%`;
               }
             });
 
@@ -1240,9 +1251,23 @@ export const Apps = ({
             // Smoothly fade out text and cards during the zoom phase (and restore in reverse)
             if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
             if (textRef.current) {
-              textRef.current.style.opacity = (1.0 - exitP).toFixed(3);
-              const slideY = exitP * 30;
-              textRef.current.style.transform = `translateY(${slideY.toFixed(1)}px)`;
+              if (isMobileDevice && p >= 0.64) {
+                textRef.current.style.opacity = "0";
+                textRef.current.style.pointerEvents = "none";
+                textRef.current.style.visibility = "hidden";
+              } else {
+                textRef.current.style.visibility = "visible";
+                textRef.current.style.opacity = (1.0 - exitP).toFixed(3);
+                const slideY = exitP * 30;
+                textRef.current.style.transform = `translateY(${slideY.toFixed(1)}px)`;
+                textRef.current.style.pointerEvents =
+                  exitP > 0.5 ? "none" : "auto";
+              }
+            }
+            if (textWrapperRef.current && isMobileDevice) {
+              textWrapperRef.current.style.opacity = p >= 0.64 ? "0" : "1";
+              textWrapperRef.current.style.pointerEvents =
+                p >= 0.64 ? "none" : "auto";
             }
           },
         },
@@ -1297,6 +1322,7 @@ export const Apps = ({
                   <div
                     key={appKey}
                     id={`content-${appKey}`}
+                    className="app-content-block"
                     style={{
                       position: appKey === "home" ? "relative" : "absolute",
                       top: appKey === "home" ? "auto" : 0,
@@ -1304,10 +1330,10 @@ export const Apps = ({
                       width: "100%",
                       opacity: isActive ? 1 : 0,
                       transform: isActive
-                        ? "translateY(0px)"
-                        : "translateY(10px)",
+                        ? "translateY(0px) scale(1.0)"
+                        : "translateY(12px) scale(0.98)",
                       transition:
-                        "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+                        "opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
                       pointerEvents: isActive ? "auto" : "none",
                       visibility: isActive ? "visible" : "hidden",
                     }}
@@ -1360,6 +1386,7 @@ export const Apps = ({
 
               <div
                 ref={cardsContainerRef}
+                className="apps-cards-list"
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -1443,6 +1470,46 @@ export const Apps = ({
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Mobile-Only Horizontal Segmented Progress Bar (Inside textRef so it fades & hides simultaneously) */}
+              <div className="mobile-apps-progress-container">
+                {SITE_CONFIG.apps.appRanges
+                  .filter((app) => app.id !== "explore")
+                  .map((app) => {
+                    const isActive = currentApp === app.id;
+                    return (
+                      <div
+                        key={app.id}
+                        className="mobile-apps-progress-track"
+                        style={{
+                          flex: 1,
+                          height: "3px",
+                          background: "rgba(255, 255, 255, 0.15)",
+                          borderRadius: "9999px",
+                          overflow: "hidden",
+                          position: "relative",
+                          transition: "background 0.3s ease",
+                        }}
+                      >
+                        <div
+                          id={`mobile-progress-fill-${app.id}`}
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: "0%",
+                            background: "#ffffff",
+                            borderRadius: "9999px",
+                            boxShadow: isActive
+                              ? "0 0 8px rgba(255, 255, 255, 0.9)"
+                              : "none",
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           </div>,

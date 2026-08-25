@@ -1593,9 +1593,12 @@ const PhoneHTML = () => {
       );
       const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-      // 2. Zoom Phase (Configured via SITE_CONFIG.apps)
-      const zoomStart = SITE_CONFIG.apps.zoomStart;
-      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
+      // 2. Zoom Phase (Configured via SITE_CONFIG.apps on desktop, 0.64 on mobile when 3rd app completes)
+      const isMobile =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 900 || isMobilePhone());
+      const zoomStart = isMobile ? 0.64 : SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = isMobile ? 0.36 : SITE_CONFIG.apps.zoomDuration;
       const zoomProgress =
         currentProgress > zoomStart
           ? (currentProgress - zoomStart) / zoomDuration
@@ -1715,13 +1718,13 @@ const PhoneHTML = () => {
             pushX;
 
         const targetY = isMobilePhoneView
-          ? lerp(lerp(-3, -18, smoothedEntry), 0, smoothedZoom) +
+          ? lerp(lerp(-3, -14, smoothedEntry), 0, smoothedZoom) +
             mouseParallaxY +
             pushY
           : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
-        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.58 : 1.0;
+        const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.68 : 1.0;
         const baseScale =
           (0.65 + 0.35 * smoothedEntry) *
           (1.0 + 0.03 * hoverProximity) *
@@ -1730,7 +1733,7 @@ const PhoneHTML = () => {
 
         // Rotation - On mobile, settle 100% face-on (0 deg rotation). On PC, settle at 3D isometric angle (27 deg)
         const isHome = activeApp === "home";
-        const isAppDisplayPhase = currentProgress < SITE_CONFIG.apps.zoomStart;
+        const isAppDisplayPhase = currentProgress < zoomStart;
         const targetYDest = isMobilePhoneView
           ? 0
           : isHome && isAppDisplayPhase
