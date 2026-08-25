@@ -349,10 +349,6 @@ const ParticleText = ({
     const handleInFooter = (e: Event) => {
       const detail = Boolean((e as CustomEvent).detail);
       inFooterRef.current = detail;
-      if (detail) {
-        isTeamModeRef.current = false;
-        setIsTeamMode(false);
-      }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("particles-hidden", handleParticlesHidden);
@@ -537,7 +533,7 @@ const ParticleText = ({
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
 
     // Progressive top-to-bottom breakdown when scrolling up from footer contact mode to team face:
-    if (inFooterRef.current && isTeamModeRef.current) {
+    if (inFooterRef.current && isTeamModeRef.current && footerContactActiveRef.current) {
       const fp = footerProgressRef.current;
       const u = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75));
       return {
@@ -619,7 +615,7 @@ const ParticleText = ({
 
     // Smooth lerping of team mode transforms
 
-    const finalBaseX = isMobile ? 0.0 : -1.45;
+    const finalBaseX = isMobile ? 0 : SITE_CONFIG.three.teamBaseX3D;
     const fp = footerProgressRef.current;
 
     const baseTeamY = isMobile ? 0.85 : 0;
@@ -629,12 +625,16 @@ const ParticleText = ({
         ? Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75))
         : 1.0;
 
+    // Y Position Target
     let targetY = 0;
     if (isTeamMode || inFooter) {
       if (teamYOffsetRef.current !== 0) {
         targetY = teamYOffsetRef.current;
-      } else if (inFooter && isTeamMode) {
+      } else if (inFooter && isTeamMode && footerContactActive) {
         targetY = THREE.MathUtils.lerp(baseTeamY, contactY, u);
+      } else if (inFooter && isTeamMode && !footerContactActive) {
+        const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
+        targetY = THREE.MathUtils.lerp(baseTeamY, isMobile ? -0.7 : -0.4, slideProgress);
       } else if (isMobile) {
         targetY = isTeamMode ? 0.85 : footerContactActive ? 0.15 : -0.7;
       } else {
@@ -642,24 +642,41 @@ const ParticleText = ({
       }
     }
 
+    const lerpSpeed = isMobile ? 0.35 : 0.2;
+    teamYRef.current = THREE.MathUtils.lerp(
+      teamYRef.current,
+      targetY,
+      lerpSpeed,
+    );
+
+    // X Position Target
     const targetX = inFooter
-      ? isTeamMode
+      ? isTeamMode && footerContactActive
         ? THREE.MathUtils.lerp(finalBaseX, 0, u)
-        : 0
+        : finalBaseX
       : isTeamMode
         ? finalBaseX
         : -darkProgress * 6.0;
 
-    let footerTransitionScatter = 0.0;
-    if (inFooter && isTeamMode) {
-      footerTransitionScatter = Math.sin(u * Math.PI) * 0.35;
-    }
+    teamXRef.current = THREE.MathUtils.lerp(
+      teamXRef.current,
+      targetX,
+      lerpSpeed,
+    );
 
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
-    const targetScatter =
-      isTeamMode && !inFooter
-        ? teamScatterTargetRef.current
-        : footerTransitionScatter;
+    
+    // Particle scattering logic
+    let targetScatter = 0.0;
+    if (isTeamMode) {
+      targetScatter = teamScatterTargetRef.current;
+      
+      // If entering footer but not in contact form mode, scatter the face into a stardust cloud!
+      if (inFooter && !footerContactActive) {
+        const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
+        targetScatter = Math.max(targetScatter, slideProgress);
+      }
+    }
     const targetFooterColor = inFooter ? 1.0 : 0.0;
 
     // Only in contact mode upward transition: use moderate damping (12.0) to prevent spring bounce
@@ -703,17 +720,6 @@ const ParticleText = ({
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
 
-    const lerpSpeed = isMobile ? 0.35 : 0.2;
-    teamYRef.current = THREE.MathUtils.lerp(
-      teamYRef.current,
-      targetY,
-      lerpSpeed,
-    );
-    teamXRef.current = THREE.MathUtils.lerp(
-      teamXRef.current,
-      targetX,
-      lerpSpeed,
-    );
     teamOpacityRef.current = THREE.MathUtils.lerp(
       teamOpacityRef.current,
       targetOpacity,
@@ -879,10 +885,24 @@ const ParticleText = ({
   });
 
   const getActiveShape = useCallback(() => {
-    if (inFooterRef.current && isTeamModeRef.current) {
-      // Handled progressively by getSegment (top-to-bottom breakdown)!
+    if (
+      inFooterRef.current &&
+      isTeamModeRef.current &&
+      footerContactActiveRef.current
+    ) {
       return undefined;
     }
+
+    if (
+      inFooterRef.current &&
+      isTeamModeRef.current &&
+      !footerContactActiveRef.current
+    ) {
+      const fp = footerProgressRef.current;
+      if (fp >= 0.75) return "idle";
+      return teamActiveShapeRef.current || "team2";
+    }
+
     if (footerContactActiveRef.current) return "arvex";
     if (inFooterRef.current) return "idle";
     if (isTeamModeRef.current) return teamActiveShapeRef.current || "team2";

@@ -1642,7 +1642,7 @@ export const Footer = () => {
               },
             }),
           );
-          if (p < 0.82) {
+          if (p <= (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25)) {
             activatedRef.current = false;
             setActivated(false);
             window.dispatchEvent(

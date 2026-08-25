@@ -220,7 +220,6 @@ export default function TeamSection() {
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
-          if (detailsRef.current) detailsRef.current.style.opacity = "1";
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
@@ -234,6 +233,9 @@ export default function TeamSection() {
           );
         },
         onLeave: () => {
+          if (detailsRef.current) {
+            detailsRef.current.style.opacity = "0";
+          }
           // Keep active: true for seamless handoff to footer
           window.dispatchEvent(
             new CustomEvent("team-particles", {
@@ -286,6 +288,13 @@ export default function TeamSection() {
             opacity = 0.95 * Math.pow(enterProgress, 0.7);
             contentOpacity = enterProgress;
             contentY = (1.0 - enterProgress) * 25;
+          } else if (p > 1.0 - EXIT_PORTION) {
+            const exitProgress = (p - (1.0 - EXIT_PORTION)) / EXIT_PORTION;
+            // Smooth fade out of text only, keep face crisp without fizzing
+            scatterProgress = 0.0;
+            opacity = 0.95;
+            contentOpacity = 1.0 - exitProgress;
+            contentY = -exitProgress * 25;
           } else {
             scatterProgress = 0.0;
             opacity = 0.95;
