@@ -85,8 +85,10 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     const velArray = dtVelocity.image.data as Float32Array;
     const randArray = dtRandoms.image.data as Float32Array;
     
+    const targetLength = targetPoints?.length || 1;
     for (let i = 0; i < posArray.length; i += 4) {
-      const pIdx = (i / 4) % (targetPoints?.length || 1);
+      const particleIdx = i / 4;
+      const pIdx = Math.min(targetLength - 1, Math.floor((particleIdx * targetLength) / totalCount));
       const pt = targetPoints ? targetPoints[pIdx] : { x: 0, y: 0, z: 0 };
       
       posArray[i + 0] = pt.x;
@@ -296,9 +298,10 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     const dtTarget = gpuCompute.createTexture();
     const data = dtTarget.image.data as Float32Array;
 
+    const targetLength = targetPoints.length;
     for (let i = 0; i < particleCount; i++) {
       const idx = i * 4;
-      const pIdx = i % targetPoints.length;
+      const pIdx = Math.min(targetLength - 1, Math.floor((i * targetLength) / particleCount));
       const pt = targetPoints[pIdx];
       data[idx + 0] = pt.x;
       data[idx + 1] = pt.y;
