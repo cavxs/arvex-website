@@ -315,8 +315,8 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
     const uvs = new Float32Array(particleCount * 2);
     
     for (let i = 0; i < particleCount; i++) {
-      const x = (i % texWidth) / texWidth;
-      const y = Math.floor(i / texWidth) / texWidth;
+      const x = ((i % texWidth) + 0.5) / texWidth;
+      const y = (Math.floor(i / texWidth) + 0.5) / texWidth;
       uvs[i * 2 + 0] = x;
       uvs[i * 2 + 1] = y;
     }

@@ -418,8 +418,14 @@ const ParticleText = ({
   }, []);
 
   useEffect(() => {
-    const generateAll = () => {
+    const generateAll = async () => {
       window.dispatchEvent(new CustomEvent("loading-progress", { detail: 20 }));
+
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_) {}
+      }
 
       setTimeout(() => {
         const allShapes = generateAndAlignShapes(
@@ -3783,10 +3789,9 @@ export default function Canvas3D({
         style={{
           position: "fixed",
           display: "block",
-          top: 0,
-          left: 0,
+          inset: 0,
           width: "100%",
-          height: "100vh",
+          height: "100%",
           zIndex: -1,
           pointerEvents: "none",
         }}
@@ -3932,10 +3937,9 @@ export default function Canvas3D({
         style={{
           position: "fixed",
           display: "block",
-          top: 0,
-          left: 0,
+          inset: 0,
           width: "100%",
-          height: "100vh",
+          height: "100%",
           zIndex: 5,
           pointerEvents: "none",
         }}

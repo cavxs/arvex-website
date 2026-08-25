@@ -35,11 +35,15 @@ export function generateTextPoints(
   const data = imgData.data;
   const pts: Point3D[] = [];
 
-  for (let y = 0; y < canvas.height; y += spacing) {
-    for (let x = 0; x < canvas.width; x += spacing) {
-      const idx = (Math.floor(y) * canvas.width + Math.floor(x)) * 4;
+  const step = Math.max(0.5, spacing);
+  for (let y = 0; y < canvas.height; y += step) {
+    for (let x = 0; x < canvas.width; x += step) {
+      const px = Math.round(x);
+      const py = Math.round(y);
+      if (px >= canvas.width || py >= canvas.height) continue;
+      const idx = (py * canvas.width + px) * 4;
       const alpha = data[idx + 3];
-      if (alpha > 128) {
+      if (alpha > 80) {
         pts.push({
           x: (x - canvas.width / 2) * scale,
           y: -(y - canvas.height / 2) * scale,

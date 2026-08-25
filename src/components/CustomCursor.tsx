@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type GuideMode =
   | "open-music"
@@ -11,6 +11,7 @@ type GuideMode =
   | null;
 
 export default function CustomCursor() {
+  const [isEnabled, setIsEnabled] = useState(false);
   const cursorRef = useRef<HTMLDivElement>(null);
   const textWrapperRef = useRef<HTMLDivElement>(null);
   const textContentRef = useRef<HTMLSpanElement>(null);
@@ -281,8 +282,37 @@ export default function CustomCursor() {
     }
   };
 
+  // Detect whether the device has a precision pointer (mouse/trackpad) and supports hover.
+  // This explicitly excludes touchscreens (mobile, iPad, tablets) while preserving
+  // custom cursor on desktop/laptop PCs regardless of their viewport size / window resizing.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const mediaQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+    const updateSupport = () => {
+      const supported = mediaQuery.matches;
+      setIsEnabled(supported);
+      if (!supported) {
+        document.documentElement.classList.remove("custom-cursor-active");
+      }
+    };
+
+    updateSupport();
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", updateSupport);
+      return () => mediaQuery.removeEventListener("change", updateSupport);
+    } else {
+      mediaQuery.addListener(updateSupport);
+      return () => mediaQuery.removeListener(updateSupport);
+    }
+  }, []);
+
   // Listen to Timeline, App, Camera & Music states
   useEffect(() => {
+    if (!isEnabled) return;
+
     const handleAppsProgress = (e: Event) => {
       appsProgressRef.current = (e as CustomEvent).detail;
       checkGuideState();
@@ -363,9 +393,10 @@ export default function CustomCursor() {
       );
       window.removeEventListener("matrix-mode", handleMatrixMode);
     };
-  }, []);
+  }, [isEnabled]);
 
   useEffect(() => {
+    if (!isEnabled) return;
     const cursor = cursorRef.current;
     const canvas = canvasRef.current;
     if (!cursor || !canvas) return;
@@ -573,6 +604,7 @@ export default function CustomCursor() {
     document.addEventListener("mouseenter", onMouseEnter);
 
     return () => {
+      document.documentElement.classList.remove("custom-cursor-active");
       window.removeEventListener("resize", resizeCanvas);
       window.removeEventListener("loader-exit-start", handleLoaderExitStart);
       window.removeEventListener("loader-complete", handleLoaderExitStart);
@@ -582,7 +614,9 @@ export default function CustomCursor() {
       document.removeEventListener("mouseenter", onMouseEnter);
       cancelAnimationFrame(animationFrameId);
     };
-  }, []);
+  }, [isEnabled]);
+
+  if (!isEnabled) return null;
 
   return (
     <>

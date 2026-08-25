@@ -6,6 +6,12 @@ import ScrollTrigger from 'gsap/dist/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Tell ScrollTrigger to ignore mobile address bar / viewport resize events
+// so pinned sections and 3D scenes don't jump when the address bar collapses
+ScrollTrigger.config({
+  ignoreMobileResize: true,
+});
+
 export default function SmoothScroll({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const lenis = new Lenis({
@@ -14,12 +20,15 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      touchMultiplier: 2,
+      touchMultiplier: 1,
     });
 
     if (typeof window !== 'undefined') {
       (window as any).lenis = lenis;
     }
+
+    // Keep GSAP ScrollTrigger in sync with Lenis
+    lenis.on('scroll', ScrollTrigger.update);
 
     const tick = (time: number) => {
       lenis.raf(time * 1000);
@@ -33,6 +42,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
       if (typeof window !== 'undefined' && (window as any).lenis === lenis) {
         delete (window as any).lenis;
       }
+      lenis.off('scroll', ScrollTrigger.update);
       lenis.destroy();
       gsap.ticker.remove(tick);
     };
