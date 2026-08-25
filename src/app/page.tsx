@@ -224,8 +224,16 @@ export default function Home() {
       }
     };
     window.addEventListener("active-website", handleActiveWebsite);
+
+    const handleLoaderSort = () => {
+      ScrollTrigger.sort();
+      ScrollTrigger.refresh();
+    };
+    window.addEventListener("loader-complete", handleLoaderSort);
+
     return () => {
       window.removeEventListener("active-website", handleActiveWebsite);
+      window.removeEventListener("loader-complete", handleLoaderSort);
       if (cancelPrevScramble.current) {
         cancelPrevScramble.current();
       }

@@ -349,6 +349,10 @@ const ParticleText = ({
     const handleInFooter = (e: Event) => {
       const detail = Boolean((e as CustomEvent).detail);
       inFooterRef.current = detail;
+      if (detail) {
+        isTeamModeRef.current = false;
+        setIsTeamMode(false);
+      }
     };
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("particles-hidden", handleParticlesHidden);
@@ -533,7 +537,7 @@ const ParticleText = ({
     const pinRange = vh * (SITE_CONFIG.hero.pinDurationPercent / 100);
 
     // Progressive top-to-bottom breakdown when scrolling up from footer contact mode to team face:
-    if (inFooterRef.current && isTeamModeRef.current && footerContactActiveRef.current) {
+    if (inFooterRef.current && isTeamModeRef.current) {
       const fp = footerProgressRef.current;
       const u = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75));
       return {
@@ -615,7 +619,7 @@ const ParticleText = ({
 
     // Smooth lerping of team mode transforms
 
-    const finalBaseX = isMobile ? 0 : SITE_CONFIG.three.teamBaseX3D;
+    const finalBaseX = isMobile ? 0.0 : -1.45;
     const fp = footerProgressRef.current;
 
     const baseTeamY = isMobile ? 0.85 : 0;
@@ -625,7 +629,6 @@ const ParticleText = ({
         ? Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.75))
         : 1.0;
 
-    // Y Position Target
     let targetY = 0;
     if (isTeamMode || inFooter) {
       if (teamYOffsetRef.current !== 0) {
@@ -642,27 +645,15 @@ const ParticleText = ({
       }
     }
 
-    const lerpSpeed = isMobile ? 0.35 : 0.2;
-    teamYRef.current = THREE.MathUtils.lerp(
-      teamYRef.current,
-      targetY,
-      lerpSpeed,
-    );
-
-    // X Position Target
     const targetX = inFooter
-      ? isTeamMode && footerContactActive
-        ? THREE.MathUtils.lerp(finalBaseX, 0, u)
+      ? footerContactActive
+        ? isTeamMode
+          ? THREE.MathUtils.lerp(finalBaseX, 0, u)
+          : 0
         : finalBaseX
       : isTeamMode
         ? finalBaseX
         : -darkProgress * 6.0;
-
-    teamXRef.current = THREE.MathUtils.lerp(
-      teamXRef.current,
-      targetX,
-      lerpSpeed,
-    );
 
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
     
@@ -670,23 +661,12 @@ const ParticleText = ({
     let targetScatter = 0.0;
     if (isTeamMode) {
       targetScatter = teamScatterTargetRef.current;
-      
-      // If entering footer but not in contact form mode, scatter the face into a stardust cloud!
       if (inFooter && !footerContactActive) {
         const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
         targetScatter = Math.max(targetScatter, slideProgress);
       }
     }
-    let targetFooterColor = 0.0;
-    if (inFooter) {
-      if (footerContactActive) {
-        targetFooterColor = 1.0;
-      } else {
-        // Smoothly transition from white to black as particles descend across the dark/light boundary (fp: 0.35 to 0.70)
-        const colorProgress = Math.min(1.0, Math.max(0.0, (fp - 0.35) / 0.35));
-        targetFooterColor = colorProgress;
-      }
-    }
+    const targetFooterColor = inFooter ? 1.0 : 0.0;
 
     // Only in contact mode upward transition: use moderate damping (12.0) to prevent spring bounce
     // Everywhere else: use standard responsive damping (8.5) to keep all original effects punchy
@@ -729,6 +709,17 @@ const ParticleText = ({
     const tmx = teamMouseXRef.current;
     const tmy = teamMouseYRef.current;
 
+    const lerpSpeed = isMobile ? 0.35 : 0.2;
+    teamYRef.current = THREE.MathUtils.lerp(
+      teamYRef.current,
+      targetY,
+      lerpSpeed,
+    );
+    teamXRef.current = THREE.MathUtils.lerp(
+      teamXRef.current,
+      targetX,
+      lerpSpeed,
+    );
     teamOpacityRef.current = THREE.MathUtils.lerp(
       teamOpacityRef.current,
       targetOpacity,
@@ -777,9 +768,21 @@ const ParticleText = ({
 
           if (material.uniforms) {
             if (material.uniforms.u_color) {
-              material.uniforms.u_color.value.r = 1.0;
-              material.uniforms.u_color.value.g = 1.0;
-              material.uniforms.u_color.value.b = 1.0;
+              material.uniforms.u_color.value.r = THREE.MathUtils.lerp(
+                1.0,
+                0.04,
+                fc,
+              );
+              material.uniforms.u_color.value.g = THREE.MathUtils.lerp(
+                1.0,
+                0.04,
+                fc,
+              );
+              material.uniforms.u_color.value.b = THREE.MathUtils.lerp(
+                1.0,
+                0.05,
+                fc,
+              );
             }
             if (material.uniforms.u_opacity) {
               material.uniforms.u_opacity.value = teamOpacityRef.current;

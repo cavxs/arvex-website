@@ -326,8 +326,8 @@ void main() {
     // In dark section = WHITE (#ffffff), In light section = BLACK (#0a0a0c)
     vec3 dynamicColor = mix(vec3(0.04, 0.04, 0.05), vec3(1.0, 1.0, 1.0), isDarkSection);
 
-    vColor = mix(dynamicColor, vec3(0.1), u_scatterProgress);
-    vAlpha = mix(u_opacity, 0.4 * u_opacity, u_scatterProgress);
+    vColor = dynamicColor;
+    vAlpha = u_opacity;
 }
 `;
 
