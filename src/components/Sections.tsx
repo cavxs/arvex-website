@@ -8,6 +8,7 @@ import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 import { getParallaxState } from "@/utils/parallaxInput";
 import { isMobilePhone } from "@/hooks/useIsMobilePhone";
+import { MobileArvexOS } from "./MobileArvexOS";
 gsap.registerPlugin(ScrollTrigger);
 
 export const Hero = ({
@@ -1233,7 +1234,20 @@ export const Apps = ({
         backgroundColor: "transparent",
       }}
     >
-      {mounted &&
+      {mounted && isMobilePhone() ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            zIndex: 10,
+          }}
+        >
+          <MobileArvexOS />
+        </div>
+      ) : (
+        mounted &&
         createPortal(
           <div
             ref={textWrapperRef}
@@ -1416,7 +1430,8 @@ export const Apps = ({
             </div>
           </div>,
           document.body,
-        )}
+        )
+      )}
     </div>
   );
 };
