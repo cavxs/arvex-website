@@ -677,7 +677,16 @@ const ParticleText = ({
         targetScatter = Math.max(targetScatter, slideProgress);
       }
     }
-    const targetFooterColor = inFooter ? 1.0 : 0.0;
+    let targetFooterColor = 0.0;
+    if (inFooter) {
+      if (footerContactActive) {
+        targetFooterColor = 1.0;
+      } else {
+        // Smoothly transition from white to black as particles descend across the dark/light boundary (fp: 0.35 to 0.70)
+        const colorProgress = Math.min(1.0, Math.max(0.0, (fp - 0.35) / 0.35));
+        targetFooterColor = colorProgress;
+      }
+    }
 
     // Only in contact mode upward transition: use moderate damping (12.0) to prevent spring bounce
     // Everywhere else: use standard responsive damping (8.5) to keep all original effects punchy

@@ -279,7 +279,7 @@ export default function TeamSection() {
           let contentY = 0;
 
           const ENTER_PORTION = 0.12;
-          const EXIT_PORTION = 0.12;
+          const EXIT_PORTION = 0.04;
 
           if (p < ENTER_PORTION) {
             const enterProgress = p / ENTER_PORTION;
