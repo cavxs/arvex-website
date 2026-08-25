@@ -12,85 +12,6 @@ import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 
-const ScrollIndicator = () => {
-  const [progress, setProgress] = useState(0);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollY = window.scrollY;
-      const maxScroll =
-        document.documentElement.scrollHeight - window.innerHeight;
-      if (maxScroll > 0) {
-        setProgress(scrollY / maxScroll);
-      }
-    };
-    const handleLoaderComplete = () => {
-      setVisible(true);
-    };
-    window.addEventListener("scroll", handleScroll);
-    window.addEventListener("loader-complete", handleLoaderComplete);
-    handleScroll();
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("loader-complete", handleLoaderComplete);
-    };
-  }, []);
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        right: "3vw",
-        top: "50%",
-        transform: "translateY(-50%)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        zIndex: 20,
-        pointerEvents: "none",
-        opacity: visible ? 1 : 0,
-        transition: "opacity 0.6s ease",
-      }}
-    >
-      <div
-        style={{
-          fontSize: "0.6rem",
-          fontWeight: 700,
-          letterSpacing: "0.2em",
-          color: progress > 0.01 ? "transparent" : "var(--nav-color)",
-          transition: "color 0.3s ease",
-          transform: "rotate(90deg)",
-          marginBottom: "2rem",
-          whiteSpace: "nowrap",
-        }}
-      >
-        SCROLL
-      </div>
-      <div
-        style={{
-          height: "15vh",
-          width: "2px",
-          backgroundColor: "var(--scroll-indicator-bg)",
-          overflow: "hidden",
-          transition: "background-color 0.3s ease",
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            backgroundColor: "var(--scroll-indicator-fill)",
-            transformOrigin: "top",
-            transform: `scaleY(${Math.max(0, progress)})`,
-            transition: "transform 0.1s linear, background-color 0.3s ease",
-          }}
-        />
-      </div>
-    </div>
-  );
-};
-
 const ContactButton = ({
   isOpen,
   onToggle,
@@ -387,7 +308,6 @@ export default function Home() {
         {/* Matrix Floating Binary Canvas Overlay */}
         <MatrixBinaryCanvas />
 
-        <ScrollIndicator />
         <ContactButton
           isOpen={isContactOpen}
           onToggle={() => setIsContactOpen((prev) => !prev)}
