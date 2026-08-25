@@ -601,15 +601,16 @@ const ParticleText = ({
       0.08,
     );
 
+    const isMobile =
+      typeof window !== "undefined" ? window.innerWidth < 900 : false;
+
     const [logoX, logoY, logoZ] = position;
-    const currentY = THREE.MathUtils.lerp(logoY, 0, sProgress);
+    const currentY = isMobile ? logoY : THREE.MathUtils.lerp(logoY, logoY, sProgress);
     const currentScale = logoScale * THREE.MathUtils.lerp(1.0, 0.85, sProgress);
 
     const darkProgress = darkProgressRef.current;
 
     // Smooth lerping of team mode transforms
-    const isMobile =
-      typeof window !== "undefined" ? window.innerWidth < 900 : false;
 
     const finalBaseX = isMobile ? -0.25 : -1.45;
     const fp = footerProgressRef.current;
@@ -3857,6 +3858,7 @@ export default function Canvas3D({
             inset: 0,
             backgroundColor: "#ffffff",
             zIndex: -3,
+            pointerEvents: "none",
           }}
         />
         <FluidSimulation

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // WebGL2 GLSL Shaders
 const baseVertexShader = `#version 300 es
@@ -231,8 +231,21 @@ export default function FluidSimulation({
   inkColorRGB = [0.07, 0.07, 0.09], // Very subtle dark slate/black
 }: FluidSimulationProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isEnabled, setIsEnabled] = useState(false);
 
   useEffect(() => {
+    // Only enable fluid simulation on desktop / fine pointer devices with hover capability (mouse / trackpad)
+    const mediaQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const updatePointer = () => setIsEnabled(mediaQuery.matches);
+    updatePointer();
+
+    mediaQuery.addEventListener("change", updatePointer);
+    return () => mediaQuery.removeEventListener("change", updatePointer);
+  }, []);
+
+  useEffect(() => {
+    if (!isEnabled) return;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -356,13 +369,32 @@ export default function FluidSimulation({
     let pressure: ReturnType<typeof createDoubleFBO> | null = null;
     let divergence: FBO | null = null;
 
+    let currentDisplayWidth = 0;
+    let currentDisplayHeight = 0;
+
     const resize = () => {
       const displayWidth = window.innerWidth;
       const displayHeight = window.innerHeight;
 
+      // Check if this is a genuine layout/window resize or orientation flip,
+      // rather than micro-height fluctuations from mobile Safari's address bar sliding on scroll
+      const isInitial = currentDisplayWidth === 0;
+      const widthChanged = Math.abs(displayWidth - currentDisplayWidth) > 5;
+      const heightChange = Math.abs(displayHeight - currentDisplayHeight);
+      
+      const shouldRecreateFBOs = isInitial || widthChanged || heightChange > 160;
+
       if (canvas.width !== displayWidth || canvas.height !== displayHeight) {
         canvas.width = displayWidth;
         canvas.height = displayHeight;
+      }
+
+      currentDisplayWidth = displayWidth;
+      currentDisplayHeight = displayHeight;
+
+      if (!shouldRecreateFBOs) {
+        // Retain fluid simulation buffers across mobile address bar scroll shifts
+        return;
       }
 
       // Re-create FBOs with correct aspect ratio
@@ -398,31 +430,8 @@ export default function FluidSimulation({
     }
     const splatQueue: SplatItem[] = [];
 
-    const isInPhoneSection = () => {
-      const appsEl = typeof document !== "undefined" ? document.getElementById("apps") : null;
-      if (appsEl) {
-        const rect = appsEl.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
-          return true;
-        }
-      }
-      return false;
-    };
-
-    const isInTeamSection = () => {
-      const teamEl = typeof document !== "undefined" ? document.getElementById("team") : null;
-      if (teamEl) {
-        const rect = teamEl.getBoundingClientRect();
-        if (rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25) {
-          return true;
-        }
-      }
-      return false;
-    };
-
-    let lastWheelTime = 0;
-
     const handleMouseMove = (e: MouseEvent) => {
+
       const x = e.clientX / window.innerWidth;
       const y = 1.0 - e.clientY / window.innerHeight; // Invert for WebGL coordinates
 
@@ -441,11 +450,6 @@ export default function FluidSimulation({
       // Always synchronize live mouse coordinates
       lastX = x;
       lastY = y;
-
-      // Completely disable fluid in the Phone section
-      if (isInPhoneSection()) {
-        return;
-      }
 
       const dx = p1x - p0x;
       const dy = p1y - p0y;
@@ -475,9 +479,10 @@ export default function FluidSimulation({
 
     window.addEventListener("mousemove", handleMouseMove);
 
-    // ─── SCROLL SPEED & DIRECTION FLUID EMANATION ────────────────────────────
+    // ─── SCROLL SPEED & DIRECTION FLUID EMANATION (DESKTOP) ─────────────────
     let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
     let lastScrollTime = performance.now();
+    let lastWheelTime = 0;
 
     const triggerScrollFluid = (deltaY: number, clientX?: number, clientY?: number) => {
       if (Math.abs(deltaY) < 1.0) return;
@@ -491,11 +496,6 @@ export default function FluidSimulation({
       // Do not trigger when at the top and trying to scroll up, or at the bottom and trying to scroll down
       if (scrollYPos <= 4 && deltaY < 0) return;
       if (scrollYPos >= maxScroll - 4 && deltaY > 0) return;
-
-      // Disable scroll fluid effect in Phone Section or Team Section
-      if (isInPhoneSection() || isInTeamSection()) {
-        return;
-      }
 
       activeTicks = 90; // Keep simulation active for smooth dissipation
 
@@ -545,15 +545,12 @@ export default function FluidSimulation({
     };
 
     const handleScroll = () => {
-      // Prevent duplicate triggering when wheel events already handled this gesture
       if (performance.now() - lastWheelTime < 60) return;
 
       const currentScrollY = window.scrollY;
       const now = performance.now();
       const dt = Math.max(now - lastScrollTime, 8);
       const deltaY = currentScrollY - lastScrollY;
-
-      // Calculate scroll velocity (px per frame)
       const velocity = (deltaY / dt) * 16.6;
       lastScrollY = currentScrollY;
       lastScrollTime = now;
@@ -563,86 +560,6 @@ export default function FluidSimulation({
 
     window.addEventListener("wheel", handleWheel, { passive: true });
     window.addEventListener("scroll", handleScroll, { passive: true });
-
-    // ─── MOBILE TOUCH FLUID INTERACTION ──────────────────────────────────────
-    const touchMap = new Map<number, { x: number; y: number }>();
-
-    const handleTouchStart = (e: TouchEvent) => {
-      activeTicks = 90;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const t = e.changedTouches[i];
-        const x = t.clientX / window.innerWidth;
-        const y = 1.0 - t.clientY / window.innerHeight;
-        touchMap.set(t.identifier, { x, y });
-        lastX = x;
-        lastY = y;
-
-        if (!isInPhoneSection()) {
-          const timeVal = performance.now() * 0.00035;
-          const hue = (timeVal + x * 0.35 + y * 0.35) % 1.0;
-          const rgb = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue, darkProgress);
-          const densityIntensity = 0.45;
-
-          splatQueue.push({
-            x0: x, y0: y, x1: x, y1: y,
-            dx0: (Math.random() - 0.5) * 8.0, dy0: (Math.random() - 0.5) * 8.0,
-            dx1: (Math.random() - 0.5) * 8.0, dy1: (Math.random() - 0.5) * 8.0,
-            r0: rgb[0] * densityIntensity, g0: rgb[1] * densityIntensity, b0: rgb[2] * densityIntensity,
-            r1: rgb[0] * densityIntensity, g1: rgb[1] * densityIntensity, b1: rgb[2] * densityIntensity,
-          });
-        }
-      }
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      activeTicks = 90;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const t = e.changedTouches[i];
-        const x = t.clientX / window.innerWidth;
-        const y = 1.0 - t.clientY / window.innerHeight;
-        const prev = touchMap.get(t.identifier);
-
-        lastX = x;
-        lastY = y;
-
-        if (prev) {
-          const dx = x - prev.x;
-          const dy = y - prev.y;
-
-          if (!isInPhoneSection() && (Math.abs(dx) > 0.00005 || Math.abs(dy) > 0.00005)) {
-            const timeVal = performance.now() * 0.00035;
-            const hue0 = (timeVal + prev.x * 0.35 + prev.y * 0.35) % 1.0;
-            const hue1 = (timeVal + x * 0.35 + y * 0.35) % 1.0;
-            const rgb0 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue0, darkProgress);
-            const rgb1 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue1, darkProgress);
-            const densityIntensity = 0.55;
-
-            splatQueue.push({
-              x0: prev.x, y0: prev.y, x1: x, y1: y,
-              dx0: dx * 40.0, dy0: dy * 40.0, dx1: dx * 40.0, dy1: dy * 40.0,
-              r0: rgb0[0] * densityIntensity, g0: rgb0[1] * densityIntensity, b0: rgb0[2] * densityIntensity,
-              r1: rgb1[0] * densityIntensity, g1: rgb1[1] * densityIntensity, b1: rgb1[2] * densityIntensity,
-            });
-
-            if (splatQueue.length > 50) {
-              splatQueue.shift();
-            }
-          }
-        }
-        touchMap.set(t.identifier, { x, y });
-      }
-    };
-
-    const handleTouchEnd = (e: TouchEvent) => {
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        touchMap.delete(e.changedTouches[i].identifier);
-      }
-    };
-
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: true });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
     // Listen to scroll transition progress to dark mode
     let darkProgress = 0;
@@ -712,6 +629,7 @@ export default function FluidSimulation({
           gl.bindTexture(gl.TEXTURE_2D, density!.read.texture);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color0"), splat.r0, splat.g0, splat.b0);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color1"), splat.r1, splat.g1, splat.b1);
+          gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splatRadius);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           density!.swap();
         });
@@ -819,10 +737,6 @@ export default function FluidSimulation({
       window.removeEventListener("mousemove", handleSplatActivity);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
-      window.removeEventListener("touchend", handleTouchEnd);
-      window.removeEventListener("touchcancel", handleTouchEnd);
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("matrix-mode", handleMatrixMode);
       cancelAnimationFrame(animationFrameId);
@@ -852,7 +766,9 @@ export default function FluidSimulation({
       cleanupProgram(gradSubtractProgram);
       cleanupProgram(renderProgram);
     };
-  }, [opacity, dissipation, velocityDissipation, pressureIterations, splatRadius, inkColorRGB]);
+  }, [isEnabled, opacity, dissipation, velocityDissipation, pressureIterations, splatRadius, inkColorRGB]);
+
+  if (!isEnabled) return null;
 
   return (
     <canvas
@@ -871,4 +787,3 @@ export default function FluidSimulation({
 }
 
 export { GPUFluidSimulator } from "./GPUFluidSimulator_old";
-
