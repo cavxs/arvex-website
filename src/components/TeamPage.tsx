@@ -58,7 +58,6 @@ export default function TeamSection() {
   const activeIdxRef = useRef<number>(0);
   const sectionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLDivElement>(null);
   const roleRef = useRef<HTMLSpanElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const taglineRef = useRef<HTMLSpanElement>(null);
@@ -124,7 +123,10 @@ export default function TeamSection() {
 
       // Base right panel container positioning
       if (detailsRef.current) {
-        detailsRef.current.style.transform = `translateY(calc(-50% + ${cY}px))`;
+        const isMobile = window.innerWidth < 900;
+        detailsRef.current.style.transform = isMobile
+          ? `translate(50%, ${cY}px)`
+          : `translateY(calc(-50% + ${cY}px))`;
       }
 
       // 1. Text above it (Role tag): subtle background floating layer
@@ -150,11 +152,6 @@ export default function TeamSection() {
       // 5. Skill pills below it: highest spatial depth floating chips
       if (skillsRef.current) {
         skillsRef.current.style.transform = `translate3d(${(mx * 28.0).toFixed(1)}px, ${(-my * 18.0).toFixed(1)}px, 60px) rotateX(${(-my * 7.0).toFixed(2)}deg) rotateY(${(mx * 9.0).toFixed(2)}deg)`;
-      }
-
-      // 6. Header ("The Team"): ambient top parallax
-      if (headerRef.current) {
-        headerRef.current.style.transform = `translateY(${cY * 0.5}px) translate3d(${(mx * 6.0).toFixed(1)}px, ${(-my * 4.0).toFixed(1)}px, 0px)`;
       }
 
       animId = requestAnimationFrame(animateMouse);
@@ -224,7 +221,6 @@ export default function TeamSection() {
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
           if (detailsRef.current) detailsRef.current.style.opacity = "1";
-          if (headerRef.current) headerRef.current.style.opacity = "1";
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
@@ -303,10 +299,6 @@ export default function TeamSection() {
             detailsRef.current.style.opacity = `${contentOpacity}`;
           }
 
-          if (headerRef.current) {
-            headerRef.current.style.opacity = `${contentOpacity}`;
-          }
-
           const member = TEAM_MEMBERS[idx];
           window.dispatchEvent(
             new CustomEvent("team-particles", {
@@ -354,12 +346,77 @@ export default function TeamSection() {
         @media (max-width: 900px) {
           .founders-right-panel {
             right: 50% !important;
+            left: auto !important;
             top: auto !important;
-            bottom: 2.5rem !important;
-            transform: translateX(50%) !important;
-            max-width: 90vw !important;
+            bottom: 2rem !important;
+            transform: translate(50%, 0) !important;
+            max-width: 94vw !important;
+            width: 94vw !important;
             align-items: center !important;
             text-align: center !important;
+            gap: 0.3rem !important;
+          }
+
+          .founders-role {
+            font-size: 0.82rem !important;
+            letter-spacing: 0.12em !important;
+            color: rgba(255, 255, 255, 0.75) !important;
+            background: rgba(255, 255, 255, 0.08) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            padding: 0.32rem 0.95rem !important;
+            border-radius: 9999px !important;
+            margin-bottom: 0.25rem !important;
+            display: inline-block !important;
+            font-weight: 600 !important;
+            text-transform: uppercase !important;
+          }
+
+          .founders-name {
+            font-size: clamp(3.2rem, 12vw, 4.4rem) !important;
+            font-weight: 850 !important;
+            margin: 0 0 0.15rem 0 !important;
+            letter-spacing: -0.04em !important;
+            color: #ffffff !important;
+            line-height: 1.0 !important;
+            text-shadow: 0 4px 28px rgba(0, 0, 0, 0.7) !important;
+          }
+
+          .founders-tagline {
+            font-size: 1.05rem !important;
+            color: rgba(255, 255, 255, 0.75) !important;
+            margin-bottom: 0.85rem !important;
+            font-weight: 450 !important;
+            line-height: 1.3 !important;
+          }
+
+          /* Hide long bio paragraph on mobile for high-impact clarity */
+          .founders-desc {
+            display: none !important;
+          }
+
+          .founders-skills {
+            justify-content: center !important;
+            gap: 0.45rem !important;
+            margin-top: 0.1rem !important;
+          }
+
+          .founders-skill-pill {
+            padding: 0.45rem 1.05rem !important;
+            font-size: 0.88rem !important;
+            font-weight: 500 !important;
+            border-radius: 24px !important;
+            background: rgba(255, 255, 255, 0.06) !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            color: rgba(255, 255, 255, 0.9) !important;
+          }
+
+          /* Only show the top 3 core focus skills on mobile to keep a clean 1-row layout */
+          .founders-skill-pill:nth-child(n+4) {
+            display: none !important;
+          }
+
+          #team {
+            padding: 2.2rem 1.25rem !important;
           }
         }
       `}</style>
@@ -384,33 +441,6 @@ export default function TeamSection() {
           zIndex: 20,
         }}
       >
-        {/* Clean Top Header (Initially opacity: 0 until pinned scroll enters) */}
-        <div
-          ref={headerRef}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            width: "100%",
-            maxWidth: "1200px",
-            zIndex: 10,
-            pointerEvents: "auto",
-            opacity: 0,
-          }}
-        >
-          <span
-            style={{
-              fontSize: "0.85rem",
-              fontWeight: 400,
-              letterSpacing: "0.1em",
-              color: "rgba(255, 255, 255, 0.45)",
-              textTransform: "uppercase",
-            }}
-          >
-            The Team
-          </span>
-        </div>
-
         {/* Ultra-Clean Right Panel (Initially opacity: 0 until pinned scroll enters) */}
         <div
           ref={detailsRef}
@@ -438,6 +468,7 @@ export default function TeamSection() {
           {/* Role Tag (Text above heading) */}
           <span
             ref={roleRef}
+            className="founders-role"
             style={{
               fontSize: "0.8rem",
               fontWeight: 500,
@@ -452,9 +483,10 @@ export default function TeamSection() {
             {activeMember.role}
           </span>
 
-          {/* Najm Heading */}
+          {/* Najm / Ibrahim Heading */}
           <h2
             ref={nameRef}
+            className="founders-name"
             style={{
               fontSize: "clamp(1.6rem, 6vw, 4.5rem)",
               fontWeight: 700,
@@ -472,6 +504,7 @@ export default function TeamSection() {
           {/* Tagline */}
           <span
             ref={taglineRef}
+            className="founders-tagline"
             style={{
               fontSize: "0.95rem",
               fontWeight: 400,
@@ -487,6 +520,7 @@ export default function TeamSection() {
           {/* Bio Description */}
           <p
             ref={descRef}
+            className="founders-desc"
             style={{
               fontSize: "1.05rem",
               color: "rgba(255, 255, 255, 0.55)",
@@ -503,6 +537,7 @@ export default function TeamSection() {
           {/* Skill Bubbles (Pills below it) */}
           <div
             ref={skillsRef}
+            className="founders-skills"
             style={{
               display: "flex",
               alignItems: "center",
@@ -515,6 +550,7 @@ export default function TeamSection() {
             {activeMember.skills.map((skill, index) => (
               <span
                 key={index}
+                className="founders-skill-pill"
                 style={{
                   background: "rgba(255, 255, 255, 0.05)",
                   border: "1px solid rgba(255, 255, 255, 0.14)",

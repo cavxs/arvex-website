@@ -74,8 +74,11 @@ function InteractiveSocialLink({
       180,
     );
     const centerOfMass = iconPoints.reduce(
-      (acc, p) => ({ x: acc.x + p.x / iconPoints.length, y: acc.y + p.y / iconPoints.length }),
-      { x: 0, y: 0 }
+      (acc, p) => ({
+        x: acc.x + p.x / iconPoints.length,
+        y: acc.y + p.y / iconPoints.length,
+      }),
+      { x: 0, y: 0 },
     );
     // Sort radially from center outward for explosive, symmetrical assembly
     iconPoints.sort((a, b) => {
@@ -102,9 +105,9 @@ function InteractiveSocialLink({
 
     // Idle points: Scattered across floor dust in 3D, matching ARVEX letter floor dust
     const idlePoints = iconPoints.map((p, i) => ({
-      x: p.x * 2.2 + (Math.sin(i * 1.7) * 1.5) - position[0],
-      y: -1.35 + (Math.cos(i * 2.3) * 0.15) - position[1],
-      z: (Math.sin(i * 3.1) * 0.2) - position[2],
+      x: p.x * 2.2 + Math.sin(i * 1.7) * 1.5 - position[0],
+      y: -1.35 + Math.cos(i * 2.3) * 0.15 - position[1],
+      z: Math.sin(i * 3.1) * 0.2 - position[2],
     }));
 
     const aligned = generateAndAlignShapes(
@@ -139,7 +142,10 @@ function InteractiveSocialLink({
         if (activated && fProgress > 0.05) {
           mat.color.setRGB(0.04, 0.04, 0.05); // Match the dark/black particles in footer
           // Fast, responsive fade out as soon as you scroll up from bottom:
-          const fadeOpacity = Math.min(1.0, Math.max(0.0, (fProgress - 0.82) / 0.18));
+          const fadeOpacity = Math.min(
+            1.0,
+            Math.max(0.0, (fProgress - 0.82) / 0.18),
+          );
           mat.opacity = 0.95 * fadeOpacity;
         } else {
           mat.opacity = 0.0;
@@ -216,7 +222,6 @@ const IBRAHIM_FACE_SVG = `<svg viewBox="0 0 455.12 545.89">
   <path class="cls-7" d="M257.19,224.63s24.28-28.36,53.19-1.67c0,0-10.93,7.97-24.46,4.82,0,0-12.36-4.41-18.27-3.3l-6.16.62-4.31-.47Z"/>
   <path class="cls-3" d="M211.64,223.88s-13.87-14.16-26.2-12.36c0,0-18.27.25-24.88,12.36,0,0,13.02,8.5,21.87,4.64,0,0,20.29-6.38,29.2-4.64Z"/>
   <path class="cls-3" d="M210.21,209.32c.93-1.65,1.87-3.31,2.8-4.96.56-3.65-.24-5.24-1.09-6.01-1.13-1.02-2.35-.63-4.56-1.51-2.3-.92-3.14-2.21-4.62-3.44-3.75-3.13-8.63-3.43-14.94-3.83-3.3-.21-3.92.11-7.57-.29-3.63-.4-5.24-.95-7.23-1.26-2.93-.44-7.22-.42-12.92,1.85-2.39.49-5.89,1.51-9.63,3.74-4.22,2.51-6.98,5.5-8.56,7.52-.26.79-1.48,4.69.63,8.26.69,1.17,1.55,1.98,2.26,2.53,3.36-1.68,7.69-3.45,12.91-4.66,8.95-2.08,16.67-1.62,21.76-.87,4.82-.23,10.42-.17,16.61.49,5.27.56,10.02,1.45,14.16,2.46Z"/>
-  <ellipse class="cls-6" cx="185.45" cy="220.26" rx="3.12" ry="2.37"/>
 </svg>`;
 
 const ABDULLAH_FACE_SVG = `<svg viewBox="0 0 125.09 209.94">
@@ -299,16 +304,13 @@ const ParticleText = ({
         if (detail.active) {
           const isMobile =
             typeof window !== "undefined" ? window.innerWidth < 900 : false;
-          const initialY = isMobile ? 0.75 : detail.yOffset || 0;
+          const initialY = isMobile
+            ? detail.yOffset !== undefined && detail.yOffset !== 0
+              ? detail.yOffset
+              : 0.85
+            : detail.yOffset || 0;
           if (!isTeamModeRef.current && !inFooterRef.current) {
-            teamXRef.current =
-              detail.shape === "team1"
-                ? isMobile
-                  ? -3.0
-                  : -4.5
-                : isMobile
-                  ? -0.25
-                  : -1.45;
+            teamXRef.current = isMobile ? 0.0 : -1.45;
             teamYRef.current = initialY;
           }
           if (
@@ -608,17 +610,19 @@ const ParticleText = ({
       typeof window !== "undefined" ? window.innerWidth < 900 : false;
 
     const [logoX, logoY, logoZ] = position;
-    const currentY = isMobile ? logoY : THREE.MathUtils.lerp(logoY, logoY, sProgress);
+    const currentY = isMobile
+      ? logoY
+      : THREE.MathUtils.lerp(logoY, logoY, sProgress);
     const currentScale = logoScale * THREE.MathUtils.lerp(1.0, 0.85, sProgress);
 
     const darkProgress = darkProgressRef.current;
 
     // Smooth lerping of team mode transforms
 
-    const finalBaseX = isMobile ? -0.25 : -1.45;
+    const finalBaseX = isMobile ? 0.0 : -1.45;
     const fp = footerProgressRef.current;
 
-    const baseTeamY = isMobile ? 0.75 : 0;
+    const baseTeamY = isMobile ? 0.85 : 0;
     const contactY = isMobile ? 0.15 : 0;
     const u =
       inFooter && isTeamMode
@@ -632,7 +636,7 @@ const ParticleText = ({
       } else if (inFooter && isTeamMode) {
         targetY = THREE.MathUtils.lerp(baseTeamY, contactY, u);
       } else if (isMobile) {
-        targetY = isTeamMode ? 0.75 : footerContactActive ? 0.15 : -0.7;
+        targetY = isTeamMode ? 0.85 : footerContactActive ? 0.15 : -0.7;
       } else {
         targetY = inFooter && !footerContactActive ? -0.4 : 0;
       }
@@ -657,15 +661,31 @@ const ParticleText = ({
         ? teamScatterTargetRef.current
         : footerTransitionScatter;
     const targetFooterColor = inFooter ? 1.0 : 0.0;
-    
+
     // Only in contact mode upward transition: use moderate damping (12.0) to prevent spring bounce
     // Everywhere else: use standard responsive damping (8.5) to keep all original effects punchy
     springDampingRef.current = inFooter && isTeamMode ? 12.0 : 8.5;
 
     const parallax = getParallaxState();
     const isMobileDevice = isMobilePhone();
-    const rawMx = isMobileDevice ? (parallax.isGyroActive ? parallax.x : 0) : (parallax.isGyroActive ? parallax.x : (state.pointer ? state.pointer.x : 0));
-    const rawMy = isMobileDevice ? (parallax.isGyroActive ? parallax.y : 0) : (parallax.isGyroActive ? parallax.y : (state.pointer ? state.pointer.y : 0));
+    const rawMx = isMobileDevice
+      ? parallax.isGyroActive
+        ? parallax.x
+        : 0
+      : parallax.isGyroActive
+        ? parallax.x
+        : state.pointer
+          ? state.pointer.x
+          : 0;
+    const rawMy = isMobileDevice
+      ? parallax.isGyroActive
+        ? parallax.y
+        : 0
+      : parallax.isGyroActive
+        ? parallax.y
+        : state.pointer
+          ? state.pointer.y
+          : 0;
     // Disable parallax rotation and offsets when in the footer
     const targetMouseX = (isTeamMode || inFooter) && !inFooter ? rawMx : 0;
     const targetMouseY = (isTeamMode || inFooter) && !inFooter ? rawMy : 0;
@@ -772,7 +792,7 @@ const ParticleText = ({
         // Hero ARVEX 3D Parallax: Distinct calibration for Desktop vs Mobile/Gyroscope
         const isGyro = parallax.isGyroActive;
         const maxTiltY = isGyro ? 0.09 : 0.22;
-        const maxTiltX = isGyro ? 0.20 : 0.16;
+        const maxTiltX = isGyro ? 0.2 : 0.16;
         const maxTransX = isGyro ? 0.05 : 0.35; // Constrained horizontally on mobile so letters never clip screen edges
         const maxTransY = isGyro ? 0.32 : 0.22; // Ample vertical travel on mobile since screens are tall
 
@@ -792,8 +812,10 @@ const ParticleText = ({
           heroTiltY * heroInfluence,
           0.1,
         );
-        parentGroupRef.current.position.y = currentY + heroTransY * heroInfluence;
-        parentGroupRef.current.position.x = -darkProgress * 6.0 + heroTransX * heroInfluence;
+        parentGroupRef.current.position.y =
+          currentY + heroTransY * heroInfluence;
+        parentGroupRef.current.position.x =
+          -darkProgress * 6.0 + heroTransX * heroInfluence;
         parentGroupRef.current.scale.setScalar(currentScale);
 
         const pointsMesh = groupRef.current.children[0] as THREE.Points;
@@ -1327,8 +1349,20 @@ const SceneController = () => {
     const parallax = getParallaxState();
     const isGyro = parallax.isGyroActive;
     const isMobileDevice = isMobilePhone();
-    const targetRotX = isMobileDevice ? (isGyro ? parallax.y * 0.035 : 0) : (isGyro ? parallax.y * 0.035 : pointer.y * 0.03);
-    const targetRotY = isMobileDevice ? (isGyro ? parallax.x * 0.015 : 0) : (isGyro ? parallax.x * 0.015 : pointer.x * 0.03);
+    const targetRotX = isMobileDevice
+      ? isGyro
+        ? parallax.y * 0.035
+        : 0
+      : isGyro
+        ? parallax.y * 0.035
+        : pointer.y * 0.03;
+    const targetRotY = isMobileDevice
+      ? isGyro
+        ? parallax.x * 0.015
+        : 0
+      : isGyro
+        ? parallax.x * 0.015
+        : pointer.x * 0.03;
     state.camera.rotation.x = THREE.MathUtils.lerp(
       state.camera.rotation.x,
       targetRotX,
@@ -1385,7 +1419,8 @@ const PhoneHTML = () => {
     if (guideStep === "press-play") targetId = "music-play-btn";
     else if (guideStep === "go-back") targetId = "music-back-btn";
     else if (guideStep === "open-camera") targetId = "home-camera-btn";
-    else if (guideStep === "set-wallpaper") targetId = "camera-set-wallpaper-btn";
+    else if (guideStep === "set-wallpaper")
+      targetId = "camera-set-wallpaper-btn";
     else if (guideStep === "send-message") targetId = "dock-messages-btn";
 
     const targetEl = document.getElementById(targetId);
@@ -1562,7 +1597,9 @@ const PhoneHTML = () => {
       const zoomStart = SITE_CONFIG.apps.zoomStart;
       const zoomDuration = SITE_CONFIG.apps.zoomDuration;
       const zoomProgress =
-        currentProgress > zoomStart ? (currentProgress - zoomStart) / zoomDuration : 0.0;
+        currentProgress > zoomStart
+          ? (currentProgress - zoomStart) / zoomDuration
+          : 0.0;
       const smoothedZoom = Math.pow(zoomProgress, 1.6);
 
       const isVisible =
@@ -1665,7 +1702,8 @@ const PhoneHTML = () => {
         const mouseParallaxY = -my * 2.0 * mouseInfluence;
 
         const isMobilePhoneView =
-          typeof window !== "undefined" && window.innerWidth < 768;
+          typeof window !== "undefined" &&
+          (window.innerWidth < 900 || isMobilePhone());
 
         // Translation: Center phone horizontally and shift vertically on mobile, leave PC unchanged
         const targetX = isMobilePhoneView
@@ -1690,18 +1728,26 @@ const PhoneHTML = () => {
           mobilePhoneScaleMultiplier;
         const targetScale = lerp(baseScale, 14.0, smoothedZoom);
 
-        // Rotation - 100% face-on (0 deg rotation) when on Home screen / Explore phase
+        // Rotation - On mobile, settle 100% face-on (0 deg rotation). On PC, settle at 3D isometric angle (27 deg)
         const isHome = activeApp === "home";
         const isAppDisplayPhase = currentProgress < SITE_CONFIG.apps.zoomStart;
-        const targetYDest = isHome && isAppDisplayPhase ? 27 : 0;
-        const targetXDest = isHome && isAppDisplayPhase ? 3 : 0;
+        const targetYDest = isMobilePhoneView
+          ? 0
+          : isHome && isAppDisplayPhase
+            ? 27
+            : 0;
+        const targetXDest = isMobilePhoneView
+          ? 0
+          : isHome && isAppDisplayPhase
+            ? 3
+            : 0;
         const targetZDest = 0;
 
         let baseTargetRotY = lerp(216, targetYDest, smoothedEntry) + mouseTiltY;
         let baseTargetRotX = lerp(-23, targetXDest, smoothedEntry) + mouseTiltX;
         let baseTargetRotZ = lerp(-17, targetZDest, smoothedEntry) + mouseTiltZ;
 
-        if (isHome && isAppDisplayPhase) {
+        if (!isMobilePhoneView && isHome && isAppDisplayPhase) {
           baseTargetRotY += Math.sin(time * 0.5) * 4;
           baseTargetRotX += Math.cos(time * 0.5) * 2;
         }
@@ -2507,19 +2553,86 @@ const PhoneHTML = () => {
                     }}
                   >
                     {(() => {
-                        switch (info.icon) {
-                          case "music":
-                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
-                          case "camera":
-                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>;
-                          case "image":
-                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>;
-                          case "message":
-                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
-                          default:
-                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>;
-                        }
-                      })()}
+                      switch (info.icon) {
+                        case "music":
+                          return (
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#fff"
+                              strokeWidth="2"
+                            >
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                          );
+                        case "camera":
+                          return (
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#fff"
+                              strokeWidth="2"
+                            >
+                              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                              <circle cx="12" cy="13" r="3" />
+                            </svg>
+                          );
+                        case "image":
+                          return (
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#fff"
+                              strokeWidth="2"
+                            >
+                              <rect
+                                width="18"
+                                height="18"
+                                x="3"
+                                y="3"
+                                rx="2"
+                                ry="2"
+                              />
+                              <circle cx="9" cy="9" r="2" />
+                              <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                            </svg>
+                          );
+                        case "message":
+                          return (
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#fff"
+                              strokeWidth="2"
+                            >
+                              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                            </svg>
+                          );
+                        default:
+                          return (
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#fff"
+                              strokeWidth="2"
+                            >
+                              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                            </svg>
+                          );
+                      }
+                    })()}
                   </div>
 
                   <div
@@ -2692,7 +2805,14 @@ const PhoneHTML = () => {
                     <span>A</span>
                     <span>R</span>
                     <span>V</span>
-                    <span style={{ display: "inline-block", transform: "scaleX(-1)" }}>E</span>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        transform: "scaleX(-1)",
+                      }}
+                    >
+                      E
+                    </span>
                     <span>X</span>
                   </div>
                 </div>
@@ -2766,7 +2886,26 @@ const PhoneHTML = () => {
                           gap: "5px",
                         }}
                       >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#fbbf24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <circle cx="12" cy="12" r="4" />
+                          <path d="M12 2v2" />
+                          <path d="M12 20v2" />
+                          <path d="m4.93 4.93 1.41 1.41" />
+                          <path d="m17.66 17.66 1.41 1.41" />
+                          <path d="M2 12h2" />
+                          <path d="M20 12h2" />
+                          <path d="m6.34 17.66-1.41 1.41" />
+                          <path d="m19.07 4.93-1.41 1.41" />
+                        </svg>
                         <span
                           style={{
                             fontSize: "16px",
@@ -2919,7 +3058,12 @@ const PhoneHTML = () => {
                               strokeDasharray="3 1.5"
                             />
                             <circle cx="4.5" cy="8.5" r="1.5" fill="#ffffff" />
-                            <circle cx="19.5" cy="15.5" r="1.5" fill="#ffffff" />
+                            <circle
+                              cx="19.5"
+                              cy="15.5"
+                              r="1.5"
+                              fill="#ffffff"
+                            />
                           </svg>
                         </div>
                         <span
@@ -3458,7 +3602,9 @@ const PhoneHTML = () => {
                       ? "auto"
                       : "none",
                   zIndex:
-                    activeApp === "neural" || activeApp === "examinate" ? 10 : 1,
+                    activeApp === "neural" || activeApp === "examinate"
+                      ? 10
+                      : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
@@ -3955,9 +4101,7 @@ const WavingPaper = ({
     // Smart Video Playback Controller: Play video ONLY when card is actively visible on screen
     if (videoRef.current) {
       const isCardVisible =
-        currentOpacity > 0.05 &&
-        rightEdge > -50 &&
-        leftEdge < windowWidth + 50;
+        currentOpacity > 0.05 && rightEdge > -50 && leftEdge < windowWidth + 50;
 
       if (isCardVisible) {
         if (!isPlayingRef.current) {
