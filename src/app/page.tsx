@@ -290,6 +290,19 @@ export default function Home() {
       <SmoothScroll>
         <Loader ready={canvasReady} onComplete={handleLoaderComplete} />
 
+        {/* Solid White Base Background Layer for Difference Blend Mode */}
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            width: "100vw",
+            height: "100vh",
+            backgroundColor: "#ffffff",
+            zIndex: -4,
+            pointerEvents: "none",
+          }}
+        />
+
         {/* Dark Slider Background */}
         <div
           className="dark-slider"
