@@ -914,7 +914,7 @@ const ParticleText = ({
       <InteractiveSocialLink
         svgPath="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"
         position={[1.0, 1.8, 0]}
-        url="mailto:arvex@gmail.com"
+        url="mailto:arv3x@gmail.com"
         activated={footerContactActive}
         footerProgressRef={footerProgressRef}
       />
@@ -2413,7 +2413,7 @@ const PhoneHTML = () => {
                 stepLabel: "TUTORIAL",
                 title: "EXPLORE APP",
                 subtitle: "Tap highlighted icon below",
-                icon: "✨",
+                icon: "sparkles",
                 gradient: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
               };
 
@@ -2422,7 +2422,7 @@ const PhoneHTML = () => {
                   stepLabel: "STEP 1 OF 3",
                   title: "OPEN THE MUSIC APP",
                   subtitle: "Tap highlighted music icon below",
-                  icon: "🎵",
+                  icon: "music",
                   gradient: "linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)",
                 };
               } else if (guideStep === "press-play") {
@@ -2446,7 +2446,7 @@ const PhoneHTML = () => {
                   stepLabel: "STEP 2 OF 3",
                   title: "OPEN THE CAMERA APP",
                   subtitle: "Tap highlighted camera app icon",
-                  icon: "📷",
+                  icon: "camera",
                   gradient: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
                 };
               } else if (guideStep === "set-wallpaper") {
@@ -2454,7 +2454,7 @@ const PhoneHTML = () => {
                   stepLabel: "STEP 2 OF 3",
                   title: "SET AS WALLPAPER",
                   subtitle: "Tap button to set photo as background",
-                  icon: "🖼",
+                  icon: "image",
                   gradient: "linear-gradient(135deg, #ec4899 0%, #be185d 100%)",
                 };
               } else if (guideStep === "send-message") {
@@ -2462,7 +2462,7 @@ const PhoneHTML = () => {
                   stepLabel: "STEP 3 OF 3",
                   title: "SEND US A MESSAGE",
                   subtitle: "Tap messages icon to get in touch",
-                  icon: "💬",
+                  icon: "message",
                   gradient: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
                 };
               }
@@ -2506,7 +2506,20 @@ const PhoneHTML = () => {
                         "0 4px 16px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.3)",
                     }}
                   >
-                    {info.icon}
+                    {(() => {
+                        switch (info.icon) {
+                          case "music":
+                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
+                          case "camera":
+                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>;
+                          case "image":
+                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>;
+                          case "message":
+                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
+                          default:
+                            return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>;
+                        }
+                      })()}
                   </div>
 
                   <div
@@ -2666,14 +2679,21 @@ const PhoneHTML = () => {
                   </div>
                   <div
                     style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
                       fontSize: "26px",
                       fontWeight: "900",
-                      letterSpacing: "8px",
                       color: "rgba(255, 255, 255, 0.85)",
                       textTransform: "uppercase",
                     }}
                   >
-                    ARVEX
+                    <span>A</span>
+                    <span>R</span>
+                    <span>V</span>
+                    <span style={{ display: "inline-block", transform: "scaleX(-1)" }}>E</span>
+                    <span>X</span>
                   </div>
                 </div>
 
@@ -2746,7 +2766,7 @@ const PhoneHTML = () => {
                           gap: "5px",
                         }}
                       >
-                        <span style={{ fontSize: "14px" }}>☀️</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
                         <span
                           style={{
                             fontSize: "16px",

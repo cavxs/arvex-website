@@ -218,7 +218,18 @@ export default function Loader({
               userSelect: "none",
             }}
           >
-            ARVEX
+            ARV
+            <span
+              style={{
+                display: "inline-block",
+                transform: "scaleX(-1)",
+                letterSpacing: "normal",
+                marginRight: "0.06em",
+              }}
+            >
+              E
+            </span>
+            X
           </h1>
 
           {/* Overlaid White Text (Fills from bottom to top) */}
@@ -244,7 +255,18 @@ export default function Loader({
               transition: "clip-path 0.05s linear",
             }}
           >
-            ARVEX
+            ARV
+            <span
+              style={{
+                display: "inline-block",
+                transform: "scaleX(-1)",
+                letterSpacing: "normal",
+                marginRight: "0.06em",
+              }}
+            >
+              E
+            </span>
+            X
           </h1>
         </div>
 

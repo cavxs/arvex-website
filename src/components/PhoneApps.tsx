@@ -1,5 +1,80 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
+import {
+  Map,
+  Zap,
+  Trophy,
+  User,
+  Plane,
+  MapPin,
+  Bot,
+  Compass,
+  Lightbulb,
+  MessageSquare,
+  MessageCircle,
+  Home,
+  TrendingUp,
+  Calendar,
+  Building,
+  Building2,
+  Target,
+  Check,
+  CheckCircle,
+  Clock,
+  DollarSign,
+  Leaf,
+  Sparkles,
+  BookOpen,
+  Star,
+  Atom,
+  Dna,
+  Heart,
+  FlaskConical,
+  Calculator,
+  Search,
+  Plus,
+  List,
+  Edit3,
+  Sun,
+  Cloud,
+  CloudSun,
+  CloudRain,
+  Moon,
+  Camera,
+  Download,
+  Lock,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Phone,
+  Globe,
+  Trash2,
+  RotateCw,
+  RefreshCw,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Disc,
+  Music,
+  Radio,
+  Share2,
+  Settings,
+  Users,
+  Send,
+  Pin,
+  Terminal,
+  Code,
+  ArrowLeft,
+  ArrowUp,
+  ArrowRight,
+  Delete,
+  Flame,
+  Award,
+} from "lucide-react";
+
 
 // ─── IN-MEMORY RAM PHOTO STORE ────────────────────────────────────────────────
 const ramPhotosStore: string[] = [];
@@ -272,7 +347,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
             }}
           >
-            START PLANNING ✈️
+            START PLANNING
           </button>
         </div>
       )}
@@ -329,7 +404,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   gap: "4px",
                 }}
               >
-                <span>📍</span> Global AI Flight Hub
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><MapPin size={13} color="#38bdf8" /><span>Global AI Flight Hub</span></div>
               </div>
             </div>
 
@@ -390,7 +465,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                       fontSize: "16px",
                     }}
                   >
-                    🤖
+                    <Bot size={18} color="#38bdf8" />
                   </div>
                   <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "14px" }}>›</span>
                 </div>
@@ -434,7 +509,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                       fontSize: "16px",
                     }}
                   >
-                    🧭
+                    <Compass size={18} color="#f59e0b" />
                   </div>
                   <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "14px" }}>›</span>
                 </div>
@@ -498,7 +573,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     border: "1px solid rgba(255, 255, 255, 0.05)",
                   }}
                 >
-                  ⛩️
+                  <Building2 size={18} color="#ec4899" />
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
                   <div>
@@ -549,7 +624,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     border: "1px solid rgba(255, 255, 255, 0.05)",
                   }}
                 >
-                  🏰
+                  <Building size={18} color="#8b5cf6" />
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
                   <div>
@@ -583,7 +658,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                 gap: "10px",
               }}
             >
-              <span style={{ fontSize: "22px" }}>💡</span>
+              <Lightbulb size={20} color="#eab308" />
               <div>
                 <div style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>
                   AI Flight Hack
@@ -619,7 +694,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               onClick={() => setCurrentView("chat")}
               style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
             >
-              <span style={{ fontSize: "15px" }}>💬</span>
+              <MessageSquare size={16} color="#38bdf8" />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Chat</span>
             </div>
 
@@ -639,14 +714,14 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                 marginTop: "-14px",
               }}
             >
-              <span style={{ fontSize: "18px" }}>🏠</span>
+              <Home size={18} color="#38bdf8" />
             </div>
 
             <div
               onClick={() => setCurrentView("itinerary")}
               style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
             >
-              <span style={{ fontSize: "15px" }}>📈</span>
+              <TrendingUp size={16} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Explore</span>
             </div>
 
@@ -654,7 +729,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               onClick={() => setCurrentView("transport")}
               style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
             >
-              <span style={{ fontSize: "15px" }}>✈️</span>
+              <Plane size={16} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Flights</span>
             </div>
           </div>
@@ -704,7 +779,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              🗺️ Overview
+              Overview
             </button>
           </div>
 
@@ -735,7 +810,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     borderRadius: "6px",
                   }}
                 >
-                  🌐 International
+                  International
                 </span>
                 <span style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 700 }}>
                   Jun 17 - Jun 21, 2025
@@ -747,13 +822,13 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               </div>
 
               <div style={{ display: "flex", gap: "10px", fontSize: "10px", color: "#94a3b8", marginBottom: "10px" }}>
-                <span>📅 6 days</span>
-                <span>🏙️ 3 cities</span>
-                <span style={{ color: "#22c55e", fontWeight: 700 }}>🎯 $1200 Budget</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Calendar size={12} /><span>6 days</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Building2 size={12} /><span>3 cities</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#22c55e", fontWeight: 700 }}><Target size={12} /><span>$1200 Budget</span></div>
               </div>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "12px" }}>
-                {["🏨 Recommended Hotel", "✈️ Various Airlines", "🗺️ Full Itinerary"].map((tag, idx) => (
+                {["Recommended Hotel", "Various Airlines", "Full Itinerary"].map((tag, idx) => (
                   <span
                     key={idx}
                     style={{
@@ -784,7 +859,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   boxShadow: "0 4px 12px rgba(2, 132, 199, 0.35)",
                 }}
               >
-                Select This Plan ➔
+                Select This Plan
               </button>
             </div>
 
@@ -809,7 +884,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     borderRadius: "6px",
                   }}
                 >
-                  🍵 Chill & Zen
+                  Chill & Zen
                 </span>
                 <span style={{ fontSize: "10px", color: "#94a3b8" }}>
                   Jul 10 - Jul 17, 2025
@@ -821,9 +896,9 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               </div>
 
               <div style={{ display: "flex", gap: "10px", fontSize: "10px", color: "#94a3b8", marginBottom: "10px" }}>
-                <span>📅 7 days</span>
-                <span>⛩️ 2 cities</span>
-                <span style={{ color: "#22c55e", fontWeight: 700 }}>🎯 $1450 Budget</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Calendar size={12} /><span>7 days</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Building2 size={12} /><span>2 cities</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#22c55e", fontWeight: 700 }}><Target size={12} /><span>$1450 Budget</span></div>
               </div>
 
               <button
@@ -840,7 +915,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   cursor: "pointer",
                 }}
               >
-                Select This Plan ➔
+                Select This Plan
               </button>
             </div>
           </ScrollableContainer>
@@ -902,7 +977,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     fontSize: "18px",
                   }}
                 >
-                  ✈️
+                  
                 </div>
                 <div style={{ fontSize: "18px", fontWeight: 800, color: "#ffffff" }}>By Flight</div>
               </div>
@@ -924,15 +999,15 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#94a3b8" }}>🕒 Est. Flight Time:</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#94a3b8" }}><Clock size={12} /><span>Est. Flight Time:</span></div>
                   <span style={{ fontWeight: 800, color: "#ffffff" }}>~3.6 hours</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#94a3b8" }}>💵 Est. Cost:</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#94a3b8" }}><DollarSign size={12} /><span>Est. Cost:</span></div>
                   <span style={{ fontWeight: 800, color: "#22c55e" }}>248.10 USD</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "#94a3b8" }}>🌱 Carbon Offset:</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#94a3b8" }}><Leaf size={12} /><span>Carbon Offset:</span></div>
                   <span style={{ fontWeight: 700, color: "#38bdf8" }}>Included 100%</span>
                 </div>
               </div>
@@ -942,9 +1017,9 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   Benefits
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "10px", color: "#cbd5e1" }}>
-                  <div>🟢 Fastest multi-city option</div>
-                  <div>🟢 Airport lounge access pass</div>
-                  <div>🟢 Automated baggage transfers</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}><CheckCircle size={12} color="#22c55e" /><span>Fastest multi-city option</span></div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}><CheckCircle size={12} color="#22c55e" /><span>Airport lounge access pass</span></div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}><CheckCircle size={12} color="#22c55e" /><span>Automated baggage transfers</span></div>
                 </div>
               </div>
 
@@ -963,7 +1038,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   boxShadow: "0 4px 14px rgba(245, 158, 11, 0.4)",
                 }}
               >
-                {bookedSuccess ? "✓ BOOKING CONFIRMED!" : "Choose This Mode & Book ✈️"}
+                {bookedSuccess ? "BOOKING CONFIRMED!" : "Choose This Mode & Book"}
               </button>
             </div>
           </ScrollableContainer>
@@ -997,7 +1072,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               ‹ Home
             </button>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "14px" }}>🤖</span>
+              <Bot size={14} color="#38bdf8" />
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>Wayvora AI Agent</span>
             </div>
             <div style={{ width: "30px" }} />
@@ -1135,25 +1210,25 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               <span style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>Trip Overview</span>
               <button
                 onClick={() => setShowOverviewModal(false)}
-                style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b", display: "flex", alignItems: "center" }}
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1fr", gap: "8px", background: "#f8fafc", padding: "10px", borderRadius: "12px", marginBottom: "14px" }}>
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "14px" }}>🏙️</div>
+                <Building2 size={14} color="#38bdf8" />
                 <div style={{ fontSize: "12px", fontWeight: 800 }}>1</div>
                 <div style={{ fontSize: "9px", color: "#64748b" }}>Cities</div>
               </div>
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "14px" }}>📅</div>
+                <Calendar size={14} color="#38bdf8" />
                 <div style={{ fontSize: "10px", fontWeight: 800 }}>Jun 17 - 21</div>
                 <div style={{ fontSize: "9px", color: "#64748b" }}>Duration</div>
               </div>
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "14px" }}>✈️</div>
+                <Plane size={14} color="#38bdf8" />
                 <div style={{ fontSize: "11px", fontWeight: 800 }}>Flight</div>
                 <div style={{ fontSize: "9px", color: "#64748b" }}>Transport</div>
               </div>
@@ -1177,7 +1252,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
 
             <div style={{ background: "#f1f5f9", padding: "8px 12px", borderRadius: "10px", fontSize: "10px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span>CDG 11:40</span>
-              <span style={{ color: "#0284c7", fontWeight: 800 }}>✈️ 3H 40M</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#0284c7", fontWeight: 800 }}><Plane size={13} /><span>3H 40M</span></div>
               <span>IST 16:20</span>
             </div>
           </div>
@@ -1316,7 +1391,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#fbbf24",
                 }}
               >
-                <span>🔥</span>
+                <Flame size={14} color="#f97316" />
                 <span>{streak}</span>
               </div>
 
@@ -1335,7 +1410,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#38bdf8",
                 }}
               >
-                <span>✨</span>
+                <Sparkles size={14} color="#38bdf8" />
                 <span>{xp}</span>
               </div>
 
@@ -1354,7 +1429,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#f43f5e",
                 }}
               >
-                <span>❤️</span>
+                <Heart size={14} color="#ef4444" fill="#ef4444" />
                 <span>{hearts}/5</span>
               </div>
             </div>
@@ -1375,7 +1450,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               onClick={() => setCurrentView("avatar")}
             >
-              <span style={{ fontSize: "16px" }}>👨‍🔬</span>
+              <FlaskConical size={16} color="#10b981" />
             </div>
           </div>
 
@@ -1408,7 +1483,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   transition: "all 0.2s ease",
                 }}
               >
-                <span>🧪</span>
+                <FlaskConical size={14} color="#10b981" />
                 <span>Chemistry (9701)</span>
               </button>
 
@@ -1437,7 +1512,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   transition: "all 0.2s ease",
                 }}
               >
-                <span>🧮</span>
+                <Calculator size={14} color="#38bdf8" />
                 <span>Maths (9709)</span>
               </button>
             </div>
@@ -1479,10 +1554,10 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     gap: "4px",
                   }}
                 >
-                  <span>🔥</span> ACTIVE QUEST
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Flame size={13} color="#f97316" fill="#f97316" /><span>ACTIVE QUEST</span></div>
                 </div>
                 <div style={{ color: "#fbbf24", fontSize: "12px", letterSpacing: "2px" }}>
-                  ⭐ ⭐ ⭐
+                  <div style={{ display: "flex", gap: "3px" }}><Star size={12} color="#fbbf24" fill="#fbbf24" /><Star size={12} color="#fbbf24" fill="#fbbf24" /><Star size={12} color="#fbbf24" fill="#fbbf24" /></div>
                 </div>
               </div>
 
@@ -1541,7 +1616,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     gap: "4px",
                   }}
                 >
-                  <span>✨</span> +20 XP
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Sparkles size={12} color="#38bdf8" /><span>+20 XP</span></div>
                 </div>
 
                 <button
@@ -1591,7 +1666,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   gap: "6px",
                 }}
               >
-                <span>📚</span> 9701 Realms
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><BookOpen size={13} color="#a855f7" /><span>9701 Realms</span></div>
               </div>
               <div
                 style={{
@@ -1603,7 +1678,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#fbbf24",
                 }}
               >
-                ✨ 0/274 Mastered
+                0/274 Mastered
               </div>
             </div>
 
@@ -1641,7 +1716,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     boxShadow: "0 4px 10px rgba(16, 185, 129, 0.3)",
                   }}
                 >
-                  ⚛️
+                  <Atom size={20} color="#38bdf8" />
                 </div>
                 <div style={{ flex: 1 }}>
                   <div
@@ -1672,8 +1747,8 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                       fontWeight: 600,
                     }}
                   >
-                    <span>📖 3 Subchapters</span>
-                    <span style={{ color: "#fbbf24" }}>⭐ 0/9</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><BookOpen size={12} color="#94a3b8" /><span>3 Subchapters</span></div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}><Star size={11} color="#fbbf24" fill="#fbbf24" /><span>0/9</span></div>
                   </div>
                 </div>
                 <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
@@ -1742,8 +1817,8 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                       fontWeight: 600,
                     }}
                   >
-                    <span>📖 2 Subchapters</span>
-                    <span style={{ color: "#fbbf24" }}>⭐ 0/6</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><BookOpen size={12} color="#94a3b8" /><span>2 Subchapters</span></div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}><Star size={11} color="#fbbf24" fill="#fbbf24" /><span>0/6</span></div>
                   </div>
                 </div>
                 <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
@@ -1781,7 +1856,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     boxShadow: "0 4px 10px rgba(147, 51, 234, 0.3)",
                   }}
                 >
-                  🧬
+                  <Dna size={20} color="#10b981" />
                 </div>
                 <div style={{ flex: 1 }}>
                   <div
@@ -1812,8 +1887,8 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                       fontWeight: 600,
                     }}
                   >
-                    <span>📖 2 Subchapters</span>
-                    <span style={{ color: "#fbbf24" }}>⭐ 0/6</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><BookOpen size={12} color="#94a3b8" /><span>2 Subchapters</span></div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}><Star size={11} color="#fbbf24" fill="#fbbf24" /><span>0/6</span></div>
                   </div>
                 </div>
                 <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
@@ -1883,7 +1958,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               onClick={() => setCurrentView("hub")}
             >
-              <span style={{ fontSize: "16px" }}>🗺️</span>
+              <Map size={18} color={currentView === "hub" ? "#22c55e" : "#94a3b8"} strokeWidth={2.2} />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Learn</span>
             </div>
 
@@ -1898,7 +1973,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               onClick={() => setCurrentView("quiz")}
             >
-              <span style={{ fontSize: "16px" }}>⚡</span>
+              <Zap size={18} color="#94a3b8" strokeWidth={2.2} />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Practice</span>
             </div>
 
@@ -1913,7 +1988,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               onClick={() => setCurrentView("tracks")}
             >
-              <span style={{ fontSize: "16px" }}>🏆</span>
+              <Trophy size={18} color="#94a3b8" strokeWidth={2.2} />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Tracks</span>
             </div>
 
@@ -1928,7 +2003,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               onClick={() => setCurrentView("avatar")}
             >
-              <span style={{ fontSize: "16px" }}>👤</span>
+              <User size={18} color="#94a3b8" strokeWidth={2.2} />
               <span style={{ fontSize: "9px", fontWeight: 700 }}>Avatar</span>
             </div>
           </div>
@@ -1972,7 +2047,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   padding: "4px",
                 }}
               >
-                ✕
+                
               </button>
 
               {/* Progress Bar */}
@@ -2011,7 +2086,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#f43f5e",
                 }}
               >
-                <span>❤️</span>
+                <Heart size={14} color="#ef4444" fill="#ef4444" />
                 <span>{hearts}</span>
               </div>
             </div>
@@ -2229,7 +2304,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     gap: "6px",
                   }}
                 >
-                  <span>✓</span> EXCELLENT! +20 XP ✨
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}><Check size={16} color="#22c55e" /><span>EXCELLENT! +20 XP</span><Sparkles size={14} color="#38bdf8" /></div>
                 </div>
                 <button
                   onClick={handleNextQuestion}
@@ -2410,7 +2485,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "18px" }}>🌐</span>
+                    <Globe size={18} color="#38bdf8" />
                     <div>
                       <span
                         style={{
@@ -2488,7 +2563,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "18px" }}>🎖️</span>
+                    <Award size={18} color="#fbbf24" />
                     <div>
                       <span
                         style={{
@@ -2528,7 +2603,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                       fontWeight: 800,
                     }}
                   >
-                    ✓
+                    
                   </div>
                 </div>
                 <div style={{ fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
@@ -2566,7 +2641,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "18px" }}>📖</span>
+                    <BookOpen size={18} color="#a855f7" />
                     <div>
                       <span
                         style={{
@@ -2770,7 +2845,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   cursor: "pointer",
                 }}
               >
-                <span>🔀</span> Randomize
+                <div style={{ display: "flex", alignItems: "center", gap: "5px" }}><RefreshCw size={12} color="#38bdf8" /><span>Randomize</span></div>
               </button>
 
               {/* Dynamic SVG Scientist Character */}
@@ -3269,7 +3344,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 gap: "6px",
               }}
             >
-              <span>👤</span> Explore as Guest (Offline)
+              <div style={{ display: "flex", alignItems: "center", gap: "5px" }}><User size={13} /><span>Explore as Guest</span></div>
             </button>
           </div>
         </div>
@@ -3349,7 +3424,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   color: "#475569",
                 }}
               >
-                ⚙️
+                <Settings size={16} color="#94a3b8" />
               </button>
             </div>
           </div>
@@ -3397,7 +3472,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   margin: "0 auto 12px auto",
                 }}
               >
-                👥
+                <Users size={16} color="#38bdf8" />
               </div>
 
               <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
@@ -3427,7 +3502,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   boxShadow: "0 4px 12px rgba(22, 78, 54, 0.25)",
                 }}
               >
-                <span>➕</span> Add Boiler Client
+                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Plus size={13} /><span>Add Boiler Client</span></div>
               </button>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "8px" }}>
@@ -3447,7 +3522,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                     cursor: "pointer",
                   }}
                 >
-                  📝 View Directory
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><List size={13} /><span>View Directory</span></div>
                 </button>
                 <button
                   onClick={() => {
@@ -3465,7 +3540,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                     cursor: "pointer",
                   }}
                 >
-                  ⚡ Next Due (David)
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Zap size={13} color="#f59e0b" /><span>Next Due (David)</span></div>
                 </button>
               </div>
             </div>
@@ -3563,7 +3638,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: "15px" }}>📅</span>
+              <Calendar size={18} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 800 }}>Today</span>
             </div>
 
@@ -3601,7 +3676,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: "15px" }}>👥</span>
+              <Users size={18} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 800 }}>Clients</span>
             </div>
           </div>
@@ -3632,7 +3707,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 onClick={() => setCurrentView("splash")}
                 style={{ background: "#f1f5f9", border: "none", borderRadius: "50%", width: "30px", height: "30px", cursor: "pointer", fontSize: "13px" }}
               >
-                ⚙️
+                <Settings size={16} color="#94a3b8" />
               </button>
             </div>
           </div>
@@ -3640,7 +3715,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
           {/* Search Bar */}
           <div style={{ padding: "0 16px 10px 16px", background: "#ffffff", borderBottom: "1px solid #e2e8f0" }}>
             <div style={{ display: "flex", alignItems: "center", background: "#f1f5f9", borderRadius: "12px", padding: "8px 12px", gap: "8px" }}>
-              <span style={{ color: "#94a3b8", fontSize: "13px" }}>🔍</span>
+              <Search size={14} color="#94a3b8" />
               <input
                 type="text"
                 placeholder="Search by name, phone or business..."
@@ -3689,7 +3764,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
           {/* Directory List */}
           <ScrollableContainer style={{ flex: 1, padding: "12px 16px 70px 16px" }}>
             <div style={{ fontSize: "10px", color: "#94a3b8", marginBottom: "8px" }}>
-              ℹ️ Tap a client to view reminders or send WhatsApp notices
+              Tap a client to view reminders or send WhatsApp notices
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -3785,7 +3860,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: "15px" }}>📅</span>
+              <Calendar size={18} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 800 }}>Today</span>
             </div>
 
@@ -3822,7 +3897,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: "15px" }}>👥</span>
+              <Users size={18} color="#94a3b8" />
               <span style={{ fontSize: "9px", fontWeight: 800 }}>Clients</span>
             </div>
           </div>
@@ -3871,7 +3946,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 cursor: "pointer",
               }}
             >
-              ✏️ Edit
+              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><Edit3 size={12} /><span>Edit</span></div>
             </button>
           </div>
 
@@ -3940,7 +4015,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                 boxShadow: "0 4px 14px rgba(22, 78, 54, 0.3)",
               }}
             >
-              {showWhatsAppSent ? "✓ REMINDER SENT ON WHATSAPP!" : "💬 Send Message via WhatsApp"}
+              {showWhatsAppSent ? "REMINDER SENT ON WHATSAPP!" : "Send Message via WhatsApp"}
             </button>
 
             <div style={{ textAlign: "center", fontSize: "10px", color: "#94a3b8", marginTop: "6px", marginBottom: "16px" }}>
@@ -4007,7 +4082,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   Reminder Date: {selectedClient.nextReminder}
                 </div>
               </div>
-              <span style={{ color: "#64748b", fontSize: "12px" }}>✏️</span>
+              <Edit3 size={12} color="#64748b" />
             </div>
           </ScrollableContainer>
         </div>
@@ -4043,9 +4118,9 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
               <span style={{ fontSize: "15px", fontWeight: 800 }}>Add New Client</span>
               <button
                 onClick={() => setShowAddModal(false)}
-                style={{ background: "none", border: "none", fontSize: "16px", cursor: "pointer", color: "#64748b" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b", display: "flex", alignItems: "center" }}
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
@@ -4139,6 +4214,23 @@ export const VortexApp = RebookdApp;
 
 
 // ─── WEATHER APP ─────────────────────────────────────────────────────────────
+const renderWeatherIcon = (iconName: string, size = 18) => {
+  switch (iconName) {
+    case "sun":
+      return <Sun size={size} color="#fbbf24" />;
+    case "cloud-sun":
+      return <CloudSun size={size} color="#fbbf24" />;
+    case "cloud":
+      return <Cloud size={size} color="#94a3b8" />;
+    case "moon":
+      return <Moon size={size} color="#93c5fd" />;
+    case "cloud-rain":
+      return <CloudRain size={size} color="#60a5fa" />;
+    default:
+      return <Sun size={size} color="#fbbf24" />;
+  }
+};
+
 export const WeatherApp: React.FC<AppProps> = ({ onBack }) => {
   const cities = [
     { name: "San Francisco", temp: 72, condition: "Sunny", high: 76, low: 58, humidity: 48, wind: "8 mph NW", uv: "6 (High)", bg: "linear-gradient(180deg, #0284c7 0%, #0369a1 50%, #0f172a 100%)" },
@@ -4159,22 +4251,22 @@ export const WeatherApp: React.FC<AppProps> = ({ onBack }) => {
   };
 
   const hourly = [
-    { time: "Now", temp: current.temp, icon: "☀️" },
-    { time: "1PM", temp: current.temp + 2, icon: "☀️" },
-    { time: "2PM", temp: current.temp + 4, icon: "🌤️" },
-    { time: "3PM", temp: current.temp + 3, icon: "☀️" },
-    { time: "4PM", temp: current.temp + 1, icon: "🌤️" },
-    { time: "5PM", temp: current.temp - 1, icon: "🌥️" },
-    { time: "6PM", temp: current.temp - 3, icon: "🌙" },
-    { time: "7PM", temp: current.temp - 5, icon: "🌙" },
+    { time: "Now", temp: current.temp, icon: "sun" },
+    { time: "1PM", temp: current.temp + 2, icon: "sun" },
+    { time: "2PM", temp: current.temp + 4, icon: "cloud-sun" },
+    { time: "3PM", temp: current.temp + 3, icon: "sun" },
+    { time: "4PM", temp: current.temp + 1, icon: "cloud-sun" },
+    { time: "5PM", temp: current.temp - 1, icon: "cloud" },
+    { time: "6PM", temp: current.temp - 3, icon: "moon" },
+    { time: "7PM", temp: current.temp - 5, icon: "moon" },
   ];
 
   const fiveDay = [
-    { day: "Today", icon: "☀️", low: current.low, high: current.high },
-    { day: "Thu", icon: "🌤️", low: current.low - 2, high: current.high - 1 },
-    { day: "Fri", icon: "☀️", low: current.low + 1, high: current.high + 3 },
-    { day: "Sat", icon: "🌧️", low: current.low - 4, high: current.high - 6 },
-    { day: "Sun", icon: "🌤️", low: current.low - 1, high: current.high - 2 },
+    { day: "Today", icon: "sun", low: current.low, high: current.high },
+    { day: "Thu", icon: "cloud-sun", low: current.low - 2, high: current.high - 1 },
+    { day: "Fri", icon: "sun", low: current.low + 1, high: current.high + 3 },
+    { day: "Sat", icon: "cloud-rain", low: current.low - 4, high: current.high - 6 },
+    { day: "Sun", icon: "cloud-sun", low: current.low - 1, high: current.high - 2 },
   ];
 
   return (
@@ -4501,7 +4593,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
         ctx.font = "80px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("👤", width / 2, height / 2 - 55);
+        ctx.fillText("●", width / 2, height / 2 - 55);
 
         // Holographic Badge: YOU
         ctx.fillStyle = "#38bdf8";
@@ -4510,7 +4602,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
 
         ctx.fillStyle = "rgba(255,255,255,0.75)";
         ctx.font = "700 12px sans-serif";
-        ctx.fillText("AUTHENTICATED ARVEX IDENTITY", width / 2, height / 2 + 102);
+        ctx.fillText("AUTHENTICATED ARV3X IDENTITY", width / 2, height / 2 + 102);
       }
 
       // Watermark Footer
@@ -4523,7 +4615,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 13px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("📷 TAKEN THROUGH ARVEX OS", width / 2, height - 36);
+      ctx.fillText("TAKEN THROUGH ARV3X OS", width / 2, height - 36);
 
       ctx.fillStyle = "rgba(255,255,255,0.6)";
       ctx.font = "10px monospace";
@@ -4571,7 +4663,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
   const downloadPhoto = (imgUrl: string) => {
     const a = document.createElement("a");
     a.href = imgUrl;
-    a.download = "taken-through-arvex-os.png";
+    a.download = "taken-through-arv3x-os.png";
     a.click();
   };
 
@@ -4655,7 +4747,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
               backdropFilter: "blur(8px)",
             }}
           >
-            {viewingGallery ? "Camera 📷" : `Gallery (${photos.length})`}
+            {viewingGallery ? "Camera" : `Gallery (${photos.length})`}
           </div>
         )}
       </div>
@@ -4694,7 +4786,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
           >
             <img
               src={capturedImage}
-              alt="Taken through Arvex OS"
+              alt="Taken through ARV3X OS"
               style={{ width: "100%", height: "100%", objectFit: "contain" }}
             />
           </div>
@@ -4725,7 +4817,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
                 boxShadow: "0 4px 15px rgba(2, 132, 199, 0.4)",
               }}
             >
-              Set as Phone Wallpaper ✨
+              Set as Phone Wallpaper
             </button>
 
             <div style={{ display: "flex", gap: "8px" }}>
@@ -4743,7 +4835,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
                   cursor: "pointer",
                 }}
               >
-                Save Photo 💾
+                Save Photo
               </button>
               <button
                 onClick={retakePhoto}
@@ -4759,7 +4851,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
                   cursor: "pointer",
                 }}
               >
-                Take Another 📸
+                Take Another
               </button>
             </div>
           </div>
@@ -4845,7 +4937,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
               pointerEvents: "none",
             }}
           >
-            <span>🔒</span>
+            <Lock size={12} color="#94a3b8" />
             <span>100% On-Device · We never store images</span>
           </div>
 
@@ -4894,7 +4986,7 @@ export const CameraApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }) =
                   position: "relative",
                 }}
               >
-                <span style={{ fontSize: "44px" }}>👤</span>
+                <User size={44} color="#94a3b8" />
                 <span
                   style={{
                     position: "absolute",
@@ -5059,7 +5151,7 @@ export const WallpaperApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }
           Wallpapers
         </h2>
         <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)" }}>
-          Customize your Arvex OS background
+          Customize your ARV3X OS background
         </span>
       </div>
 
@@ -5107,7 +5199,7 @@ export const WallpaperApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }
                 fontSize: "20px",
               }}
             >
-              📸
+              <Camera size={18} color="#38bdf8" />
             </div>
             <div>
               <div style={{ fontSize: "13px", fontWeight: "700" }}>Take Photo with Camera</div>
@@ -5141,8 +5233,8 @@ export const WallpaperApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }
                 >
                   <img src={photo} alt={`Photo ${i}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   {activeWallpaper === photo && (
-                    <div style={{ position: "absolute", bottom: "6px", right: "6px", background: "#38bdf8", borderRadius: "50%", width: "18px", height: "18px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "10px", fontWeight: "bold" }}>
-                      ✓
+                    <div style={{ position: "absolute", bottom: "6px", right: "6px", background: "#38bdf8", borderRadius: "50%", width: "18px", height: "18px", display: "flex", alignItems: "center", justifyContent: "center", color: "#ffffff" }}>
+                      <Check size={11} strokeWidth={3} />
                     </div>
                   )}
                 </div>
@@ -5176,7 +5268,7 @@ export const WallpaperApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }
               >
                 <div style={{ fontSize: "11px", fontWeight: "700" }}>{p.name}</div>
                 {activeWallpaper === p.value && (
-                  <span style={{ fontSize: "10px", color: "#38bdf8", fontWeight: "bold" }}>ACTIVE ✓</span>
+                  <span style={{ fontSize: "10px", color: "#38bdf8", fontWeight: "bold" }}>ACTIVE</span>
                 )}
               </div>
             ))}
@@ -5188,6 +5280,17 @@ export const WallpaperApp: React.FC<AppProps> = ({ onBack, onOpenApp, isActive }
 };
 
 // ─── BROWSER APP ─────────────────────────────────────────────────────────────
+const renderBrowserIcon = (iconName: string) => {
+  switch (iconName) {
+    case "globe":
+      return <Globe size={18} color="#38bdf8" />;
+    case "code":
+      return <Code size={18} color="#10b981" />;
+    default:
+      return <Search size={18} color="#38bdf8" />;
+  }
+};
+
 export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
   const [urlInput, setUrlInput] = useState<string>("https://www.google.com/search?igu=1");
   const [activeUrl, setActiveUrl] = useState<string>("https://www.google.com/search?igu=1");
@@ -5224,10 +5327,10 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
   }, []);
 
   const bookmarks = [
-    { name: "Google", url: "https://www.google.com/search?igu=1", icon: "🔍" },
-    { name: "Wikipedia", url: "https://en.m.wikipedia.org", icon: "🌐" },
-    { name: "DuckDuckGo", url: "https://html.duckduckgo.com/html/", icon: "🦆" },
-    { name: "W3Schools", url: "https://www.w3schools.com", icon: "💻" },
+    { name: "Google", url: "https://www.google.com/search?igu=1", icon: "search" },
+    { name: "Wikipedia", url: "https://en.m.wikipedia.org", icon: "globe" },
+    { name: "DuckDuckGo", url: "https://html.duckduckgo.com/html/", icon: "search" },
+    { name: "W3Schools", url: "https://www.w3schools.com", icon: "code" },
   ];
 
   const navigateTo = (newUrl: string) => {
@@ -5345,7 +5448,7 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
                 border: "1px solid rgba(255,255,255,0.15)",
               }}
             >
-              <span style={{ fontSize: "10px", opacity: 0.6 }}>🔒</span>
+              <Lock size={11} color="#94a3b8" />
               <input
                 type="text"
                 value={urlInput}
@@ -5362,7 +5465,7 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
                 placeholder="Search or enter website URL..."
               />
               {isLoading ? (
-                <div style={{ fontSize: "10px" }}>⌛</div>
+                <Clock size={11} color="#94a3b8" />
               ) : (
                 <span onClick={() => navigateTo(urlInput)} style={{ cursor: "pointer", fontSize: "11px", opacity: 0.7 }}>
                   →
@@ -5428,7 +5531,7 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
         {activeUrl ? (
           <iframe
             src={activeUrl}
-            title="Arvex OS Browser"
+            title="ARV3X OS Browser"
             style={{
               width: "100%",
               height: "100%",
@@ -5501,10 +5604,10 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
           ▶
         </span>
         <span onClick={refreshPage} style={{ fontSize: "16px", cursor: "pointer", opacity: 0.9 }}>
-          🔄
+          <RotateCw size={14} color="#ffffff" />
         </span>
         <span onClick={onBack} style={{ fontSize: "14px", cursor: "pointer", opacity: 0.9 }}>
-          🏠
+          <Home size={14} color="#ffffff" />
         </span>
       </div>
     </div>
@@ -5512,6 +5615,19 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
 };
 
 // ─── MUSIC APP ──────────────────────────────────────────────────────────────
+const renderMusicIcon = (iconName: string) => {
+  switch (iconName) {
+    case "music":
+      return <Music size={18} color="#ffffff" />;
+    case "radio":
+      return <Radio size={18} color="#ffffff" />;
+    case "zap":
+      return <Zap size={18} color="#ffffff" />;
+    default:
+      return <Disc size={18} color="#ffffff" />;
+  }
+};
+
 export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [trackIdx, setTrackIdx] = useState<number>(0);
@@ -5528,9 +5644,9 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
 
   const playlist = [
     {
-      title: "Arvex Clearer View",
-      artist: "Arvex Sound System",
-      album: "Arvex Originals",
+      title: "ARV3X Clearer View",
+      artist: "ARV3X Sound System",
+      album: "ARV3X Originals",
       duration: "00:45",
       totalSeconds: 45,
       bpm: "88 BPM",
@@ -5538,7 +5654,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
       coverGradient:
         "linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)",
       accentColor: "#a855f7",
-      icon: "🌌",
+      icon: "disc",
     },
     {
       title: "Peaceful Piano",
@@ -5551,7 +5667,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
       coverGradient:
         "linear-gradient(135deg, #10b981 0%, #059669 50%, #0f172a 100%)",
       accentColor: "#34d399",
-      icon: "🎹",
+      icon: "music",
     },
     {
       title: "Rock Music",
@@ -5563,19 +5679,19 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
       audioSrc: "/assets/music/rock_music.mp3",
       coverGradient: "linear-gradient(135deg, #f43f5e 0%, #e11d48 50%, #881337 100%)",
       accentColor: "#f43f5e",
-      icon: "🎸",
+      icon: "radio",
     },
     {
-      title: "Arvex On The Scene",
+      title: "ARV3X On The Scene",
       artist: "Deep Core DSP",
-      album: "Arvex Originals",
+      album: "ARV3X Originals",
       duration: "00:45",
       totalSeconds: 45,
       bpm: "96 BPM",
       audioSrc: "/assets/music/Arvex_on_the_Scene.mp3",
       coverGradient: "linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #6366f1 100%)",
       accentColor: "#38bdf8",
-      icon: "⚡",
+      icon: "zap",
     },
   ];
 
@@ -5786,7 +5902,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             transition: "transform 0.2s ease",
           }}
         >
-          {isLiked ? "❤️" : "🤍"}
+          <Heart size={18} color={isLiked ? "#ef4444" : "#94a3b8"} fill={isLiked ? "#ef4444" : "none"} />
         </div>
       </div>
 
@@ -6008,7 +6124,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             transition: "transform 0.1s ease",
           }}
         >
-          ⏮
+          <SkipBack size={18} color="#ffffff" />
         </span>
 
         <div
@@ -6028,7 +6144,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
           }}
         >
-          {isPlaying ? "⏸" : "▶"}
+          {isPlaying ? <Pause size={18} color="#ffffff" fill="#ffffff" /> : <Play size={18} color="#ffffff" fill="#ffffff" />}
         </div>
 
         <span
@@ -6040,7 +6156,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             transition: "transform 0.1s ease",
           }}
         >
-          ⏭
+          <SkipForward size={18} color="#ffffff" />
         </span>
 
         {/* Repeat Vector SVG (Always Active/Highlighted) */}
@@ -6113,7 +6229,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             border: "1px solid rgba(255,255,255,0.08)",
           }}
         >
-          <span style={{ fontSize: "10px", opacity: 0.6 }}>🔈</span>
+          <VolumeX size={13} color="#94a3b8" />
           <input
             type="range"
             min="0"
@@ -6122,7 +6238,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
             onChange={(e) => setVolume(Number(e.target.value))}
             style={{ flex: 1, accentColor: currentTrack.accentColor, cursor: "pointer", height: "4px" }}
           />
-          <span style={{ fontSize: "10px", opacity: 0.6 }}>🔊</span>
+          <Volume2 size={13} color="#94a3b8" />
         </div>
       </div>
     </div>
@@ -6221,7 +6337,7 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
           ← Home
         </div>
         <span style={{ fontSize: "12px", fontWeight: "700", color: "#4ade80", letterSpacing: "1px" }}>
-          ARVEX PHONE
+          ARV3X PHONE
         </span>
       </div>
 
@@ -6240,7 +6356,7 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
           }}
         >
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: "18px", fontWeight: "800", marginBottom: "4px" }}>Arvex Technologies HQ</div>
+            <div style={{ fontSize: "18px", fontWeight: "800", marginBottom: "4px" }}>ARV3X Technologies HQ</div>
             <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.8)" }}>{dialedNumber}</div>
             <div style={{ fontSize: "14px", color: "#4ade80", marginTop: "12px", fontWeight: "600" }}>
               Connected • {formatTimer(callTimer)}
@@ -6262,7 +6378,7 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
               boxShadow: "0 8px 20px rgba(239, 68, 68, 0.4)",
             }}
           >
-            📞
+            <Phone size={18} color="#ffffff" />
           </div>
         </div>
       ) : (
@@ -6284,8 +6400,8 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
               AX
             </div>
             <div>
-              <div style={{ fontSize: "12px", fontWeight: "700" }}>Arvex HQ Direct Line</div>
-              <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.6)" }}>contact@arvex.ai • San Francisco</div>
+              <div style={{ fontSize: "12px", fontWeight: "700" }}>ARV3X HQ Direct Line</div>
+              <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.6)" }}>contact@arv3x.ai • San Francisco</div>
             </div>
           </div>
 
@@ -6337,14 +6453,14 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
                 boxShadow: "0 6px 20px rgba(34, 197, 94, 0.4)",
               }}
             >
-              📞
+              <Phone size={18} color="#ffffff" />
             </div>
             {dialedNumber.length > 0 && (
               <span
                 onClick={() => setDialedNumber((prev) => prev.slice(0, -1))}
                 style={{ fontSize: "16px", cursor: "pointer", opacity: 0.7 }}
               >
-                ⌫
+                <Delete size={18} color="#ffffff" />
               </span>
             )}
           </div>
@@ -6362,7 +6478,7 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
   >([
     {
       sender: "bot",
-      text: "Hey! 👋 Welcome to Arvex HQ. Send us a message or brief about your project, and drop your email below so we can get right back to you!",
+      text: "Hey! Welcome to ARV3X HQ. Send us a message or brief about your project, and drop your email below so we can get right back to you!",
     },
   ]);
   const [isTyping, setIsTyping] = useState<boolean>(false);
@@ -6391,13 +6507,13 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
     setTimeout(() => {
       let reply = "";
       if (extractedEmail) {
-        reply = `Got it! We received your message and sent a confirmation. Our team will review your project details and follow up directly at ${extractedEmail}! 🚀`;
+        reply = `Got it! We received your message and sent a confirmation. Our team will review your project details and follow up directly at ${extractedEmail}!`;
       } else if (
         userMsg.toLowerCase().includes("service") ||
         userMsg.toLowerCase().includes("build")
       ) {
         reply =
-          "We offer 3D WebGL Development, Custom Mobile Systems, and AI Integrations. Drop your email so our engineers can send over tailored proposals! 📬";
+          "We offer 3D WebGL Development, Custom Mobile Systems, and AI Integrations. Drop your email so our engineers can send over tailored proposals!";
       } else if (
         userMsg.toLowerCase().includes("price") ||
         userMsg.toLowerCase().includes("cost")
@@ -6406,7 +6522,7 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
           "We tailor custom proposals depending on project scope. Drop your email and we'll send a quick estimate right over!";
       } else {
         reply =
-          "Message received! 📬 What's the best email address for our team to follow up with you on?";
+          "Message received! What's the best email address for our team to follow up with you on?";
       }
       setMessages((prev) => [...prev, { sender: "bot", text: reply }]);
       setIsTyping(false);
@@ -6454,7 +6570,7 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
           ← Home
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "12px", fontWeight: "700" }}>Arvex AI Assistant</div>
+          <div style={{ fontSize: "12px", fontWeight: "700" }}>ARV3X AI Assistant</div>
           <div style={{ fontSize: "9px", color: "#4ade80", fontWeight: "600" }}>● Online</div>
         </div>
         <div style={{ width: "40px" }} />
@@ -6489,14 +6605,14 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
         ))}
         {isTyping && (
           <div style={{ alignSelf: "flex-start", background: "rgba(255,255,255,0.1)", padding: "8px 14px", borderRadius: "16px", fontSize: "11px", color: "rgba(255,255,255,0.6)" }}>
-            Arvex is typing...
+            ARV3X is typing...
           </div>
         )}
       </ScrollableContainer>
 
       {/* Quick Prompts */}
       <div style={{ padding: "0 14px 6px 14px", display: "flex", gap: "6px", overflowX: "auto" }}>
-        {["🚀 Services?", "⚡ Start Project", "📬 Contact Team"].map((p) => (
+        {["Services", "Start Project", "Contact Team"].map((p) => (
           <div
             key={p}
             onClick={() => sendMsg(p)}
@@ -6560,8 +6676,8 @@ export const NotesApp: React.FC<AppProps> = ({ onBack }) => {
   const [notes, setNotes] = useState<Array<{ id: number; title: string; content: string }>>([
     {
       id: 1,
-      title: "📌 Arvex HQ Specs & Contact",
-      content: "Arvex OS v2.4 • High-Performance 3D Web Systems & Native Mobile Engines.\n\nEmail: contact@arvex.ai\nLocation: San Francisco, CA",
+      title: "ARV3X HQ Specs & Contact",
+      content: "ARV3X OS v2.4 • High-Performance 3D Web Systems & Native Mobile Engines.\n\nEmail: contact@arv3x.ai\nLocation: San Francisco, CA",
     },
   ]);
   const [activeNoteId, setActiveNoteId] = useState<number | null>(1);

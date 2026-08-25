@@ -871,53 +871,53 @@ const APP_CONTENT: Record<
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   camera: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   wallpaper: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   browser: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   music: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   phone: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   messages: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   notes: {
     subheader: "02 / EASTER EGG APP",
     heading: "Custom App",
     paragraph:
-      "Interactive mini-application built directly into Arvex OS. Explore hidden easter eggs and custom features across the mobile interface.",
+      "Interactive mini-application built directly into ARV3X OS. Explore hidden easter eggs and custom features across the mobile interface.",
   },
   explore: {
     subheader: "04 / INTERACTIVE OS",
-    heading: "Explore Arvex OS",
+    heading: "Explore ARV3X OS",
     paragraph:
       "Your turn. Click around, discover the hidden easter eggs, and try taking a picture with the Camera app before we dive deeper into the core algorithms.",
   },
@@ -1493,7 +1493,7 @@ export const About = () => {
             transition: "color 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
           }}
         >
-          Based in the digital ether, Arvex is a collective of designers and
+          Based in the digital ether, ARV3X is a collective of designers and
           engineers pushing the boundaries of web experiences.
         </p>
       </div>
@@ -1680,7 +1680,7 @@ export const Footer = () => {
             color: "#666666",
           }}
         >
-          © 2026 Arvex Business
+          © 2026 ARV3X Business
         </span>
       </div>
 
@@ -1862,7 +1862,7 @@ export const Footer = () => {
             textAlign: "center",
           }}
         >
-          All rights reserved · Arvex Creative Systems · 2026
+          All rights reserved · ARV3X Creative Systems · 2026
         </span>
       </div>
 
@@ -1922,7 +1922,7 @@ export const Footer = () => {
             />
             {/* Email */}
             <a
-              href="mailto:arvex@gmail.com"
+              href="mailto:arv3x@gmail.com"
               onClick={(e) => e.stopPropagation()}
               onMouseEnter={() => setHoveredLabel("Email")}
               onMouseLeave={() => setHoveredLabel(null)}

@@ -9,10 +9,10 @@
   </defs>
   <g id="Layer_1-2" data-name="Layer 1">
     <g>
-      <polygon class="cls-1" points="123.01 0 0 0 .47 136.73 123.48 136.73 123.01 0"/>
-      <rect class="cls-1" x="96.76" width="46.53" height="37"/>
-      <rect class="cls-1" x="96.76" y="49.87" width="46.53" height="37"/>
-      <rect class="cls-1" x="96.76" y="99.73" width="46.53" height="37"/>
+      <polygon class="cls-1" points="20.28 0 143.29 0 142.82 136.73 19.81 136.73 20.28 0"/>
+      <rect class="cls-1" x="0" y="0" width="46.53" height="37"/>
+      <rect class="cls-1" x="0" y="49.87" width="46.53" height="37"/>
+      <rect class="cls-1" x="0" y="99.73" width="46.53" height="37"/>
     </g>
   </g>
 </svg>

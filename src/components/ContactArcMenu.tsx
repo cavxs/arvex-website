@@ -12,19 +12,19 @@ const CONTACT_ITEMS: ContactItem[] = [
   {
     id: "email",
     label: "Email",
-    sublabel: "arvex@gmail.com",
-    url: "mailto:arvex@gmail.com",
+    sublabel: "arv3x@gmail.com",
+    url: "mailto:arv3x@gmail.com",
   },
   {
     id: "instagram",
     label: "Instagram",
-    sublabel: "@arvex.official",
+    sublabel: "@arv3x.official",
     url: "https://instagram.com",
   },
   {
     id: "linkedin",
     label: "LinkedIn",
-    sublabel: "Arvex",
+    sublabel: "ARV3X",
     url: "https://linkedin.com",
   },
   {

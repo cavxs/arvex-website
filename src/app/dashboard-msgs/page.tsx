@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
+import { Lock, Mail, RefreshCw, Search, Inbox, Trash2, Check } from "lucide-react";
 
 interface MessageItem {
   id: string;
@@ -135,16 +136,15 @@ export default function DashboardMessages() {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "24px",
               margin: "0 auto 16px auto",
               boxShadow: "0 8px 24px rgba(2, 132, 199, 0.4)",
             }}
           >
-            🔒
+            <Lock size={24} color="#ffffff" />
           </div>
 
           <h1 style={{ fontSize: "20px", fontWeight: 800, letterSpacing: "0.08em", margin: "0 0 6px 0", textTransform: "uppercase" }}>
-            ARVEX OS INBOX
+            ARV3X OS INBOX
           </h1>
           <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)", margin: "0 0 24px 0" }}>
             Enter your admin key to view incoming visitor inquiries & messages.
@@ -230,9 +230,9 @@ export default function DashboardMessages() {
         >
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span style={{ fontSize: "22px" }}>📬</span>
+              
               <h1 style={{ fontSize: "24px", fontWeight: 800, margin: 0, letterSpacing: "0.04em" }}>
-                ARVEX OS MESSAGES
+                ARV3X OS MESSAGES
               </h1>
             </div>
             <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "rgba(255,255,255,0.6)" }}>
@@ -258,7 +258,7 @@ export default function DashboardMessages() {
                 gap: "6px",
               }}
             >
-              🔄 {isLoading ? "Refreshing..." : "Refresh"}
+              {isLoading ? "Refreshing..." : "Refresh"}
             </button>
 
             <button
@@ -274,7 +274,7 @@ export default function DashboardMessages() {
                 cursor: "pointer",
               }}
             >
-              Lock Inbox 🔒
+              Lock Inbox
             </button>
           </div>
         </div>
@@ -342,7 +342,7 @@ export default function DashboardMessages() {
         <div style={{ marginBottom: "20px" }}>
           <input
             type="text"
-            placeholder="🔍 Search messages by keyword, project details, or email..."
+            placeholder="Search messages by keyword, project details, or email..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -371,12 +371,12 @@ export default function DashboardMessages() {
               color: "rgba(255,255,255,0.5)",
             }}
           >
-            <div style={{ fontSize: "36px", marginBottom: "12px" }}>📭</div>
+            
             <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#ffffff", margin: "0 0 6px 0" }}>
               No messages found
             </h3>
             <p style={{ fontSize: "12px", margin: 0 }}>
-              {searchQuery ? "Try refining your search query." : "Messages sent through the Arvex phone will appear here in real-time."}
+              {searchQuery ? "Try refining your search query." : "Messages sent through the ARV3X phone will appear here in real-time."}
             </p>
           </div>
         ) : (
@@ -419,7 +419,7 @@ export default function DashboardMessages() {
                         border: msg.email ? "1px solid rgba(74, 222, 128, 0.3)" : "1px solid rgba(56, 189, 248, 0.3)",
                       }}
                     >
-                      {msg.email ? "📩 Lead / Email Attached" : "💬 Direct Text"}
+                      {msg.email ? "Lead / Email Attached" : "Direct Text"}
                     </span>
                     <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.45)" }}>
                       {new Date(msg.timestamp).toLocaleString([], {
@@ -442,7 +442,7 @@ export default function DashboardMessages() {
                     }}
                     title="Delete message"
                   >
-                    🗑️ Delete
+                    Delete
                   </button>
                 </div>
 
@@ -474,7 +474,7 @@ export default function DashboardMessages() {
                     }}
                   >
                     <span style={{ fontSize: "12px", fontWeight: 700, color: "#4ade80" }}>
-                      ✉️ {msg.email}
+                      {msg.email}
                     </span>
 
                     <button
@@ -490,11 +490,11 @@ export default function DashboardMessages() {
                         cursor: "pointer",
                       }}
                     >
-                      {copiedId === msg.id ? "✓ Copied!" : "Copy Email"}
+                      {copiedId === msg.id ? "Copied!" : "Copy Email"}
                     </button>
 
                     <a
-                      href={`mailto:${msg.email}?subject=Arvex%20OS%20Inquiry%20Response`}
+                      href={`mailto:${msg.email}?subject=ARV3X%20OS%20Inquiry%20Response`}
                       style={{
                         background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
                         color: "#ffffff",

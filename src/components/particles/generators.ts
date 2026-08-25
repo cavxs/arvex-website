@@ -25,11 +25,45 @@ export function generateTextPoints(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  if ("letterSpacing" in ctx) {
-    (ctx as any).letterSpacing = "6px";
-  }
+  const isBrand =
+    text.toUpperCase() === "ARVEX" || text.toUpperCase() === "ARV3X";
 
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  if (isBrand) {
+    // Custom render for ARV[flipped E]X to produce iconic mirrored E particle dots
+    if ("letterSpacing" in ctx) {
+      (ctx as any).letterSpacing = "0px";
+    }
+    const letterSpacing = 6;
+    const chars = ["A", "R", "V", "E", "X"];
+    const widths = chars.map((c) => ctx.measureText(c).width);
+    const totalWidth =
+      widths.reduce((acc, w) => acc + w, 0) + (chars.length - 1) * letterSpacing;
+    let currX = (canvas.width - totalWidth) / 2;
+    const centerY = canvas.height / 2;
+
+    chars.forEach((c, idx) => {
+      const w = widths[idx];
+      const centerX = currX + w / 2;
+
+      if (c === "E") {
+        // Horizontally flip the 'E' in place around its bounding center
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(-1, 1);
+        ctx.fillText("E", 0, 0);
+        ctx.restore();
+      } else {
+        ctx.fillText(c, centerX, centerY);
+      }
+
+      currX += w + letterSpacing;
+    });
+  } else {
+    if ("letterSpacing" in ctx) {
+      (ctx as any).letterSpacing = "6px";
+    }
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  }
 
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const data = imgData.data;

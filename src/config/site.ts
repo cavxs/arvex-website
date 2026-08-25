@@ -7,7 +7,7 @@ export interface WorkItem {
   canvasText: string;
 }
 
-export const BRAND_NAME = "ARVEX";
+export const BRAND_NAME = "ARV3X";
 
 // Three.js Scene Parameters
 const CAMERA_Z = 7.2;
@@ -127,7 +127,7 @@ export const SITE_CONFIG = {
       {
         id: "explore",
         name: "INTERACTIVE MODE",
-        desc: "Explore Arvex OS freely before moving on",
+        desc: "Explore ARV3X OS freely before moving on",
         start: 0.64,
         end: 0.82,
       },
