@@ -777,21 +777,9 @@ const ParticleText = ({
 
           if (material.uniforms) {
             if (material.uniforms.u_color) {
-              material.uniforms.u_color.value.r = THREE.MathUtils.lerp(
-                1.0,
-                0.04,
-                fc,
-              );
-              material.uniforms.u_color.value.g = THREE.MathUtils.lerp(
-                1.0,
-                0.04,
-                fc,
-              );
-              material.uniforms.u_color.value.b = THREE.MathUtils.lerp(
-                1.0,
-                0.05,
-                fc,
-              );
+              material.uniforms.u_color.value.r = 1.0;
+              material.uniforms.u_color.value.g = 1.0;
+              material.uniforms.u_color.value.b = 1.0;
             }
             if (material.uniforms.u_opacity) {
               material.uniforms.u_opacity.value = teamOpacityRef.current;
