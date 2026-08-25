@@ -14,8 +14,11 @@ import {
 import { Point3D } from "./particles/types";
 import {
   AetherApp,
+  WayvoraApp,
   NeuralApp,
+  ExaminateApp,
   VortexApp,
+  RebookdApp,
   WeatherApp,
   CameraApp,
   WallpaperApp,
@@ -2776,7 +2779,7 @@ const PhoneHTML = () => {
                         gap: "16px 12px",
                       }}
                     >
-                      {/* Aether Icon */}
+                      {/* Wayvora Icon */}
                       <div
                         style={{
                           display: "flex",
@@ -2793,12 +2796,12 @@ const PhoneHTML = () => {
                             height: "56px",
                             borderRadius: "14px",
                             background:
-                              "linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)",
+                              "linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             boxShadow:
-                              "0 8px 16px rgba(124, 58, 237, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                              "0 8px 16px rgba(2, 132, 199, 0.35), inset 0 1px 0 rgba(255,255,255,0.25)",
                             transition:
                               "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
@@ -2810,16 +2813,13 @@ const PhoneHTML = () => {
                           }
                         >
                           <svg
-                            width="24"
-                            height="24"
+                            width="26"
+                            height="26"
                             viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#ffffff"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                            fill="#ffffff"
+                            transform="rotate(-35)"
                           >
-                            <path d="M12 2v20M17 5v14M22 9v6M7 8v8M2 10v4" />
+                            <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
                           </svg>
                         </div>
                         <span
@@ -2829,11 +2829,11 @@ const PhoneHTML = () => {
                             color: "rgba(255,255,255,0.85)",
                           }}
                         >
-                          Aether
+                          Wayvora
                         </span>
                       </div>
 
-                      {/* Neural Icon */}
+                      {/* Examínate Icon */}
                       <div
                         style={{
                           display: "flex",
@@ -2850,12 +2850,12 @@ const PhoneHTML = () => {
                             height: "56px",
                             borderRadius: "14px",
                             background:
-                              "linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)",
+                              "linear-gradient(135deg, #10b981 0%, #059669 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             boxShadow:
-                              "0 8px 16px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                              "0 8px 16px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255,255,255,0.25)",
                             transition:
                               "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
@@ -2867,8 +2867,8 @@ const PhoneHTML = () => {
                           }
                         >
                           <svg
-                            width="24"
-                            height="24"
+                            width="26"
+                            height="26"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="#ffffff"
@@ -2876,48 +2876,30 @@ const PhoneHTML = () => {
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           >
-                            <path
-                              d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"
-                              strokeWidth="1"
-                              strokeDasharray="2 2"
-                            />
+                            {/* Atom / Chemistry Molecule */}
                             <circle cx="12" cy="12" r="3" fill="#ffffff" />
-                            <circle cx="12" cy="5" r="2.5" fill="#ffffff" />
-                            <circle cx="5" cy="12" r="2.5" fill="#ffffff" />
-                            <circle cx="19" cy="12" r="2.5" fill="#ffffff" />
-                            <circle cx="12" cy="19" r="2.5" fill="#ffffff" />
-                            <line
-                              x1="12"
-                              y1="7.5"
-                              x2="12"
-                              y2="9.5"
+                            <ellipse
+                              cx="12"
+                              cy="12"
+                              rx="9"
+                              ry="4"
+                              transform="rotate(30 12 12)"
                               stroke="#ffffff"
-                              strokeWidth="2"
+                              strokeWidth="1.6"
+                              strokeDasharray="3 1.5"
                             />
-                            <line
-                              x1="12"
-                              y1="14.5"
-                              x2="12"
-                              y2="16.5"
+                            <ellipse
+                              cx="12"
+                              cy="12"
+                              rx="9"
+                              ry="4"
+                              transform="rotate(-30 12 12)"
                               stroke="#ffffff"
-                              strokeWidth="2"
+                              strokeWidth="1.6"
+                              strokeDasharray="3 1.5"
                             />
-                            <line
-                              x1="7.5"
-                              y1="12"
-                              x2="9.5"
-                              y2="12"
-                              stroke="#ffffff"
-                              strokeWidth="2"
-                            />
-                            <line
-                              x1="14.5"
-                              y1="12"
-                              x2="16.5"
-                              y2="12"
-                              stroke="#ffffff"
-                              strokeWidth="2"
-                            />
+                            <circle cx="4.5" cy="8.5" r="1.5" fill="#ffffff" />
+                            <circle cx="19.5" cy="15.5" r="1.5" fill="#ffffff" />
                           </svg>
                         </div>
                         <span
@@ -2927,11 +2909,11 @@ const PhoneHTML = () => {
                             color: "rgba(255,255,255,0.85)",
                           }}
                         >
-                          Neural
+                          Examínate
                         </span>
                       </div>
 
-                      {/* Vortex Icon */}
+                      {/* Rebookd Icon */}
                       <div
                         style={{
                           display: "flex",
@@ -2948,12 +2930,12 @@ const PhoneHTML = () => {
                             height: "56px",
                             borderRadius: "14px",
                             background:
-                              "linear-gradient(135deg, #fbbf24 0%, #d97706 100%)",
+                              "linear-gradient(135deg, #064e3b 0%, #022c22 100%)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             boxShadow:
-                              "0 8px 16px rgba(217, 119, 6, 0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                              "0 8px 16px rgba(6, 78, 59, 0.45), inset 0 1px 0 rgba(52, 211, 153, 0.3)",
                             transition:
                               "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
@@ -2965,25 +2947,18 @@ const PhoneHTML = () => {
                           }
                         >
                           <svg
-                            width="24"
-                            height="24"
+                            width="28"
+                            height="28"
                             viewBox="0 0 24 24"
                             fill="none"
-                            stroke="#ffffff"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
                           >
-                            <rect
-                              x="2"
-                              y="5"
-                              width="20"
-                              height="14"
-                              rx="2"
-                              ry="2"
+                            <path
+                              d="M6 4h7a5 5 0 0 1 0 10H6V4zm0 10l7 6"
+                              stroke="#34d399"
+                              strokeWidth="3.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
                             />
-                            <line x1="2" y1="10" x2="22" y2="10" />
-                            <path d="M16 14h2" strokeWidth="3" />
                           </svg>
                         </div>
                         <span
@@ -2993,7 +2968,7 @@ const PhoneHTML = () => {
                             color: "rgba(255,255,255,0.85)",
                           }}
                         >
-                          Vortex
+                          Rebookd
                         </span>
                       </div>
 
@@ -3409,64 +3384,97 @@ const PhoneHTML = () => {
                 </div>
               </div>
 
-              {/* ─── AETHER DETAIL ─── */}
+              {/* ─── WAYVORA DETAIL ─── */}
               <div
                 style={{
                   position: "absolute",
                   inset: 0,
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
-                  opacity: activeApp === "aether" ? 1 : 0,
-                  transform: activeApp === "aether" ? "scale(1)" : "scale(0.1)",
+                  opacity:
+                    activeApp === "aether" || activeApp === "wayvora" ? 1 : 0,
+                  transform:
+                    activeApp === "aether" || activeApp === "wayvora"
+                      ? "scale(1)"
+                      : "scale(0.1)",
                   transformOrigin: "20% 28%",
-                  visibility: activeApp === "aether" ? "visible" : "hidden",
-                  pointerEvents: activeApp === "aether" ? "auto" : "none",
-                  zIndex: activeApp === "aether" ? 10 : 1,
+                  visibility:
+                    activeApp === "aether" || activeApp === "wayvora"
+                      ? "visible"
+                      : "hidden",
+                  pointerEvents:
+                    activeApp === "aether" || activeApp === "wayvora"
+                      ? "auto"
+                      : "none",
+                  zIndex:
+                    activeApp === "aether" || activeApp === "wayvora" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
               >
-                <AetherApp onBack={() => handleIconClick("home")} />
+                <WayvoraApp onBack={() => handleIconClick("home")} />
               </div>
 
-              {/* ─── NEURAL DETAIL ─── */}
+              {/* ─── EXAMÍNATE DETAIL ─── */}
               <div
                 style={{
                   position: "absolute",
                   inset: 0,
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
-                  opacity: activeApp === "neural" ? 1 : 0,
-                  transform: activeApp === "neural" ? "scale(1)" : "scale(0.1)",
+                  opacity:
+                    activeApp === "neural" || activeApp === "examinate" ? 1 : 0,
+                  transform:
+                    activeApp === "neural" || activeApp === "examinate"
+                      ? "scale(1)"
+                      : "scale(0.1)",
                   transformOrigin: "43% 28%",
-                  visibility: activeApp === "neural" ? "visible" : "hidden",
-                  pointerEvents: activeApp === "neural" ? "auto" : "none",
-                  zIndex: activeApp === "neural" ? 10 : 1,
+                  visibility:
+                    activeApp === "neural" || activeApp === "examinate"
+                      ? "visible"
+                      : "hidden",
+                  pointerEvents:
+                    activeApp === "neural" || activeApp === "examinate"
+                      ? "auto"
+                      : "none",
+                  zIndex:
+                    activeApp === "neural" || activeApp === "examinate" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
               >
-                <NeuralApp onBack={() => handleIconClick("home")} />
+                <ExaminateApp onBack={() => handleIconClick("home")} />
               </div>
 
-              {/* ─── VORTEX DETAIL ─── */}
+              {/* ─── REBOOKD DETAIL ─── */}
               <div
                 style={{
                   position: "absolute",
                   inset: 0,
                   transition:
                     "opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
-                  opacity: activeApp === "vortex" ? 1 : 0,
-                  transform: activeApp === "vortex" ? "scale(1)" : "scale(0.1)",
+                  opacity:
+                    activeApp === "vortex" || activeApp === "rebookd" ? 1 : 0,
+                  transform:
+                    activeApp === "vortex" || activeApp === "rebookd"
+                      ? "scale(1)"
+                      : "scale(0.1)",
                   transformOrigin: "66% 28%",
-                  visibility: activeApp === "vortex" ? "visible" : "hidden",
-                  pointerEvents: activeApp === "vortex" ? "auto" : "none",
-                  zIndex: activeApp === "vortex" ? 10 : 1,
+                  visibility:
+                    activeApp === "vortex" || activeApp === "rebookd"
+                      ? "visible"
+                      : "hidden",
+                  pointerEvents:
+                    activeApp === "vortex" || activeApp === "rebookd"
+                      ? "auto"
+                      : "none",
+                  zIndex:
+                    activeApp === "vortex" || activeApp === "rebookd" ? 10 : 1,
                   borderRadius: "32px",
                   overflow: "hidden",
                 }}
               >
-                <VortexApp onBack={() => handleIconClick("home")} />
+                <RebookdApp onBack={() => handleIconClick("home")} />
               </div>
 
               {/* ─── WEATHER DETAIL ─── */}
@@ -4190,22 +4198,6 @@ export default function Canvas3D({
     if (el) setEventSource(el);
   }, []);
 
-  useEffect(() => {
-    const handleVisibility = (e: Event) => {
-      const isVisible = (e as CustomEvent).detail;
-      if (bgAppsRef?.current) {
-        gsap.to(bgAppsRef.current, {
-          opacity: isVisible ? 0.85 : 0,
-          duration: 0.3,
-          ease: "power2.out",
-        });
-      }
-    };
-    window.addEventListener("apps-visibility", handleVisibility);
-    return () =>
-      window.removeEventListener("apps-visibility", handleVisibility);
-  }, [bgAppsRef]);
-
   return (
     <>
       <div
@@ -4229,12 +4221,12 @@ export default function Canvas3D({
             width: "auto",
             whiteSpace: "nowrap",
             top: "14vh",
-            display: "flex",
+            display: "none",
             alignItems: "center",
             justifyContent: "flex-start",
             fontSize: "clamp(6.4rem, 17.6vw, 12.16rem)",
             color: "#ffffff",
-            opacity: 0.85,
+            opacity: 0,
             WebkitMaskImage:
               "linear-gradient(to right, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 100%)",
             pointerEvents: "none",
@@ -4266,6 +4258,8 @@ export default function Canvas3D({
                   display: "inline-block",
                   letterSpacing: "normal",
                   paddingRight: "0.1em", // Expands hardware layer for italic slant
+                  transform: "translateY(100%)",
+                  willChange: "transform",
                 }}
               >
                 {char}

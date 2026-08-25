@@ -87,1766 +87,4056 @@ export const ScrollableContainer: React.FC<{
   );
 };
 
-// ─── AETHER APP (AUDIO ENGINE & CONTROL) ───────────────────────────────────────
-export const AetherApp: React.FC<AppProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<"controls" | "spatial" | "logs">("controls");
-  const [volume, setVolume] = useState<number>(75);
-  const [bass, setBass] = useState<number>(60);
-  const [reverb, setReverb] = useState<number>(30);
-  const [spatialWidth, setSpatialWidth] = useState<number>(50);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [preset, setPreset] = useState<string>("default");
+// ─── WAYVORA APP (AI TRAVEL COMPANION & FLIGHT PLANNER) ──────────────────────
+export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
+  const [currentView, setCurrentView] = useState<"splash" | "home" | "itinerary" | "transport" | "chat">("home");
+  const [selectedDestination, setSelectedDestination] = useState<"kyoto" | "prague" | "paris" | "ankara">("kyoto");
+  const [tripVibe, setTripVibe] = useState<"all" | "chill" | "adventure" | "culture">("all");
+  const [transportMode, setTransportMode] = useState<"flight" | "train" | "car">("flight");
+  const [showOverviewModal, setShowOverviewModal] = useState<boolean>(false);
+  const [aiPrompt, setAiPrompt] = useState<string>("");
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [bookedSuccess, setBookedSuccess] = useState<boolean>(false);
 
-  // Spatial audio positioning
-  const [sourcePos, setSourcePos] = useState<{ x: number; y: number }>({ x: 120, y: 70 });
-  const spatialContainerRef = useRef<HTMLDivElement>(null);
-
-  // Diagnostics log terminal
-  const [logs, setLogs] = useState<string[]>([
-    "AETHER DSP ENGINE INITIALIZED",
-    "CORE COMPILER: CLANG v16.0",
-    "BUFFER RESOLUTION: 32-BIT FLOAT",
-    "SAMPLE RATE: 96000 HZ",
-    "STATUS: RUNNING - OK",
+  // Chat log for AI Travel Planner
+  const [chatMessages, setChatMessages] = useState<{ sender: "user" | "ai"; text: string; time: string }[]>([
+    {
+      sender: "ai",
+      text: "Hello! I'm Wayvora, your AI Travel Companion. Where are you dreaming of going next? Chill beach escape or mountain adventure?",
+      time: "07:08",
+    },
   ]);
-  const [isCalibrating, setIsCalibrating] = useState<boolean>(false);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll logs
-  useEffect(() => {
-    if (logsEndRef.current) {
-      logsEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [logs]);
+  const handleSendChat = (text?: string) => {
+    const query = text || aiPrompt;
+    if (!query.trim()) return;
 
-  // Handle Preset changes
-  const applyPreset = (pName: string) => {
-    setPreset(pName);
-    if (pName === "ambient") {
-      setVolume(60);
-      setBass(25);
-      setReverb(85);
-      setSpatialWidth(90);
-    } else if (pName === "bass") {
-      setVolume(90);
-      setBass(95);
-      setReverb(20);
-      setSpatialWidth(40);
-    } else if (pName === "spatial") {
-      setVolume(80);
-      setBass(50);
-      setReverb(65);
-      setSpatialWidth(100);
-    } else if (pName === "synth") {
-      setVolume(85);
-      setBass(75);
-      setReverb(45);
-      setSpatialWidth(70);
-    } else {
-      setVolume(75);
-      setBass(60);
-      setReverb(30);
-      setSpatialWidth(50);
-    }
+    const now = new Date();
+    const timeStr = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
+    const userMsg = { sender: "user" as const, text: query, time: timeStr };
+
+    setChatMessages((prev) => [...prev, userMsg]);
+    setAiPrompt("");
+    setIsGenerating(true);
+
+    setTimeout(() => {
+      let aiResponse = `I have generated the perfect itinerary for "${query}"! Flights and 4-star boutique stays are optimized. Tap 'View Itinerary' below to see the route.`;
+      if (query.toLowerCase().includes("chill")) {
+        aiResponse = "Found a serene 5-day zen escape to Kyoto: tea ceremony in Arashiyama, onsen retreat, and private garden walks with direct high-speed transfers.";
+      } else if (query.toLowerCase().includes("adventure")) {
+        aiResponse = "Adventure locked in! 6-day multi-city trek from Ankara to Paris with panoramic rail connections, glacier climbs, and paragliding excursions.";
+      }
+
+      setChatMessages((prev) => [
+        ...prev,
+        { sender: "ai" as const, text: aiResponse, time: timeStr },
+      ]);
+      setIsGenerating(false);
+      if (chatBottomRef.current) {
+        chatBottomRef.current.scrollIntoView({ behavior: "smooth" });
+      }
+    }, 900);
   };
 
-  // Run calibration routine
-  const runCalibration = () => {
-    if (isCalibrating) return;
-    setIsCalibrating(true);
-    setLogs((prev) => [...prev, "", ">> CALIBRATION ROUTINE INITIATED..."]);
-
-    const steps = [
-      "SYNTHESIZING 1000HZ PILOT TONE...",
-      "SAMPLING STEREO INPUT PHASE DRIFT: 0.04 DEG - OK",
-      "COMPUTING FINITE IMPULSE RESPONSE (FIR) COEFFICIENTS...",
-      "ADJUSTING ACOUSTIC CORRECTION FILTER MATRIX...",
-      "ALLOCATING ZERO-LATENCY DMA RING BUFFER...",
-      "CALIBRATION CONCLUDED successfully.",
-    ];
-
-    steps.forEach((step, idx) => {
-      setTimeout(() => {
-        setLogs((prev) => [...prev, `[DSP] ${step}`]);
-        if (idx === steps.length - 1) {
-          setIsCalibrating(false);
-        }
-      }, (idx + 1) * 800);
-    });
-  };
-
-  // Calculate Spatial values
-  const listenerPos = { x: 130, y: 110 }; // Centered on grid
-  const dx = sourcePos.x - listenerPos.x;
-  const dy = sourcePos.y - listenerPos.y;
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  const distanceMeters = (distance / 20).toFixed(1);
-  
-  const balanceLeft = Math.max(0, Math.min(100, Math.round(50 - (dx / 130) * 50)));
-  const balanceRight = 100 - balanceLeft;
-
-  const handleSpatialClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!spatialContainerRef.current) return;
-    const rect = spatialContainerRef.current.getBoundingClientRect();
-    const x = Math.max(10, Math.min(250, e.clientX - rect.left));
-    const y = Math.max(10, Math.min(190, e.clientY - rect.top));
-    setSourcePos({ x, y });
+  const handleBookTrip = () => {
+    setBookedSuccess(true);
+    setTimeout(() => {
+      setBookedSuccess(false);
+      setCurrentView("home");
+    }, 2200);
   };
 
   return (
     <div
       style={{
-        position: "absolute",
-        inset: 0,
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        backgroundColor: "#080e1e",
+        color: "#ffffff",
         display: "flex",
         flexDirection: "column",
-        height: "100%",
-        background: "linear-gradient(180deg, #150f24 0%, #0c0817 100%)",
-        boxSizing: "border-box",
-        borderRadius: "32px",
         overflow: "hidden",
+        userSelect: "none",
+        fontFamily:
+          "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif",
       }}
     >
-      {/* Header */}
-      <div style={{ padding: "20px 20px 10px 20px" }}>
+      {/* ─── VIEW 1: SPLASH SCREEN (SCREENSHOT 5) ─── */}
+      {currentView === "splash" && (
         <div
-          onClick={onBack}
           style={{
+            flex: 1,
+            background: "linear-gradient(180deg, #0284c7 0%, #1d4ed8 60%, #0b1329 100%)",
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
-            gap: "8px",
-            fontSize: "11px",
-            opacity: 0.6,
-            marginBottom: "12px",
-            fontWeight: "bold",
-            letterSpacing: "1px",
-            cursor: "pointer",
-            transition: "opacity 0.2s",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.6")}
-        >
-          <span>← BACK TO SYSTEMS</span>
-        </div>
-        <span
-          style={{
-            fontSize: "10px",
-            color: "#c084fc",
-            fontWeight: "bold",
-            letterSpacing: "2px",
+            justifyContent: "space-between",
+            padding: "40px 24px",
+            textAlign: "center",
+            position: "relative",
           }}
         >
-          01 / AUDIO CONTROL
-        </span>
-        <h2
-          style={{
-            fontSize: "22px",
-            margin: "4px 0",
-            fontWeight: "800",
-            letterSpacing: "-0.5px",
-          }}
-        >
-          Aether Engine
-        </h2>
-      </div>
+          <div style={{ width: "100%", display: "flex", justifyContent: "flex-start" }}>
+            <button
+              onClick={onBack}
+              style={{
+                background: "rgba(255, 255, 255, 0.15)",
+                border: "none",
+                borderRadius: "10px",
+                padding: "6px 12px",
+                color: "#ffffff",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              ‹ Back
+            </button>
+          </div>
 
-      {/* Tabs */}
-      <div
-        style={{
-          display: "flex",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-          margin: "0 16px",
-          paddingBottom: "8px",
-          gap: "12px",
-        }}
-      >
-        {(["controls", "spatial", "logs"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              background: "none",
-              border: "none",
-              color: activeTab === tab ? "#c084fc" : "rgba(255,255,255,0.4)",
-              fontWeight: "bold",
-              fontSize: "12px",
-              cursor: "pointer",
-              padding: "4px 6px",
-              position: "relative",
-              textTransform: "capitalize",
-              outline: "none",
-            }}
-          >
-            {tab}
-            {activeTab === tab && (
-              <span
-                style={{
-                  position: "absolute",
-                  bottom: "-9px",
-                  left: 0,
-                  right: 0,
-                  height: "2px",
-                  backgroundColor: "#c084fc",
-                  borderRadius: "1px",
-                }}
-              />
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Content Body */}
-      <div
-        style={{
-          flex: 1,
-          padding: "16px",
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-          boxSizing: "border-box",
-        }}
-      >
-        {activeTab === "controls" && (
-          <>
-            {/* Waveform Visualization */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
             <div
               style={{
+                width: "90px",
+                height: "90px",
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "5px",
-                height: "85px",
-                background: "rgba(0,0,0,0.35)",
-                borderRadius: "14px",
-                border: "1px solid rgba(192, 132, 252, 0.15)",
+                boxShadow: "0 12px 35px rgba(37, 99, 235, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.4)",
+                marginBottom: "24px",
+                position: "relative",
+              }}
+            >
+              <svg width="46" height="46" viewBox="0 0 24 24" fill="#ffffff" transform="rotate(-35)">
+                <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+              </svg>
+            </div>
+
+            <div
+              style={{
+                fontSize: "30px",
+                fontWeight: 900,
+                letterSpacing: "0.12em",
+                color: "#ffffff",
+                marginBottom: "4px",
+                textShadow: "0 4px 16px rgba(0, 0, 0, 0.4)",
+              }}
+            >
+              WAYVORA
+            </div>
+
+            <div
+              style={{
+                fontSize: "11px",
+                fontWeight: 800,
+                letterSpacing: "0.22em",
+                color: "#7dd3fc",
+                textTransform: "uppercase",
+                position: "relative",
+                paddingBottom: "8px",
+              }}
+            >
+              EXPLORE THE WORLD
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: "30%",
+                  right: "30%",
+                  height: "2px",
+                  backgroundColor: "#38bdf8",
+                  borderRadius: "2px",
+                }}
+              />
+            </div>
+          </div>
+
+          <button
+            onClick={() => setCurrentView("home")}
+            style={{
+              width: "100%",
+              maxWidth: "260px",
+              background: "#ffffff",
+              border: "none",
+              borderRadius: "16px",
+              padding: "14px",
+              color: "#0369a1",
+              fontSize: "13px",
+              fontWeight: 800,
+              letterSpacing: "0.05em",
+              cursor: "pointer",
+              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
+            }}
+          >
+            START PLANNING ✈️
+          </button>
+        </div>
+      )}
+
+      {/* ─── VIEW 2: MAIN DASHBOARD & DESTINATIONS (SCREENSHOT 1) ─── */}
+      {currentView === "home" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div
+            style={{
+              background: "linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%)",
+              padding: "12px 16px 20px 16px",
+              borderBottomLeftRadius: "24px",
+              borderBottomRightRadius: "24px",
+              boxShadow: "0 10px 25px rgba(2, 132, 199, 0.25)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "12px",
+              }}
+            >
+              <button
+                onClick={onBack}
+                style={{
+                  background: "rgba(255, 255, 255, 0.2)",
+                  border: "none",
+                  borderRadius: "10px",
+                  padding: "4px 8px",
+                  color: "#ffffff",
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "2px",
+                }}
+              >
+                <span>‹</span> Home
+              </button>
+
+              <div
+                style={{
+                  background: "rgba(255, 255, 255, 0.18)",
+                  borderRadius: "12px",
+                  padding: "3px 8px",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <span>📍</span> Global AI Flight Hub
+              </div>
+            </div>
+
+            <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.8)", fontWeight: 600 }}>
+              Good Evening
+            </div>
+
+            <div
+              style={{
+                fontSize: "24px",
+                fontWeight: 900,
+                letterSpacing: "-0.5px",
+                color: "#ffffff",
+                marginTop: "1px",
+              }}
+            >
+              WAYVORA
+            </div>
+
+            <div style={{ fontSize: "11px", color: "#e0f2fe", fontWeight: 500 }}>
+              Your AI Travel Companion
+            </div>
+          </div>
+
+          <ScrollableContainer style={{ flex: 1, padding: "14px 14px 70px 14px" }}>
+            <div style={{ fontSize: "13px", fontWeight: 800, color: "#ffffff", marginBottom: "10px" }}>
+              Quick Actions
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "18px" }}>
+              <div
+                onClick={() => setCurrentView("chat")}
+                style={{
+                  background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                  borderRadius: "16px",
+                  padding: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  height: "95px",
+                  cursor: "pointer",
+                  boxShadow: "0 8px 18px rgba(2, 132, 199, 0.3)",
+                  transition: "transform 0.15s ease",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.03)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.2)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "16px",
+                    }}
+                  >
+                    🤖
+                  </div>
+                  <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "14px" }}>›</span>
+                </div>
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>
+                    Plan with AI
+                  </div>
+                  <div style={{ fontSize: "9px", color: "#e0f2fe", marginTop: "2px" }}>
+                    Smart travel planning
+                  </div>
+                </div>
+              </div>
+
+              <div
+                onClick={() => setCurrentView("itinerary")}
+                style={{
+                  background: "linear-gradient(135deg, #f59e0b 0%, #10b981 100%)",
+                  borderRadius: "16px",
+                  padding: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  height: "95px",
+                  cursor: "pointer",
+                  boxShadow: "0 8px 18px rgba(16, 185, 129, 0.25)",
+                  transition: "transform 0.15s ease",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.03)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.2)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "16px",
+                    }}
+                  >
+                    🧭
+                  </div>
+                  <span style={{ color: "rgba(255,255,255,0.7)", fontSize: "14px" }}>›</span>
+                </div>
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>
+                    Explore Ideas
+                  </div>
+                  <div style={{ fontSize: "9px", color: "#fef3c7", marginTop: "2px" }}>
+                    Discover destinations
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "10px",
+              }}
+            >
+              <div style={{ fontSize: "13px", fontWeight: 800, color: "#ffffff" }}>
+                Trending Destinations
+              </div>
+              <span
+                onClick={() => setCurrentView("itinerary")}
+                style={{ fontSize: "11px", color: "#38bdf8", fontWeight: 700, cursor: "pointer" }}
+              >
+                See All ›
+              </span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "18px" }}>
+              <div
+                onClick={() => {
+                  setSelectedDestination("kyoto");
+                  setCurrentView("itinerary");
+                }}
+                style={{
+                  background: "rgba(30, 41, 59, 0.7)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "16px",
+                  padding: "10px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    height: "75px",
+                    background: "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+                    borderRadius: "12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "34px",
+                    marginBottom: "8px",
+                    border: "1px solid rgba(255, 255, 255, 0.05)",
+                  }}
+                >
+                  ⛩️
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+                  <div>
+                    <div style={{ fontSize: "13px", fontWeight: 800, color: "#ffffff" }}>Kyoto</div>
+                    <div style={{ fontSize: "10px", color: "#94a3b8" }}>Japan</div>
+                  </div>
+                  <div
+                    style={{
+                      background: "rgba(255, 255, 255, 0.12)",
+                      borderRadius: "8px",
+                      padding: "2px 6px",
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      color: "#38bdf8",
+                    }}
+                  >
+                    18°C
+                  </div>
+                </div>
+              </div>
+
+              <div
+                onClick={() => {
+                  setSelectedDestination("prague");
+                  setCurrentView("itinerary");
+                }}
+                style={{
+                  background: "rgba(30, 41, 59, 0.7)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "16px",
+                  padding: "10px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    height: "75px",
+                    background: "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)",
+                    borderRadius: "12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "34px",
+                    marginBottom: "8px",
+                    border: "1px solid rgba(255, 255, 255, 0.05)",
+                  }}
+                >
+                  🏰
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+                  <div>
+                    <div style={{ fontSize: "13px", fontWeight: 800, color: "#ffffff" }}>Prague</div>
+                    <div style={{ fontSize: "10px", color: "#94a3b8" }}>Czech Republic</div>
+                  </div>
+                  <div
+                    style={{
+                      background: "rgba(255, 255, 255, 0.12)",
+                      borderRadius: "8px",
+                      padding: "2px 6px",
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      color: "#f59e0b",
+                    }}
+                  >
+                    15°C
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: "linear-gradient(135deg, rgba(30, 58, 138, 0.4) 0%, rgba(15, 23, 42, 0.8) 100%)",
+                border: "1px solid rgba(56, 189, 248, 0.25)",
+                borderRadius: "16px",
+                padding: "12px 14px",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+              }}
+            >
+              <span style={{ fontSize: "22px" }}>💡</span>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>
+                  AI Flight Hack
+                </div>
+                <div style={{ fontSize: "10px", color: "#94a3b8", lineHeight: 1.4, marginTop: "2px" }}>
+                  Tuesdays at 3:00 PM UTC offer the lowest multi-city flight fares with automated baggage protection.
+                </div>
+              </div>
+            </div>
+          </ScrollableContainer>
+
+          <div
+            style={{
+              height: "54px",
+              borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+              zIndex: 30,
+              position: "relative",
+            }}
+          >
+            <div
+              onClick={() => setCurrentView("splash")}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
+            >
+              <span style={{ fontSize: "14px" }}>‹</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Back</span>
+            </div>
+
+            <div
+              onClick={() => setCurrentView("chat")}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
+            >
+              <span style={{ fontSize: "15px" }}>💬</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Chat</span>
+            </div>
+
+            <div
+              onClick={() => setCurrentView("home")}
+              style={{
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#ffffff",
+                boxShadow: "0 6px 16px rgba(2, 132, 199, 0.5)",
+                cursor: "pointer",
+                marginTop: "-14px",
+              }}
+            >
+              <span style={{ fontSize: "18px" }}>🏠</span>
+            </div>
+
+            <div
+              onClick={() => setCurrentView("itinerary")}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
+            >
+              <span style={{ fontSize: "15px" }}>📈</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Explore</span>
+            </div>
+
+            <div
+              onClick={() => setCurrentView("transport")}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px", color: "#94a3b8", cursor: "pointer" }}
+            >
+              <span style={{ fontSize: "15px" }}>✈️</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Flights</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── VIEW 3: ITINERARIES & PLANS (SCREENSHOT 3 & 2) ─── */}
+      {currentView === "itinerary" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div
+            style={{
+              padding: "12px 16px",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <button
+              onClick={() => setCurrentView("home")}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#94a3b8",
+                fontSize: "13px",
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "4px",
+              }}
+            >
+              <span>‹</span> WAYVORA
+            </button>
+
+            <button
+              onClick={() => setShowOverviewModal(true)}
+              style={{
+                background: "rgba(56, 189, 248, 0.15)",
+                border: "1px solid rgba(56, 189, 248, 0.3)",
+                borderRadius: "10px",
+                padding: "4px 10px",
+                color: "#38bdf8",
+                fontSize: "11px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              🗺️ Overview
+            </button>
+          </div>
+
+          <ScrollableContainer style={{ flex: 1, padding: "14px 16px 20px 16px" }}>
+            <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "12px" }}>
+              Select from the AI generated options below to view detailed route and flights:
+            </div>
+
+            <div
+              style={{
+                background: "rgba(30, 41, 59, 0.6)",
+                border: "1px solid rgba(56, 189, 248, 0.3)",
+                borderRadius: "18px",
+                padding: "14px",
+                marginBottom: "14px",
+                boxShadow: "0 8px 20px rgba(0, 0, 0, 0.3)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                <span
+                  style={{
+                    background: "rgba(245, 158, 11, 0.2)",
+                    color: "#fbbf24",
+                    fontSize: "9px",
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    padding: "2px 8px",
+                    borderRadius: "6px",
+                  }}
+                >
+                  🌐 International
+                </span>
+                <span style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 700 }}>
+                  Jun 17 - Jun 21, 2025
+                </span>
+              </div>
+
+              <div style={{ fontSize: "15px", fontWeight: 800, color: "#ffffff", marginBottom: "4px" }}>
+                Ankara to Paris: Historical & Cultural Journey
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", fontSize: "10px", color: "#94a3b8", marginBottom: "10px" }}>
+                <span>📅 6 days</span>
+                <span>🏙️ 3 cities</span>
+                <span style={{ color: "#22c55e", fontWeight: 700 }}>🎯 $1200 Budget</span>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "12px" }}>
+                {["🏨 Recommended Hotel", "✈️ Various Airlines", "🗺️ Full Itinerary"].map((tag, idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      background: "rgba(255, 255, 255, 0.08)",
+                      borderRadius: "8px",
+                      padding: "3px 8px",
+                      fontSize: "9px",
+                      color: "#cbd5e1",
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              <button
+                onClick={() => setCurrentView("transport")}
+                style={{
+                  width: "100%",
+                  background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                  border: "none",
+                  borderRadius: "12px",
+                  padding: "10px",
+                  color: "#ffffff",
+                  fontSize: "12px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  boxShadow: "0 4px 12px rgba(2, 132, 199, 0.35)",
+                }}
+              >
+                Select This Plan ➔
+              </button>
+            </div>
+
+            <div
+              style={{
+                background: "rgba(30, 41, 59, 0.6)",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                borderRadius: "18px",
+                padding: "14px",
+                marginBottom: "14px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                <span
+                  style={{
+                    background: "rgba(16, 185, 129, 0.2)",
+                    color: "#34d399",
+                    fontSize: "9px",
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    padding: "2px 8px",
+                    borderRadius: "6px",
+                  }}
+                >
+                  🍵 Chill & Zen
+                </span>
+                <span style={{ fontSize: "10px", color: "#94a3b8" }}>
+                  Jul 10 - Jul 17, 2025
+                </span>
+              </div>
+
+              <div style={{ fontSize: "15px", fontWeight: 800, color: "#ffffff", marginBottom: "4px" }}>
+                Tokyo to Kyoto: Zen Gardens & Culinary Retreat
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", fontSize: "10px", color: "#94a3b8", marginBottom: "10px" }}>
+                <span>📅 7 days</span>
+                <span>⛩️ 2 cities</span>
+                <span style={{ color: "#22c55e", fontWeight: 700 }}>🎯 $1450 Budget</span>
+              </div>
+
+              <button
+                onClick={() => setCurrentView("transport")}
+                style={{
+                  width: "100%",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  border: "1px solid rgba(255, 255, 255, 0.15)",
+                  borderRadius: "12px",
+                  padding: "10px",
+                  color: "#ffffff",
+                  fontSize: "12px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                Select This Plan ➔
+              </button>
+            </div>
+          </ScrollableContainer>
+        </div>
+      )}
+
+      {/* ─── VIEW 4: FLIGHT & TRANSPORT SELECTION (SCREENSHOT 4) ─── */}
+      {currentView === "transport" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div
+            style={{
+              padding: "12px 16px",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <button
+              onClick={() => setCurrentView("itinerary")}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#94a3b8",
+                fontSize: "13px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              ‹ Back
+            </button>
+            <span style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>Flight & Transport Mode</span>
+            <div style={{ width: "30px" }} />
+          </div>
+
+          <ScrollableContainer style={{ flex: 1, padding: "14px 16px" }}>
+            <div
+              style={{
+                background: "rgba(30, 41, 59, 0.7)",
+                border: "1px solid rgba(245, 158, 11, 0.4)",
+                borderRadius: "20px",
+                padding: "16px",
+                marginBottom: "16px",
+                boxShadow: "0 10px 25px rgba(245, 158, 11, 0.15)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+                <div
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#ffffff",
+                    fontSize: "18px",
+                  }}
+                >
+                  ✈️
+                </div>
+                <div style={{ fontSize: "18px", fontWeight: 800, color: "#ffffff" }}>By Flight</div>
+              </div>
+
+              <div style={{ fontSize: "11px", color: "#cbd5e1", lineHeight: 1.4, marginBottom: "14px" }}>
+                Maximize your vacation time with AI optimized non-stop flights between destinations.
+              </div>
+
+              <div
+                style={{
+                  background: "rgba(15, 23, 42, 0.6)",
+                  borderRadius: "12px",
+                  padding: "10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "6px",
+                  fontSize: "11px",
+                  marginBottom: "14px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#94a3b8" }}>🕒 Est. Flight Time:</span>
+                  <span style={{ fontWeight: 800, color: "#ffffff" }}>~3.6 hours</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#94a3b8" }}>💵 Est. Cost:</span>
+                  <span style={{ fontWeight: 800, color: "#22c55e" }}>248.10 USD</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "#94a3b8" }}>🌱 Carbon Offset:</span>
+                  <span style={{ fontWeight: 700, color: "#38bdf8" }}>Included 100%</span>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "14px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 800, color: "#ffffff", marginBottom: "6px" }}>
+                  Benefits
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "10px", color: "#cbd5e1" }}>
+                  <div>🟢 Fastest multi-city option</div>
+                  <div>🟢 Airport lounge access pass</div>
+                  <div>🟢 Automated baggage transfers</div>
+                </div>
+              </div>
+
+              <button
+                onClick={handleBookTrip}
+                style={{
+                  width: "100%",
+                  background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                  border: "none",
+                  borderRadius: "14px",
+                  padding: "12px",
+                  color: "#ffffff",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  boxShadow: "0 4px 14px rgba(245, 158, 11, 0.4)",
+                }}
+              >
+                {bookedSuccess ? "✓ BOOKING CONFIRMED!" : "Choose This Mode & Book ✈️"}
+              </button>
+            </div>
+          </ScrollableContainer>
+        </div>
+      )}
+
+      {/* ─── VIEW 5: AI CHAT COMPANION (CONVERSATIONAL PLANNER) ─── */}
+      {currentView === "chat" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div
+            style={{
+              padding: "12px 16px",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <button
+              onClick={() => setCurrentView("home")}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#94a3b8",
+                fontSize: "13px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              ‹ Home
+            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <span style={{ fontSize: "14px" }}>🤖</span>
+              <span style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>Wayvora AI Agent</span>
+            </div>
+            <div style={{ width: "30px" }} />
+          </div>
+
+          <ScrollableContainer style={{ flex: 1, padding: "14px 14px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {chatMessages.map((msg, idx) => {
+                const isUser = msg.sender === "user";
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      alignSelf: isUser ? "flex-end" : "flex-start",
+                      maxWidth: "85%",
+                      background: isUser
+                        ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)"
+                        : "rgba(30, 41, 59, 0.8)",
+                      border: isUser
+                        ? "1px solid #38bdf8"
+                        : "1px solid rgba(255, 255, 255, 0.1)",
+                      borderRadius: isUser ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
+                      padding: "10px 12px",
+                    }}
+                  >
+                    <div style={{ fontSize: "11px", lineHeight: 1.45, color: "#ffffff" }}>
+                      {msg.text}
+                    </div>
+                    <div style={{ fontSize: "9px", color: "rgba(255, 255, 255, 0.4)", textAlign: "right", marginTop: "3px" }}>
+                      {msg.time}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {isGenerating && (
+                <div style={{ alignSelf: "flex-start", color: "#38bdf8", fontSize: "11px", fontStyle: "italic" }}>
+                  Generating flight routes & stays...
+                </div>
+              )}
+              <div ref={chatBottomRef} />
+            </div>
+          </ScrollableContainer>
+
+          <div style={{ padding: "6px 12px", display: "flex", gap: "6px", overflowX: "auto", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+            {[
+              "Plan a chill 5-day escape",
+              "Wild adventure trip in Europe",
+              "Budget flight under $500",
+            ].map((p, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleSendChat(p)}
+                style={{
+                  background: "rgba(56, 189, 248, 0.15)",
+                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                  borderRadius: "12px",
+                  padding: "4px 8px",
+                  color: "#38bdf8",
+                  fontSize: "10px",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                }}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ padding: "10px 14px", display: "flex", gap: "8px", borderTop: "1px solid rgba(255,255,255,0.08)", background: "#0c1527" }}>
+            <input
+              type="text"
+              placeholder="Tell Wayvora what trip you want..."
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSendChat()}
+              style={{
+                flex: 1,
+                background: "rgba(255, 255, 255, 0.08)",
+                border: "1px solid rgba(255, 255, 255, 0.15)",
+                borderRadius: "10px",
+                padding: "8px 12px",
+                color: "#ffffff",
+                fontSize: "11px",
+                outline: "none",
+              }}
+            />
+            <button
+              onClick={() => handleSendChat()}
+              style={{
+                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                border: "none",
+                borderRadius: "10px",
+                padding: "8px 14px",
+                color: "#ffffff",
+                fontSize: "11px",
+                fontWeight: 800,
+                cursor: "pointer",
+              }}
+            >
+              Send
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── TRIP OVERVIEW MODAL (SCREENSHOT 2) ─── */}
+      {showOverviewModal && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.75)",
+            backdropFilter: "blur(8px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 60,
+            padding: "16px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "320px",
+              background: "#ffffff",
+              color: "#0f172a",
+              borderRadius: "20px",
+              padding: "18px",
+              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.5)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <span style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>Trip Overview</span>
+              <button
+                onClick={() => setShowOverviewModal(false)}
+                style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1fr", gap: "8px", background: "#f8fafc", padding: "10px", borderRadius: "12px", marginBottom: "14px" }}>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "14px" }}>🏙️</div>
+                <div style={{ fontSize: "12px", fontWeight: 800 }}>1</div>
+                <div style={{ fontSize: "9px", color: "#64748b" }}>Cities</div>
+              </div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "14px" }}>📅</div>
+                <div style={{ fontSize: "10px", fontWeight: 800 }}>Jun 17 - 21</div>
+                <div style={{ fontSize: "9px", color: "#64748b" }}>Duration</div>
+              </div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: "14px" }}>✈️</div>
+                <div style={{ fontSize: "11px", fontWeight: 800 }}>Flight</div>
+                <div style={{ fontSize: "9px", color: "#64748b" }}>Transport</div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: "12px", fontWeight: 800, marginBottom: "8px" }}>Day-by-Day Summary</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "11px", marginBottom: "14px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#0284c7", fontWeight: 700 }}>Day 1 - Istanbul Arrival</span>
+                <span style={{ color: "#64748b" }}>5 stops</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#0284c7", fontWeight: 700 }}>Day 2 - Historical Bosphorus</span>
+                <span style={{ color: "#64748b" }}>4 stops</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#0284c7", fontWeight: 700 }}>Day 3 - Modern Art & Food</span>
+                <span style={{ color: "#64748b" }}>4 stops</span>
+              </div>
+            </div>
+
+            <div style={{ background: "#f1f5f9", padding: "8px 12px", borderRadius: "10px", fontSize: "10px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>CDG 11:40</span>
+              <span style={{ color: "#0284c7", fontWeight: 800 }}>✈️ 3H 40M</span>
+              <span>IST 16:20</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Backward-compatible alias
+export const AetherApp = WayvoraApp;
+
+
+// ─── EXAMÍNATE APP (GAMIFIED STEM & CURRICULUM ENGINE) ───────────────────────
+export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
+  const [currentView, setCurrentView] = useState<"hub" | "quiz" | "tracks" | "avatar">("hub");
+
+  // Hub & Gamification state
+  const [selectedSubject, setSelectedSubject] = useState<"chemistry" | "math">("chemistry");
+  const [streak] = useState(12);
+  const [xp, setXp] = useState(180);
+  const [hearts, setHearts] = useState(5);
+
+  // Quiz state
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [quizStatus, setQuizStatus] = useState<"idle" | "correct" | "wrong">("idle");
+  const [quizProgress, setQuizProgress] = useState(3);
+
+  // Curriculum track state
+  const [selectedTrack, setSelectedTrack] = useState<"ib" | "alevel" | "igcse">("alevel");
+
+  // Avatar customizer state
+  const [avatarTab, setAvatarTab] = useState<"hair" | "skin" | "outfits">("hair");
+  const [selectedHair, setSelectedHair] = useState(11);
+  const [selectedSkin, setSelectedSkin] = useState("#d49b6a");
+  const [selectedOutfit, setSelectedOutfit] = useState("#ffffff");
+  const [visorColor] = useState("#10b981");
+
+  const hairColors = [
+    "#8b3a1a", "#4a2a18", "#78350f", "#b45309",
+    "#1e293b", "#334155", "#475569", "#cbd5e1",
+    "#1c1917", "#573016", "#292524", "#1e1b4b"
+  ];
+  const skinTones = ["#fce7d2", "#f3c59a", "#d49b6a", "#a16207", "#5c3317"];
+  const outfitColors = ["#ffffff", "#0284c7", "#10b981", "#8b5cf6", "#f43f5e"];
+
+  const handleRandomizeAvatar = () => {
+    setSelectedHair(Math.floor(Math.random() * hairColors.length));
+    setSelectedSkin(skinTones[Math.floor(Math.random() * skinTones.length)]);
+    setSelectedOutfit(outfitColors[Math.floor(Math.random() * outfitColors.length)]);
+  };
+
+  const handleCheckAnswer = () => {
+    if (selectedOption === null) return;
+    if (selectedOption === 1) {
+      setQuizStatus("correct");
+      setXp((prev) => prev + 20);
+    } else {
+      setQuizStatus("wrong");
+      setHearts((prev) => Math.max(1, prev - 1));
+    }
+  };
+
+  const handleNextQuestion = () => {
+    setQuizStatus("idle");
+    setSelectedOption(null);
+    setQuizProgress((prev) => (prev >= 5 ? 1 : prev + 1));
+  };
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        backgroundColor: "#0b1222",
+        color: "#ffffff",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        userSelect: "none",
+        fontFamily:
+          "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif",
+      }}
+    >
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 1: MAIN LEARN HUB (MAP & ACTIVE QUESTS) ────────────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "hub" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          {/* Top Bar Stats */}
+          <div
+            style={{
+              padding: "10px 14px 8px 14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+            }}
+          >
+            {/* Back to Phone Home */}
+            <button
+              onClick={onBack}
+              style={{
+                background: "rgba(255, 255, 255, 0.08)",
+                border: "none",
+                borderRadius: "10px",
+                padding: "5px 9px",
+                color: "#94a3b8",
+                fontSize: "11px",
+                fontWeight: 600,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "3px",
+              }}
+            >
+              <span>‹</span> Home
+            </button>
+
+            {/* Gamification Stats */}
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              {/* Streak */}
+              <div
+                style={{
+                  background: "rgba(245, 158, 11, 0.15)",
+                  border: "1px solid rgba(245, 158, 11, 0.3)",
+                  borderRadius: "14px",
+                  padding: "4px 8px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  color: "#fbbf24",
+                }}
+              >
+                <span>🔥</span>
+                <span>{streak}</span>
+              </div>
+
+              {/* XP */}
+              <div
+                style={{
+                  background: "rgba(56, 189, 248, 0.15)",
+                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                  borderRadius: "14px",
+                  padding: "4px 8px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  color: "#38bdf8",
+                }}
+              >
+                <span>✨</span>
+                <span>{xp}</span>
+              </div>
+
+              {/* Hearts */}
+              <div
+                style={{
+                  background: "rgba(244, 63, 94, 0.15)",
+                  border: "1px solid rgba(244, 63, 94, 0.3)",
+                  borderRadius: "14px",
+                  padding: "4px 8px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  color: "#f43f5e",
+                }}
+              >
+                <span>❤️</span>
+                <span>{hearts}/5</span>
+              </div>
+            </div>
+
+            {/* Avatar Profile Icon */}
+            <div
+              style={{
+                width: "32px",
+                height: "32px",
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                border: "2px solid #34d399",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                boxShadow: "0 2px 8px rgba(16, 185, 129, 0.4)",
+              }}
+              onClick={() => setCurrentView("avatar")}
+            >
+              <span style={{ fontSize: "16px" }}>👨‍🔬</span>
+            </div>
+          </div>
+
+          {/* Hub Body Scrollable */}
+          <ScrollableContainer style={{ flex: 1, padding: "12px 14px 70px 14px" }}>
+            {/* Subject Selector Pills */}
+            <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
+              <button
+                onClick={() => setSelectedSubject("chemistry")}
+                style={{
+                  flex: 1,
+                  background:
+                    selectedSubject === "chemistry"
+                      ? "rgba(16, 185, 129, 0.2)"
+                      : "rgba(255, 255, 255, 0.05)",
+                  border:
+                    selectedSubject === "chemistry"
+                      ? "1.5px solid #10b981"
+                      : "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "20px",
+                  padding: "8px 12px",
+                  color: selectedSubject === "chemistry" ? "#34d399" : "#94a3b8",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                <span>🧪</span>
+                <span>Chemistry (9701)</span>
+              </button>
+
+              <button
+                onClick={() => setSelectedSubject("math")}
+                style={{
+                  flex: 1,
+                  background:
+                    selectedSubject === "math"
+                      ? "rgba(56, 189, 248, 0.2)"
+                      : "rgba(255, 255, 255, 0.05)",
+                  border:
+                    selectedSubject === "math"
+                      ? "1.5px solid #38bdf8"
+                      : "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "20px",
+                  padding: "8px 12px",
+                  color: selectedSubject === "math" ? "#38bdf8" : "#94a3b8",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                <span>🧮</span>
+                <span>Maths (9709)</span>
+              </button>
+            </div>
+
+            {/* Active Quest Hero Card */}
+            <div
+              style={{
+                background:
+                  "linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.8) 100%)",
+                border: "2px solid #22c55e",
+                borderRadius: "20px",
+                padding: "16px",
+                marginBottom: "18px",
+                boxShadow: "0 10px 25px rgba(34, 197, 94, 0.15)",
                 position: "relative",
                 overflow: "hidden",
               }}
             >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "8px",
+                }}
+              >
+                <div
+                  style={{
+                    background: "#15803d",
+                    color: "#ffffff",
+                    fontSize: "9px",
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.1em",
+                    padding: "3px 8px",
+                    borderRadius: "10px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                  }}
+                >
+                  <span>🔥</span> ACTIVE QUEST
+                </div>
+                <div style={{ color: "#fbbf24", fontSize: "12px", letterSpacing: "2px" }}>
+                  ⭐ ⭐ ⭐
+                </div>
+              </div>
+
+              <div
+                style={{
+                  fontSize: "10px",
+                  color: "rgba(255, 255, 255, 0.65)",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  marginBottom: "2px",
+                }}
+              >
+                ATOMIC REALM • LESSON 1
+              </div>
+
+              <div
+                style={{
+                  fontSize: "18px",
+                  fontWeight: 800,
+                  color: "#ffffff",
+                  letterSpacing: "-0.5px",
+                  marginBottom: "2px",
+                }}
+              >
+                Subatomic Particles
+              </div>
+
+              <div
+                style={{
+                  fontSize: "11px",
+                  color: "#94a3b8",
+                  marginBottom: "14px",
+                }}
+              >
+                Protons, Neutrons & Electrons
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div
+                  style={{
+                    background: "rgba(255, 255, 255, 0.1)",
+                    borderRadius: "12px",
+                    padding: "4px 10px",
+                    fontSize: "11px",
+                    fontWeight: 800,
+                    color: "#fbbf24",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                  }}
+                >
+                  <span>✨</span> +20 XP
+                </div>
+
+                <button
+                  onClick={() => setCurrentView("quiz")}
+                  style={{
+                    background: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)",
+                    border: "none",
+                    borderRadius: "14px",
+                    padding: "10px 18px",
+                    color: "#ffffff",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    letterSpacing: "0.02em",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    cursor: "pointer",
+                    boxShadow: "0 4px 14px rgba(22, 163, 74, 0.4)",
+                    transition: "transform 0.15s ease",
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.04)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+                >
+                  <span>▶</span> Resume Practice
+                </button>
+              </div>
+            </div>
+
+            {/* Realms Header */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "12px",
+                paddingLeft: "4px",
+                paddingRight: "4px",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
+              >
+                <span>📚</span> 9701 Realms
+              </div>
+              <div
+                style={{
+                  background: "rgba(255, 255, 255, 0.08)",
+                  borderRadius: "10px",
+                  padding: "3px 8px",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  color: "#fbbf24",
+                }}
+              >
+                ✨ 0/274 Mastered
+              </div>
+            </div>
+
+            {/* Chapter List */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {/* Chapter 1 */}
+              <div
+                onClick={() => setCurrentView("quiz")}
+                style={{
+                  background: "rgba(30, 41, 59, 0.6)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "16px",
+                  padding: "12px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#10b981")}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.1)")
+                }
+              >
+                <div
+                  style={{
+                    width: "40px",
+                    height: "40px",
+                    borderRadius: "12px",
+                    background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "20px",
+                    boxShadow: "0 4px 10px rgba(16, 185, 129, 0.3)",
+                  }}
+                >
+                  ⚛️
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: "9px",
+                      fontWeight: 800,
+                      color: "#10b981",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    CHAPTER 1
+                  </div>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
+                    Atomic Realm
+                  </div>
+                  <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                    Subatomic Particles & Orbitals
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      marginTop: "6px",
+                      fontSize: "9px",
+                      color: "#64748b",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>📖 3 Subchapters</span>
+                    <span style={{ color: "#fbbf24" }}>⭐ 0/9</span>
+                  </div>
+                </div>
+                <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
+              </div>
+
+              {/* Chapter 2 */}
+              <div
+                onClick={() => setCurrentView("quiz")}
+                style={{
+                  background: "rgba(30, 41, 59, 0.6)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "16px",
+                  padding: "12px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#38bdf8")}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.1)")
+                }
+              >
+                <div
+                  style={{
+                    width: "40px",
+                    height: "40px",
+                    borderRadius: "12px",
+                    background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "20px",
+                    boxShadow: "0 4px 10px rgba(2, 132, 199, 0.3)",
+                  }}
+                >
+                  ▦
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: "9px",
+                      fontWeight: 800,
+                      color: "#38bdf8",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    CHAPTER 2
+                  </div>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
+                    Periodic Kingdom
+                  </div>
+                  <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                    Trends & Elemental Families
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      marginTop: "6px",
+                      fontSize: "9px",
+                      color: "#64748b",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>📖 2 Subchapters</span>
+                    <span style={{ color: "#fbbf24" }}>⭐ 0/6</span>
+                  </div>
+                </div>
+                <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
+              </div>
+
+              {/* Chapter 3 */}
+              <div
+                onClick={() => setCurrentView("quiz")}
+                style={{
+                  background: "rgba(30, 41, 59, 0.6)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "16px",
+                  padding: "12px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#a855f7")}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.1)")
+                }
+              >
+                <div
+                  style={{
+                    width: "40px",
+                    height: "40px",
+                    borderRadius: "12px",
+                    background: "linear-gradient(135deg, #9333ea 0%, #7e22ce 100%)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "20px",
+                    boxShadow: "0 4px 10px rgba(147, 51, 234, 0.3)",
+                  }}
+                >
+                  🧬
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: "9px",
+                      fontWeight: 800,
+                      color: "#c084fc",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    CHAPTER 3
+                  </div>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
+                    Bonding Citadel
+                  </div>
+                  <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                    Ionic, Covalent & VSEPR
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      marginTop: "6px",
+                      fontSize: "9px",
+                      color: "#64748b",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>📖 2 Subchapters</span>
+                    <span style={{ color: "#fbbf24" }}>⭐ 0/6</span>
+                  </div>
+                </div>
+                <div style={{ color: "#94a3b8", fontSize: "16px" }}>›</div>
+              </div>
+            </div>
+          </ScrollableContainer>
+
+          {/* Floating Mascot Puppy */}
+          <div
+            style={{
+              position: "absolute",
+              right: "16px",
+              bottom: "58px",
+              width: "56px",
+              height: "56px",
+              cursor: "pointer",
+              zIndex: 20,
+              filter: "drop-shadow(0 6px 12px rgba(0,0,0,0.5))",
+            }}
+            onClick={() => setCurrentView("avatar")}
+            title="Assistant Puppy"
+          >
+            <svg viewBox="0 0 100 100" width="100%" height="100%">
+              {/* Dog Body */}
+              <ellipse cx="50" cy="65" rx="30" ry="25" fill="#ffffff" />
+              <ellipse cx="32" cy="68" rx="12" ry="16" fill="#8d5524" />
+              {/* Dog Head */}
+              <circle cx="50" cy="40" r="24" fill="#ffffff" />
+              {/* Dog Ears */}
+              <ellipse cx="28" cy="32" rx="8" ry="16" fill="#8d5524" transform="rotate(-15 28 32)" />
+              <ellipse cx="72" cy="32" rx="8" ry="16" fill="#8d5524" transform="rotate(15 72 32)" />
+              {/* Dog Eyes */}
+              <circle cx="42" cy="38" r="3.5" fill="#0f172a" />
+              <circle cx="58" cy="38" r="3.5" fill="#0f172a" />
+              <circle cx="43" cy="37" r="1" fill="#ffffff" />
+              <circle cx="59" cy="37" r="1" fill="#ffffff" />
+              {/* Nose */}
+              <ellipse cx="50" cy="46" rx="4" ry="3" fill="#0f172a" />
+              {/* Mouth */}
+              <path d="M47 48 Q50 51 53 48" stroke="#0f172a" strokeWidth="1.5" fill="none" />
+              {/* Paws */}
+              <ellipse cx="40" cy="85" rx="8" ry="5" fill="#ffffff" />
+              <ellipse cx="60" cy="85" rx="8" ry="5" fill="#ffffff" />
+            </svg>
+          </div>
+
+          {/* Bottom Navigation Bar */}
+          <div
+            style={{
+              height: "54px",
+              borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#0c1527",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+              zIndex: 30,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "3px",
+                color: "#22c55e",
+                cursor: "pointer",
+              }}
+              onClick={() => setCurrentView("hub")}
+            >
+              <span style={{ fontSize: "16px" }}>🗺️</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Learn</span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "3px",
+                color: "#94a3b8",
+                cursor: "pointer",
+              }}
+              onClick={() => setCurrentView("quiz")}
+            >
+              <span style={{ fontSize: "16px" }}>⚡</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Practice</span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "3px",
+                color: "#94a3b8",
+                cursor: "pointer",
+              }}
+              onClick={() => setCurrentView("tracks")}
+            >
+              <span style={{ fontSize: "16px" }}>🏆</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Tracks</span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "3px",
+                color: "#94a3b8",
+                cursor: "pointer",
+              }}
+              onClick={() => setCurrentView("avatar")}
+            >
+              <span style={{ fontSize: "16px" }}>👤</span>
+              <span style={{ fontSize: "9px", fontWeight: 700 }}>Avatar</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 2: INTERACTIVE PRACTICE QUIZ (SCREENSHOT 1) ────────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "quiz" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "14px 16px 18px 16px",
+            overflowY: "auto",
+          }}
+        >
+          {/* Top Quiz Header with Progress & Hearts */}
+          <div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                marginBottom: "16px",
+              }}
+            >
+              <button
+                onClick={() => setCurrentView("hub")}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#94a3b8",
+                  fontSize: "18px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  padding: "4px",
+                }}
+              >
+                ✕
+              </button>
+
+              {/* Progress Bar */}
+              <div
+                style={{
+                  flex: 1,
+                  height: "8px",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  borderRadius: "4px",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${(quizProgress / 5) * 100}%`,
+                    height: "100%",
+                    background: "linear-gradient(90deg, #10b981 0%, #38bdf8 100%)",
+                    borderRadius: "4px",
+                    transition: "width 0.3s ease",
+                  }}
+                />
+              </div>
+
+              {/* Hearts Badge */}
+              <div
+                style={{
+                  background: "rgba(244, 63, 94, 0.15)",
+                  border: "1px solid rgba(244, 63, 94, 0.3)",
+                  borderRadius: "12px",
+                  padding: "3px 8px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  color: "#f43f5e",
+                }}
+              >
+                <span>❤️</span>
+                <span>{hearts}</span>
+              </div>
+            </div>
+
+            {/* Category Badges */}
+            <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
+              <span
+                style={{
+                  background: "rgba(16, 185, 129, 0.2)",
+                  color: "#34d399",
+                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                  borderRadius: "8px",
+                  padding: "2px 8px",
+                  fontSize: "9px",
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                }}
+              >
+                Atomic Structure
+              </span>
+              <span
+                style={{
+                  background: "rgba(2, 132, 199, 0.2)",
+                  color: "#38bdf8",
+                  border: "1px solid rgba(2, 132, 199, 0.35)",
+                  borderRadius: "8px",
+                  padding: "2px 8px",
+                  fontSize: "9px",
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                }}
+              >
+                EASY
+              </span>
+            </div>
+
+            {/* Question Heading */}
+            <div
+              style={{
+                fontSize: "15px",
+                fontWeight: 800,
+                color: "#ffffff",
+                lineHeight: 1.35,
+                letterSpacing: "-0.3px",
+                marginBottom: "14px",
+              }}
+            >
+              Which subatomic particle is found in the nucleus and has no net electrical charge?
+            </div>
+
+            {/* Interactive SVG Atom Model */}
+            <div
+              style={{
+                background: "rgba(15, 23, 42, 0.6)",
+                border: "1px solid rgba(255, 255, 255, 0.08)",
+                borderRadius: "16px",
+                padding: "10px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                marginBottom: "16px",
+                height: "100px",
+              }}
+            >
+              <svg viewBox="0 0 200 100" width="100%" height="100%">
+                {/* Outer Electron Orbit */}
+                <ellipse
+                  cx="100"
+                  cy="50"
+                  rx="75"
+                  ry="25"
+                  fill="none"
+                  stroke="#22c55e"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 3"
+                  opacity="0.85"
+                />
+                {/* Inner Electron Orbit */}
+                <ellipse
+                  cx="100"
+                  cy="50"
+                  rx="45"
+                  ry="16"
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 3"
+                  opacity="0.85"
+                />
+
+                {/* Nucleus Core */}
+                <circle cx="100" cy="50" r="14" fill="#f97316" />
+                <circle cx="100" cy="50" r="11" fill="#ea580c" />
+                <text
+                  x="100"
+                  y="53"
+                  textAnchor="middle"
+                  fill="#ffffff"
+                  fontSize="7.5"
+                  fontWeight="800"
+                  fontFamily="sans-serif"
+                >
+                  11p+ 12n
+                </text>
+
+                {/* Electrons on orbits */}
+                <circle cx="25" cy="50" r="3.5" fill="#22c55e" />
+                <circle cx="175" cy="50" r="3.5" fill="#22c55e" />
+                <circle cx="100" cy="25" r="3.5" fill="#22c55e" />
+                <circle cx="100" cy="75" r="3.5" fill="#22c55e" />
+
+                <circle cx="55" cy="50" r="3.5" fill="#38bdf8" />
+                <circle cx="145" cy="50" r="3.5" fill="#38bdf8" />
+              </svg>
+            </div>
+
+            {/* Answer Options Grid */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {[
-                0.7, 0.4, 0.9, 0.6, 0.3, 0.75, 0.95, 0.5, 0.85, 0.4,
-                0.6, 0.3, 0.7, 0.9, 0.55, 0.8, 0.4, 0.7, 0.65, 0.3,
-              ].map((val, i) => {
-                const activeAmp = isPlaying ? (val * (volume / 100) * (0.6 + (bass / 100) * 0.4)) : 0.08;
-                const duration = isPlaying ? `${0.5 + (100 - bass) * 0.005}s` : "0s";
+                { label: "A", name: "Proton", detail: "Positive (+1)" },
+                { label: "B", name: "Neutron", detail: "Neutral (0)" },
+                { label: "C", "name": "Electron", detail: "Negative (-1)" },
+                { label: "D", name: "Positron", detail: "Antimatter (+1)" },
+              ].map((opt, idx) => {
+                const isSelected = selectedOption === idx;
+                const isCorrect = quizStatus === "correct" && idx === 1;
+                const isWrong = quizStatus === "wrong" && isSelected;
+
+                let borderColor = "rgba(255, 255, 255, 0.1)";
+                let bgColor = "rgba(30, 41, 59, 0.5)";
+
+                if (isSelected) {
+                  borderColor = "#38bdf8";
+                  bgColor = "rgba(56, 189, 248, 0.15)";
+                }
+                if (isCorrect) {
+                  borderColor = "#22c55e";
+                  bgColor = "rgba(34, 197, 94, 0.25)";
+                }
+                if (isWrong) {
+                  borderColor = "#ef4444";
+                  bgColor = "rgba(239, 68, 68, 0.25)";
+                }
+
                 return (
                   <div
-                    key={i}
-                    style={{
-                      width: "5px",
-                      height: `${activeAmp * 90}%`,
-                      background: isPlaying
-                        ? "linear-gradient(to top, #7c3aed, #c084fc)"
-                        : "rgba(255,255,255,0.15)",
-                      borderRadius: "2px",
-                      transformOrigin: "center",
-                      animation: isPlaying
-                        ? `bounce-eq ${duration} ease-in-out infinite alternate`
-                        : "none",
-                      animationDelay: isPlaying ? `${i * 0.04}s` : "0s",
-                      transition: "height 0.2s ease, background-color 0.2s",
+                    key={idx}
+                    onClick={() => {
+                      if (quizStatus !== "correct") {
+                        setSelectedOption(idx);
+                        setQuizStatus("idle");
+                      }
                     }}
-                  />
+                    style={{
+                      border: `1.5px solid ${borderColor}`,
+                      background: bgColor,
+                      borderRadius: "14px",
+                      padding: "10px 14px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        borderRadius: "8px",
+                        background: isSelected
+                          ? "#38bdf8"
+                          : isCorrect
+                          ? "#22c55e"
+                          : "rgba(255, 255, 255, 0.1)",
+                        color: isSelected || isCorrect ? "#0f172a" : "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "12px",
+                        fontWeight: 800,
+                      }}
+                    >
+                      {opt.label}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
+                        {opt.name}
+                      </div>
+                      <div style={{ fontSize: "10px", color: "#94a3b8" }}>
+                        {opt.detail}
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
+            </div>
+          </div>
 
-              {/* Central Play Indicator */}
+          {/* Bottom Action / Feedback Button */}
+          <div style={{ marginTop: "14px" }}>
+            {quizStatus === "correct" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div
+                  style={{
+                    color: "#22c55e",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    textAlign: "center",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
+                  }}
+                >
+                  <span>✓</span> EXCELLENT! +20 XP ✨
+                </div>
+                <button
+                  onClick={handleNextQuestion}
+                  style={{
+                    width: "100%",
+                    background: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)",
+                    border: "none",
+                    borderRadius: "14px",
+                    padding: "12px",
+                    color: "#ffffff",
+                    fontSize: "13px",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                    boxShadow: "0 4px 14px rgba(34, 197, 94, 0.4)",
+                  }}
+                >
+                  CONTINUE ▶
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={() => setIsPlaying(!isPlaying)}
+                onClick={handleCheckAnswer}
+                disabled={selectedOption === null}
+                style={{
+                  width: "100%",
+                  background:
+                    selectedOption !== null
+                      ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)"
+                      : "rgba(255, 255, 255, 0.1)",
+                  border: "none",
+                  borderRadius: "14px",
+                  padding: "12px",
+                  color: selectedOption !== null ? "#ffffff" : "rgba(255, 255, 255, 0.4)",
+                  fontSize: "13px",
+                  fontWeight: 800,
+                  letterSpacing: "0.05em",
+                  cursor: selectedOption !== null ? "pointer" : "not-allowed",
+                  boxShadow:
+                    selectedOption !== null
+                      ? "0 4px 14px rgba(2, 132, 199, 0.4)"
+                      : "none",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                CHECK ANSWER
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 3: CURRICULUM TRACK SELECTION (SCREENSHOT 3) ────────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "tracks" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "14px 16px 18px 16px",
+            overflowY: "auto",
+          }}
+        >
+          <div>
+            {/* Top Navigation */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: "14px",
+              }}
+            >
+              <button
+                onClick={() => setCurrentView("hub")}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#94a3b8",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <span>‹</span> EXAMÍNATE
+              </button>
+
+              <div
+                style={{
+                  width: "100px",
+                  height: "6px",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  borderRadius: "3px",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: "40%",
+                    height: "100%",
+                    background: "#38bdf8",
+                  }}
+                />
+              </div>
+
+              <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 700 }}>
+                2/5
+              </span>
+            </div>
+
+            <div
+              style={{
+                fontSize: "9px",
+                fontWeight: 800,
+                color: "#38bdf8",
+                textTransform: "uppercase",
+                letterSpacing: "0.1em",
+                marginBottom: "2px",
+              }}
+            >
+              STEP 2 OF 5
+            </div>
+
+            <div
+              style={{
+                fontSize: "17px",
+                fontWeight: 800,
+                color: "#ffffff",
+                letterSpacing: "-0.4px",
+                marginBottom: "4px",
+              }}
+            >
+              Choose Curriculum Track
+            </div>
+
+            <div
+              style={{
+                fontSize: "10px",
+                color: "#94a3b8",
+                lineHeight: 1.4,
+                marginBottom: "14px",
+              }}
+            >
+              Select your target academic curriculum. Examínate customizes questions, formula references, and past paper drills.
+            </div>
+
+            {/* Tracks List */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {/* Track 1: IB DP */}
+              <div
+                onClick={() => setSelectedTrack("ib")}
+                style={{
+                  border:
+                    selectedTrack === "ib"
+                      ? "1.5px solid #22c55e"
+                      : "1px solid rgba(255, 255, 255, 0.1)",
+                  background:
+                    selectedTrack === "ib"
+                      ? "rgba(34, 197, 94, 0.12)"
+                      : "rgba(30, 41, 59, 0.4)",
+                  borderRadius: "16px",
+                  padding: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: "6px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontSize: "18px" }}>🌐</span>
+                    <div>
+                      <span
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: 800,
+                          color: "#22c55e",
+                          marginRight: "6px",
+                        }}
+                      >
+                        IB DP
+                      </span>
+                      <span
+                        style={{
+                          background: "rgba(34, 197, 94, 0.2)",
+                          color: "#4ade80",
+                          fontSize: "8px",
+                          fontWeight: 800,
+                          padding: "2px 6px",
+                          borderRadius: "6px",
+                        }}
+                      >
+                        IB Scholar
+                      </span>
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      width: "18px",
+                      height: "18px",
+                      borderRadius: "50%",
+                      border:
+                        selectedTrack === "ib"
+                          ? "5px solid #22c55e"
+                          : "1.5px solid rgba(255, 255, 255, 0.3)",
+                      background: selectedTrack === "ib" ? "#ffffff" : "transparent",
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
+                  International Baccalaureate
+                </div>
+                <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                  Diploma Programme (HL & SL)
+                </div>
+              </div>
+
+              {/* Track 2: A Level */}
+              <div
+                onClick={() => setSelectedTrack("alevel")}
+                style={{
+                  border:
+                    selectedTrack === "alevel"
+                      ? "2px solid #38bdf8"
+                      : "1px solid rgba(255, 255, 255, 0.1)",
+                  background:
+                    selectedTrack === "alevel"
+                      ? "rgba(56, 189, 248, 0.15)"
+                      : "rgba(30, 41, 59, 0.4)",
+                  borderRadius: "16px",
+                  padding: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  boxShadow:
+                    selectedTrack === "alevel"
+                      ? "0 4px 18px rgba(56, 189, 248, 0.2)"
+                      : "none",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: "6px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontSize: "18px" }}>🎖️</span>
+                    <div>
+                      <span
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: 800,
+                          color: "#38bdf8",
+                          marginRight: "6px",
+                        }}
+                      >
+                        A LEVEL
+                      </span>
+                      <span
+                        style={{
+                          background: "rgba(56, 189, 248, 0.2)",
+                          color: "#7dd3fc",
+                          fontSize: "8px",
+                          fontWeight: 800,
+                          padding: "2px 6px",
+                          borderRadius: "6px",
+                        }}
+                      >
+                        A-Level Candidate
+                      </span>
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      width: "18px",
+                      height: "18px",
+                      borderRadius: "50%",
+                      background: "#38bdf8",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "#0f172a",
+                      fontSize: "11px",
+                      fontWeight: 800,
+                    }}
+                  >
+                    ✓
+                  </div>
+                </div>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
+                  Cambridge & Edexcel International A Level
+                </div>
+                <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                  Advanced Level (AS & A2) • 9701 / 9709
+                </div>
+              </div>
+
+              {/* Track 3: IGCSE */}
+              <div
+                onClick={() => setSelectedTrack("igcse")}
+                style={{
+                  border:
+                    selectedTrack === "igcse"
+                      ? "1.5px solid #c084fc"
+                      : "1px solid rgba(255, 255, 255, 0.1)",
+                  background:
+                    selectedTrack === "igcse"
+                      ? "rgba(192, 132, 252, 0.12)"
+                      : "rgba(30, 41, 59, 0.4)",
+                  borderRadius: "16px",
+                  padding: "12px",
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: "6px",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ fontSize: "18px" }}>📖</span>
+                    <div>
+                      <span
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: 800,
+                          color: "#c084fc",
+                          marginRight: "6px",
+                        }}
+                      >
+                        IGCSE
+                      </span>
+                      <span
+                        style={{
+                          background: "rgba(192, 132, 252, 0.2)",
+                          color: "#d8b4fe",
+                          fontSize: "8px",
+                          fontWeight: 800,
+                          padding: "2px 6px",
+                          borderRadius: "6px",
+                        }}
+                      >
+                        IGCSE Scholar
+                      </span>
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      width: "18px",
+                      height: "18px",
+                      borderRadius: "50%",
+                      border:
+                        selectedTrack === "igcse"
+                          ? "5px solid #c084fc"
+                          : "1.5px solid rgba(255, 255, 255, 0.3)",
+                      background: selectedTrack === "igcse" ? "#ffffff" : "transparent",
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
+                  Cambridge & Pearson IGCSE / O Level
+                </div>
+                <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px" }}>
+                  Core & Extended Curricula
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Continue Button */}
+          <button
+            onClick={() => setCurrentView("hub")}
+            style={{
+              width: "100%",
+              background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
+              border: "none",
+              borderRadius: "14px",
+              padding: "12px",
+              color: "#ffffff",
+              fontSize: "12px",
+              fontWeight: 800,
+              letterSpacing: "0.04em",
+              cursor: "pointer",
+              boxShadow: "0 4px 14px rgba(2, 132, 199, 0.4)",
+              marginTop: "12px",
+            }}
+          >
+            CONTINUE TO SELECT SUBJECTS
+          </button>
+        </div>
+      )}
+
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 4: CREATE YOUR CHARACTER / AVATAR (SCREENSHOT 4) ───────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "avatar" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "14px 16px 18px 16px",
+            overflowY: "auto",
+          }}
+        >
+          <div>
+            {/* Top Navigation */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: "10px",
+              }}
+            >
+              <button
+                onClick={() => setCurrentView("hub")}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#94a3b8",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <span>‹</span> EXAMÍNATE
+              </button>
+
+              <div
+                style={{
+                  width: "100px",
+                  height: "6px",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  borderRadius: "3px",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: "25%",
+                    height: "100%",
+                    background: "#22c55e",
+                  }}
+                />
+              </div>
+
+              <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 700 }}>
+                1/5
+              </span>
+            </div>
+
+            <div
+              style={{
+                fontSize: "9px",
+                fontWeight: 800,
+                color: "#22c55e",
+                textTransform: "uppercase",
+                letterSpacing: "0.1em",
+                marginBottom: "2px",
+              }}
+            >
+              STEP 1 OF 4
+            </div>
+
+            <div
+              style={{
+                fontSize: "17px",
+                fontWeight: 800,
+                color: "#ffffff",
+                letterSpacing: "-0.4px",
+                marginBottom: "2px",
+              }}
+            >
+              Create Your Character
+            </div>
+
+            <div
+              style={{
+                fontSize: "10px",
+                color: "#94a3b8",
+                marginBottom: "12px",
+              }}
+            >
+              Customize your avatar and choose your display name.
+            </div>
+
+            {/* Character Preview Canvas */}
+            <div
+              style={{
+                background: "rgba(15, 23, 42, 0.7)",
+                border: "1px solid rgba(255, 255, 255, 0.1)",
+                borderRadius: "20px",
+                padding: "14px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                position: "relative",
+                marginBottom: "14px",
+              }}
+            >
+              <button
+                onClick={handleRandomizeAvatar}
                 style={{
                   position: "absolute",
+                  right: "12px",
+                  top: "12px",
+                  background: "rgba(56, 189, 248, 0.15)",
+                  border: "1px solid rgba(56, 189, 248, 0.3)",
+                  borderRadius: "10px",
+                  padding: "4px 8px",
+                  color: "#38bdf8",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  cursor: "pointer",
+                }}
+              >
+                <span>🔀</span> Randomize
+              </button>
+
+              {/* Dynamic SVG Scientist Character */}
+              <div style={{ width: "110px", height: "110px" }}>
+                <svg viewBox="0 0 120 120" width="100%" height="100%">
+                  {/* Backdrop Glow */}
+                  <circle cx="60" cy="60" r="48" fill="rgba(30, 41, 59, 0.6)" />
+
+                  {/* Body & Lab Coat */}
+                  <path d="M36 120 C36 85 84 85 84 120 Z" fill={selectedOutfit} />
+                  <polygon points="60,88 52,120 68,120" fill="#0f172a" opacity="0.1" />
+
+                  {/* Stethoscope / Flask */}
+                  <circle cx="60" cy="94" r="5" fill="#059669" />
+                  <path d="M85 92 Q92 90 92 104 Q92 112 85 112 Z" fill="#34d399" opacity="0.9" />
+
+                  {/* Head & Skin */}
+                  <ellipse cx="60" cy="55" rx="26" ry="24" fill={selectedSkin} />
+
+                  {/* Eyes */}
+                  <circle cx="50" cy="54" r="5" fill="#ffffff" />
+                  <circle cx="70" cy="54" r="5" fill="#ffffff" />
+                  <circle cx="50" cy="54" r="3" fill="#0f172a" />
+                  <circle cx="70" cy="54" r="3" fill="#0f172a" />
+
+                  {/* Mouth */}
+                  <path d="M57 65 Q60 67 63 65" stroke="#0f172a" strokeWidth="1.5" fill="none" />
+
+                  {/* Hair */}
+                  <path
+                    d="M34 50 C34 30 86 30 86 50 C80 34 40 34 34 50 Z"
+                    fill={hairColors[selectedHair % hairColors.length]}
+                  />
+
+                  {/* Visor Hat */}
+                  <path d="M36 44 C36 32 84 32 84 44 Z" fill={visorColor} />
+                  <rect x="42" y="38" width="36" height="4" rx="2" fill="#fbbf24" />
+                  <circle cx="60" cy="36" r="2.5" fill="#38bdf8" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Customization Tabs */}
+            <div style={{ display: "flex", gap: "6px", marginBottom: "12px" }}>
+              {(["hair", "skin", "outfits"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setAvatarTab(tab)}
+                  style={{
+                    flex: 1,
+                    background:
+                      avatarTab === tab ? "#22c55e" : "rgba(255, 255, 255, 0.08)",
+                    border: "none",
+                    borderRadius: "10px",
+                    padding: "6px 0",
+                    color: avatarTab === tab ? "#0f172a" : "#ffffff",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    textTransform: "capitalize",
+                    cursor: "pointer",
+                  }}
+                >
+                  {tab === "hair" ? "Hair" : tab === "skin" ? "Skin Tone" : "Outfits"}
+                </button>
+              ))}
+            </div>
+
+            {/* Items Grid */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(4, 1fr)",
+                gap: "8px",
+                background: "rgba(15, 23, 42, 0.4)",
+                border: "1px solid rgba(255, 255, 255, 0.08)",
+                borderRadius: "14px",
+                padding: "10px",
+              }}
+            >
+              {avatarTab === "hair" &&
+                hairColors.map((color, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedHair(idx)}
+                    style={{
+                      height: "44px",
+                      borderRadius: "10px",
+                      background: "rgba(30, 41, 59, 0.7)",
+                      border:
+                        selectedHair === idx
+                          ? "2px solid #38bdf8"
+                          : "1px solid rgba(255, 255, 255, 0.1)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "22px",
+                        height: "22px",
+                        borderRadius: "50%",
+                        backgroundColor: color,
+                      }}
+                    />
+                  </div>
+                ))}
+
+              {avatarTab === "skin" &&
+                skinTones.map((color, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedSkin(color)}
+                    style={{
+                      height: "44px",
+                      borderRadius: "10px",
+                      background: "rgba(30, 41, 59, 0.7)",
+                      border:
+                        selectedSkin === color
+                          ? "2px solid #22c55e"
+                          : "1px solid rgba(255, 255, 255, 0.1)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "22px",
+                        height: "22px",
+                        borderRadius: "50%",
+                        backgroundColor: color,
+                      }}
+                    />
+                  </div>
+                ))}
+
+              {avatarTab === "outfits" &&
+                outfitColors.map((color, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedOutfit(color)}
+                    style={{
+                      height: "44px",
+                      borderRadius: "10px",
+                      background: "rgba(30, 41, 59, 0.7)",
+                      border:
+                        selectedOutfit === color
+                          ? "2px solid #c084fc"
+                          : "1px solid rgba(255, 255, 255, 0.1)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "22px",
+                        height: "22px",
+                        borderRadius: "6px",
+                        backgroundColor: color,
+                      }}
+                    />
+                  </div>
+                ))}
+            </div>
+          </div>
+
+          {/* Confirm Button */}
+          <button
+            onClick={() => setCurrentView("hub")}
+            style={{
+              width: "100%",
+              background: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)",
+              border: "none",
+              borderRadius: "14px",
+              padding: "12px",
+              color: "#ffffff",
+              fontSize: "12px",
+              fontWeight: 800,
+              letterSpacing: "0.04em",
+              cursor: "pointer",
+              boxShadow: "0 4px 14px rgba(34, 197, 94, 0.4)",
+              marginTop: "12px",
+            }}
+          >
+            SAVE AVATAR & RETURN
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Backward-compatible alias
+export const NeuralApp = ExaminateApp;
+
+
+// ─── REBOOKD APP (SERVICE REMINDERS & REPEAT CLIENT RETENTION) ───────────────
+export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
+  const [currentView, setCurrentView] = useState<"splash" | "today" | "clients" | "detail">("today");
+  const [activeTab, setActiveTab] = useState<"today" | "clients">("today");
+  const [filterCategory, setFilterCategory] = useState<"all" | "overdue" | "due" | "noservice">("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [showWhatsAppSent, setShowWhatsAppSent] = useState<boolean>(false);
+
+  // New client form state
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newService, setNewService] = useState("Gas Safety (CP12)");
+
+  // Client database
+  const [clients, setClients] = useState<
+    {
+      id: string;
+      name: string;
+      initials: string;
+      phone: string;
+      email: string;
+      service: string;
+      serviceInterval: string;
+      nextReminder: string;
+      daysRemaining: number;
+      status: "ON TRACK" | "DUE SOON" | "OVERDUE";
+      clientSince: string;
+      lastContacted: string;
+      historyCount: number;
+    }[]
+  >([
+    {
+      id: "client-1",
+      name: "Anna Haro",
+      initials: "AH",
+      phone: "+44 7700 900243",
+      email: "anna-haro@mac.com",
+      service: "Gas safety (CP12)",
+      serviceInterval: "Annual (12 Months)",
+      nextReminder: "18 Aug 2027",
+      daysRemaining: 358,
+      status: "ON TRACK",
+      clientSince: "2026",
+      lastContacted: "Never contacted",
+      historyCount: 1,
+    },
+    {
+      id: "client-2",
+      name: "David Miller",
+      initials: "DM",
+      phone: "+44 7822 194821",
+      email: "d.miller@londonheat.co.uk",
+      service: "Boiler Service & Flue Check",
+      serviceInterval: "Annual (12 Months)",
+      nextReminder: "30 Aug 2026",
+      daysRemaining: 5,
+      status: "DUE SOON",
+      clientSince: "2024",
+      lastContacted: "14 Jul 2025",
+      historyCount: 3,
+    },
+    {
+      id: "client-3",
+      name: "Sarah Jenkins",
+      initials: "SJ",
+      phone: "+44 7911 340912",
+      email: "s.jenkins@gmail.com",
+      service: "Central Heating Powerflush",
+      serviceInterval: "Bi-Annual (24 Months)",
+      nextReminder: "15 Oct 2026",
+      daysRemaining: 51,
+      status: "ON TRACK",
+      clientSince: "2025",
+      lastContacted: "10 Oct 2025",
+      historyCount: 2,
+    },
+  ]);
+
+  const [selectedClient, setSelectedClient] = useState<typeof clients[0]>(clients[0]);
+
+  const handleAddClient = () => {
+    if (!newName.trim()) return;
+    const initials = newName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "CL";
+
+    const newClient = {
+      id: `client-${Date.now()}`,
+      name: newName,
+      initials: initials,
+      phone: newPhone || "+44 7000 000000",
+      email: `${newName.toLowerCase().replace(/ /g, ".")}@example.com`,
+      service: newService,
+      serviceInterval: "Annual (12 Months)",
+      nextReminder: "25 Aug 2027",
+      daysRemaining: 365,
+      status: "ON TRACK" as const,
+      clientSince: "2026",
+      lastContacted: "Just added",
+      historyCount: 0,
+    };
+
+    setClients([newClient, ...clients]);
+    setSelectedClient(newClient);
+    setNewName("");
+    setNewPhone("");
+    setShowAddModal(false);
+    setActiveTab("clients");
+    setCurrentView("clients");
+  };
+
+  const handleSendReminder = () => {
+    setShowWhatsAppSent(true);
+    setTimeout(() => {
+      setShowWhatsAppSent(false);
+    }, 2500);
+  };
+
+  const filteredClients = clients.filter((c) => {
+    const matchesSearch =
+      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.phone.includes(searchQuery) ||
+      c.service.toLowerCase().includes(searchQuery.toLowerCase());
+    if (!matchesSearch) return false;
+    if (filterCategory === "overdue") return c.status === "OVERDUE";
+    if (filterCategory === "due") return c.status === "DUE SOON";
+    return true;
+  });
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        backgroundColor: currentView === "splash" ? "#07130e" : "#f8fafc",
+        color: currentView === "splash" ? "#ffffff" : "#0f172a",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        userSelect: "none",
+        fontFamily:
+          "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif",
+      }}
+    >
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 1: ONBOARDING / SPLASH SCREEN (SCREENSHOT 4) ───────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "splash" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "24px 20px 32px 20px",
+            background: "#07130e",
+          }}
+        >
+          {/* Header Step Progress */}
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <button
+                onClick={onBack}
+                style={{
+                  background: "rgba(255, 255, 255, 0.1)",
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "4px 10px",
+                  color: "#ffffff",
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                ‹ Back
+              </button>
+              <span style={{ fontSize: "11px", color: "#6ee7b7", fontWeight: 700 }}>Step 1 of 4</span>
+            </div>
+
+            {/* Mint Progress Line */}
+            <div style={{ width: "100%", height: "3px", backgroundColor: "rgba(255, 255, 255, 0.1)", borderRadius: "2px", overflow: "hidden" }}>
+              <div style={{ width: "25%", height: "100%", backgroundColor: "#10b981", borderRadius: "2px" }} />
+            </div>
+          </div>
+
+          {/* Logo & Headline */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "20px" }}>
+            {/* Rebookd Logo Icon */}
+            <div
+              style={{
+                width: "60px",
+                height: "60px",
+                borderRadius: "16px",
+                background: "linear-gradient(135deg, #064e3b 0%, #022c22 100%)",
+                border: "1px solid rgba(16, 185, 129, 0.4)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxShadow: "0 8px 24px rgba(16, 185, 129, 0.25)",
+              }}
+            >
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M6 4h7a5 5 0 0 1 0 10H6V4zm0 10l7 6"
+                  stroke="#34d399"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+
+            <div>
+              <div style={{ fontSize: "26px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.5px" }}>
+                Re<span style={{ color: "#34d399" }}>book</span>d
+              </div>
+              <div style={{ fontSize: "28px", fontWeight: 900, lineHeight: 1.15, color: "#ffffff", marginTop: "8px" }}>
+                Stop losing repeat business
+              </div>
+              <div style={{ fontSize: "13px", color: "#94a3b8", lineHeight: 1.5, marginTop: "10px" }}>
+                Sign in once. We'll tell you exactly when each boiler, heating, or trade client is due to rebook.
+              </div>
+            </div>
+          </div>
+
+          {/* Auth Action Buttons */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "24px" }}>
+            <button
+              onClick={() => {
+                setCurrentView("today");
+                setActiveTab("today");
+              }}
+              style={{
+                width: "100%",
+                background: "#ffffff",
+                border: "none",
+                borderRadius: "24px",
+                padding: "13px",
+                color: "#0f172a",
+                fontSize: "13px",
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+              }}
+            >
+              <span></span> Continue with Apple
+            </button>
+
+            <button
+              onClick={() => {
+                setCurrentView("today");
+                setActiveTab("today");
+              }}
+              style={{
+                width: "100%",
+                background: "rgba(255, 255, 255, 0.08)",
+                border: "1px solid rgba(255, 255, 255, 0.15)",
+                borderRadius: "24px",
+                padding: "13px",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Continue with Google
+            </button>
+
+            <button
+              onClick={() => {
+                setCurrentView("today");
+                setActiveTab("today");
+              }}
+              style={{
+                width: "100%",
+                background: "rgba(16, 185, 129, 0.12)",
+                border: "1.5px solid #10b981",
+                borderRadius: "24px",
+                padding: "13px",
+                color: "#34d399",
+                fontSize: "13px",
+                fontWeight: 700,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px",
+              }}
+            >
+              <span>👤</span> Explore as Guest (Offline)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 2: TODAY DASHBOARD (SCREENSHOT 2) ──────────────────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "today" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "#f8fafc" }}>
+          {/* Header */}
+          <div
+            style={{
+              padding: "14px 18px 12px 18px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              borderBottom: "1px solid #e2e8f0",
+              background: "#ffffff",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div
+                style={{
                   width: "36px",
                   height: "36px",
                   borderRadius: "50%",
-                  backgroundColor: "rgba(192, 132, 252, 0.9)",
-                  border: "1px solid rgba(255, 255, 255, 0.2)",
+                  backgroundColor: "#164e36",
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "14px",
+                  fontWeight: 800,
+                }}
+              >
+                I
+              </div>
+              <div>
+                <div style={{ fontSize: "10px", color: "#64748b", fontWeight: 600 }}>Tuesday 25 August</div>
+                <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>Good evening, Ibrahim</div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <button
+                onClick={onBack}
+                style={{
+                  background: "#f1f5f9",
+                  border: "none",
+                  borderRadius: "50%",
+                  width: "32px",
+                  height: "32px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
-                  color: "#000",
-                  outline: "none",
-                  boxShadow: "0 4px 12px rgba(124, 58, 237, 0.3)",
-                  transition: "transform 0.1s active",
+                  fontSize: "12px",
+                  color: "#475569",
                 }}
               >
-                {isPlaying ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <rect x="6" y="4" width="4" height="16" />
-                    <rect x="14" y="4" width="4" height="16" />
-                  </svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="5 3 19 12 5 21 5 3" />
-                  </svg>
-                )}
+                ‹
+              </button>
+              <button
+                onClick={() => setCurrentView("splash")}
+                style={{
+                  background: "#f1f5f9",
+                  border: "none",
+                  borderRadius: "50%",
+                  width: "32px",
+                  height: "32px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                  color: "#475569",
+                }}
+              >
+                ⚙️
               </button>
             </div>
+          </div>
 
-            {/* Presets Grid */}
-            <div>
-              <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: "bold", letterSpacing: "1px" }}>
-                DSP SOUND PRESETS
-              </span>
+          <ScrollableContainer style={{ flex: 1, padding: "16px 16px 70px 16px" }}>
+            {/* Quick Metrics Bar */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "16px" }}>
+              <div style={{ background: "#ffffff", padding: "10px", borderRadius: "14px", border: "1px solid #e2e8f0", textAlign: "center" }}>
+                <div style={{ fontSize: "16px", fontWeight: 900, color: "#164e36" }}>{clients.length}</div>
+                <div style={{ fontSize: "9px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>Clients</div>
+              </div>
+              <div style={{ background: "#ffffff", padding: "10px", borderRadius: "14px", border: "1px solid #e2e8f0", textAlign: "center" }}>
+                <div style={{ fontSize: "16px", fontWeight: 900, color: "#d97706" }}>1</div>
+                <div style={{ fontSize: "9px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>Due Soon</div>
+              </div>
+              <div style={{ background: "#ffffff", padding: "10px", borderRadius: "14px", border: "1px solid #e2e8f0", textAlign: "center" }}>
+                <div style={{ fontSize: "16px", fontWeight: 900, color: "#10b981" }}>100%</div>
+                <div style={{ fontSize: "9px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>On Track</div>
+              </div>
+            </div>
+
+            {/* Action Center Card */}
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: "20px",
+                border: "1px solid #e2e8f0",
+                padding: "20px 16px",
+                textAlign: "center",
+                marginBottom: "16px",
+                boxShadow: "0 4px 16px rgba(0, 0, 0, 0.03)",
+              }}
+            >
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(2, 1fr)",
-                  gap: "8px",
-                  marginTop: "6px",
+                  width: "54px",
+                  height: "54px",
+                  borderRadius: "50%",
+                  backgroundColor: "#e6f4ea",
+                  color: "#164e36",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "24px",
+                  margin: "0 auto 12px auto",
                 }}
               >
-                {[
-                  { id: "default", label: "Default EQ" },
-                  { id: "ambient", label: "Ambient Space" },
-                  { id: "bass", label: "Cyberpunk Bass" },
-                  { id: "spatial", label: "Spatial 3D" },
-                  { id: "synth", label: "Synth Core" },
-                ].map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => applyPreset(p.id)}
+                👥
+              </div>
+
+              <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a" }}>
+                Boiler & Trade Reminders
+              </div>
+              <div style={{ fontSize: "11px", color: "#64748b", marginTop: "4px", lineHeight: 1.4 }}>
+                Keep your customer list active and automate annual CP12 & maintenance notices.
+              </div>
+
+              <button
+                onClick={() => setShowAddModal(true)}
+                style={{
+                  width: "100%",
+                  background: "#164e36",
+                  border: "none",
+                  borderRadius: "14px",
+                  padding: "12px",
+                  color: "#ffffff",
+                  fontSize: "12px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  marginTop: "16px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  boxShadow: "0 4px 12px rgba(22, 78, 54, 0.25)",
+                }}
+              >
+                <span>➕</span> Add Boiler Client
+              </button>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "8px" }}>
+                <button
+                  onClick={() => {
+                    setCurrentView("clients");
+                    setActiveTab("clients");
+                  }}
+                  style={{
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "12px",
+                    padding: "10px",
+                    color: "#0f172a",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  📝 View Directory
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedClient(clients[1]);
+                    setCurrentView("detail");
+                  }}
+                  style={{
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "12px",
+                    padding: "10px",
+                    color: "#0f172a",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  ⚡ Next Due (David)
+                </button>
+              </div>
+            </div>
+
+            {/* Upcoming Due Reminders */}
+            <div style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a", marginBottom: "10px" }}>
+              Upcoming Reminders
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {clients.map((c) => (
+                <div
+                  key={c.id}
+                  onClick={() => {
+                    setSelectedClient(c);
+                    setCurrentView("detail");
+                  }}
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "14px",
+                    padding: "12px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <div
+                      style={{
+                        width: "38px",
+                        height: "38px",
+                        borderRadius: "50%",
+                        backgroundColor: "#164e36",
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "12px",
+                        fontWeight: 800,
+                      }}
+                    >
+                      {c.initials}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a" }}>{c.name}</div>
+                      <div style={{ fontSize: "10px", color: "#64748b" }}>
+                        {c.service} • {c.daysRemaining} days left
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
                     style={{
-                      background: preset === p.id ? "rgba(192, 132, 252, 0.2)" : "rgba(255,255,255,0.03)",
-                      border: preset === p.id ? "1px solid #c084fc" : "1px solid rgba(255,255,255,0.08)",
-                      borderRadius: "8px",
-                      color: preset === p.id ? "#c084fc" : "rgba(255,255,255,0.8)",
-                      padding: "8px 6px",
-                      fontSize: "11px",
-                      fontWeight: "bold",
-                      cursor: "pointer",
-                      textAlign: "center",
-                      transition: "all 0.2s",
-                      outline: "none",
+                      background: c.status === "DUE SOON" ? "#fef3c7" : "#e6f4ea",
+                      color: c.status === "DUE SOON" ? "#b45309" : "#166534",
+                      fontSize: "9px",
+                      fontWeight: 800,
+                      padding: "3px 7px",
+                      borderRadius: "6px",
                     }}
                   >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Sliders */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", background: "rgba(0,0,0,0.2)", padding: "12px", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.03)" }}>
-              {/* Volume Slider */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
-                  <span style={{ opacity: 0.6 }}>Engine Volume</span>
-                  <span style={{ color: "#c084fc", fontWeight: "bold" }}>{volume}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={volume}
-                  onChange={(e) => {
-                    setVolume(parseInt(e.target.value));
-                    setPreset("custom");
-                  }}
-                  style={{
-                    width: "100%",
-                    accentColor: "#c084fc",
-                    cursor: "pointer",
-                  }}
-                />
-              </div>
-
-              {/* Bass Boost */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
-                  <span style={{ opacity: 0.6 }}>Dynamic Bass Boost</span>
-                  <span style={{ color: "#c084fc", fontWeight: "bold" }}>{bass}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={bass}
-                  onChange={(e) => {
-                    setBass(parseInt(e.target.value));
-                    setPreset("custom");
-                  }}
-                  style={{
-                    width: "100%",
-                    accentColor: "#c084fc",
-                    cursor: "pointer",
-                  }}
-                />
-              </div>
-
-              {/* Reverb Size */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
-                  <span style={{ opacity: 0.6 }}>Acoustic Reverb Decay</span>
-                  <span style={{ color: "#c084fc", fontWeight: "bold" }}>{reverb}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={reverb}
-                  onChange={(e) => {
-                    setReverb(parseInt(e.target.value));
-                    setPreset("custom");
-                  }}
-                  style={{
-                    width: "100%",
-                    accentColor: "#c084fc",
-                    cursor: "pointer",
-                  }}
-                />
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Spatial tab */}
-        {activeTab === "spatial" && (
-          <>
-            <div style={{ fontSize: "11px", opacity: 0.6, lineHeight: "1.4" }}>
-              Drag or tap the audio source (purple dot) to reposition the 3D spatial field.
-            </div>
-
-            {/* Radar Field Wrapper */}
-            <div
-              ref={spatialContainerRef}
-              onClick={handleSpatialClick}
-              style={{
-                position: "relative",
-                height: "200px",
-                background: "radial-gradient(circle, #25163f 0%, #0d081b 90%)",
-                borderRadius: "14px",
-                border: "1px solid rgba(192, 132, 252, 0.25)",
-                overflow: "hidden",
-                cursor: "crosshair",
-              }}
-            >
-              {/* Radar circular rings */}
-              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "160px", height: "160px", borderRadius: "50%", border: "1px dashed rgba(192,132,252,0.15)", pointerEvents: "none" }} />
-              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "100px", height: "100px", borderRadius: "50%", border: "1px dashed rgba(192,132,252,0.2)", pointerEvents: "none" }} />
-              <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "40px", height: "40px", borderRadius: "50%", border: "1px dashed rgba(192,132,252,0.3)", pointerEvents: "none" }} />
-
-              {/* Grid axes */}
-              <div style={{ position: "absolute", top: "50%", left: 0, right: 0, height: "1px", backgroundColor: "rgba(192,132,252,0.1)", pointerEvents: "none" }} />
-              <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: "1px", backgroundColor: "rgba(192,132,252,0.1)", pointerEvents: "none" }} />
-
-              {/* Listener Node (fixed center) */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: `${listenerPos.x}px`,
-                  top: `${listenerPos.y}px`,
-                  width: "12px",
-                  height: "12px",
-                  borderRadius: "50%",
-                  backgroundColor: "#ffffff",
-                  transform: "translate(-50%, -50%)",
-                  boxShadow: "0 0 10px #fff",
-                  zIndex: 2,
-                  pointerEvents: "none",
-                }}
-              >
-                <div style={{ position: "absolute", inset: "-6px", border: "1px solid rgba(255,255,255,0.4)", borderRadius: "50%", animation: "pulse-ring 1.8s infinite" }} />
-              </div>
-
-              {/* Draggable Source Node */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: `${sourcePos.x}px`,
-                  top: `${sourcePos.y}px`,
-                  width: "14px",
-                  height: "14px",
-                  borderRadius: "50%",
-                  backgroundColor: "#c084fc",
-                  transform: "translate(-50%, -50%)",
-                  boxShadow: "0 0 12px #c084fc",
-                  zIndex: 3,
-                  pointerEvents: "none",
-                  transition: "left 0.1s ease-out, top 0.1s ease-out",
-                }}
-              >
-                <span style={{ position: "absolute", top: "-18px", left: "50%", transform: "translateX(-50%)", fontSize: "8px", fontWeight: "bold", whiteSpace: "nowrap", background: "rgba(0,0,0,0.75)", padding: "1px 4px", borderRadius: "3px", border: "1px solid rgba(192,132,252,0.4)" }}>
-                  SOURCE
-                </span>
-              </div>
-
-              {/* Pulsing connections */}
-              <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-                <line
-                  x1={listenerPos.x}
-                  y1={listenerPos.y}
-                  x2={sourcePos.x}
-                  y2={sourcePos.y}
-                  stroke="rgba(192, 132, 252, 0.4)"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 4"
-                />
-              </svg>
-            </div>
-
-            {/* Spatial Stats card */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "10px", background: "rgba(0,0,0,0.3)", padding: "10px", borderRadius: "10px", fontSize: "11px", border: "1px solid rgba(255,255,255,0.05)" }}>
-              <div>
-                <span style={{ opacity: 0.5, display: "block" }}>DISTANCE</span>
-                <span style={{ fontWeight: "bold", fontSize: "13px", color: "#c084fc" }}>{distanceMeters} meters</span>
-              </div>
-              <div>
-                <span style={{ opacity: 0.5, display: "block" }}>STEREO BALANCE</span>
-                <span style={{ fontWeight: "bold", fontSize: "12px", fontFamily: "monospace" }}>
-                  L: {balanceLeft}% / R: {balanceRight}%
-                </span>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Logs Console tab */}
-        {activeTab === "logs" && (
-          <>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: "bold" }}>
-                REAL-TIME DSP BUFFER FEED
-              </span>
-              <button
-                onClick={runCalibration}
-                disabled={isCalibrating}
-                style={{
-                  background: isCalibrating ? "rgba(255,255,255,0.05)" : "rgba(192, 132, 252, 0.15)",
-                  border: isCalibrating ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(192, 132, 252, 0.4)",
-                  borderRadius: "6px",
-                  color: isCalibrating ? "rgba(255,255,255,0.3)" : "#c084fc",
-                  fontSize: "9px",
-                  fontWeight: "bold",
-                  padding: "4px 8px",
-                  cursor: isCalibrating ? "not-allowed" : "pointer",
-                  outline: "none",
-                }}
-              >
-                {isCalibrating ? "RUNNING..." : "CALIBRATE"}
-              </button>
-            </div>
-
-            {/* Console */}
-            <div
-              style={{
-                flex: 1,
-                minHeight: "180px",
-                background: "#030206",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: "10px",
-                padding: "10px",
-                fontFamily: "monospace",
-                fontSize: "10px",
-                lineHeight: "1.4",
-                color: "#10b981",
-                overflowY: "auto",
-                boxSizing: "border-box",
-                display: "flex",
-                flexDirection: "column",
-                gap: "4px",
-              }}
-            >
-              {logs.map((log, index) => (
-                <div key={index} style={{ wordBreak: "break-all" }}>
-                  {log.startsWith(">>") || log.includes("successfully") ? (
-                    <span style={{ color: "#c084fc" }}>{log}</span>
-                  ) : log.includes("DSP") ? (
-                    <span style={{ color: "#34d399" }}>{log}</span>
-                  ) : (
-                    <span style={{ color: "rgba(255,255,255,0.6)" }}>{log}</span>
-                  )}
+                    {c.status}
+                  </div>
                 </div>
               ))}
-              <div ref={logsEndRef} />
             </div>
-          </>
-        )}
-      </div>
+          </ScrollableContainer>
 
-      {/* Footer Info */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-          padding: "12px 20px",
-          display: "flex",
-          justifyContent: "space-between",
-          fontSize: "11px",
-          opacity: 0.8,
-          fontFamily: "monospace",
-          background: "rgba(0,0,0,0.2)",
-        }}
-      >
-        <span>DSP MODE: STEREO_HD</span>
-        <span style={{ color: "#34d399" }}>RUNNING</span>
-      </div>
-    </div>
-  );
-};
-
-
-// ─── NEURAL APP (AI SEMANTIC ENGINE) ──────────────────────────────────────────
-export const NeuralApp: React.FC<AppProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<"network" | "terminal" | "diagnostics">("network");
-  const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [isComputing, setIsComputing] = useState<boolean>(false);
-  const [computeProgress, setComputeProgress] = useState<number>(0);
-  const [accuracy, setAccuracy] = useState<number>(98.42);
-
-  // Chat/Terminal system
-  const [promptInput, setPromptInput] = useState<string>("");
-  const [chatLog, setChatLog] = useState<{ sender: "user" | "core"; text: string; time: string }[]>([
-    { sender: "core", text: "NEURAL COGNITIVE CLUSTER ONLINE. Ready for query routing.", time: "20:30" }
-  ]);
-  const [isTypingResponse, setIsTypingResponse] = useState<boolean>(false);
-  const chatEndRef = useRef<HTMLDivElement>(null);
-
-  // Live fluctuating diagnostics
-  const [flops, setFlops] = useState<number>(92.4);
-  const [temp, setTemp] = useState<number>(62.5);
-  const [gpuLoad, setGpuLoad] = useState<number>(72);
-  const [tpuLoad, setTpuLoad] = useState<number>(44);
-  const [vram, setVram] = useState<number>(9.8);
-  const [isPurging, setIsPurging] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [chatLog, isTypingResponse]);
-
-  // Periodic fluctuation simulation
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (!isPurging) {
-        setFlops((prev) => parseFloat((prev + (Math.random() - 0.5) * 1.2).toFixed(1)));
-        setTemp((prev) => parseFloat((prev + (Math.random() - 0.5) * 0.4).toFixed(1)));
-        setGpuLoad((prev) => Math.max(30, Math.min(100, Math.round(prev + (Math.random() - 0.5) * 6))));
-        setTpuLoad((prev) => Math.max(20, Math.min(100, Math.round(prev + (Math.random() - 0.5) * 4))));
-        setVram((prev) => parseFloat(Math.max(6.0, Math.min(16.0, prev + (Math.random() - 0.5) * 0.15)).toFixed(1)));
-      }
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [isPurging]);
-
-  // Purge Cache action
-  const runPurge = () => {
-    if (isPurging) return;
-    setIsPurging(true);
-    setFlops(24.5);
-    setTemp(48.2);
-    setGpuLoad(5);
-    setTpuLoad(2);
-    setVram(3.1);
-    
-    setTimeout(() => {
-      setIsPurging(false);
-      setFlops(91.8);
-      setTemp(56.4);
-      setGpuLoad(68);
-      setTpuLoad(40);
-      setVram(8.2);
-    }, 1200);
-  };
-
-  // Run forward pass sequence
-  const computeForwardPass = () => {
-    if (isComputing) return;
-    setIsComputing(true);
-    setComputeProgress(0);
-    
-    const interval = setInterval(() => {
-      setComputeProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setTimeout(() => {
-            setIsComputing(false);
-            setAccuracy(parseFloat((97.5 + Math.random() * 2.3).toFixed(2)));
-          }, 400);
-          return 100;
-        }
-        return prev + 25;
-      });
-    }, 200);
-  };
-
-  // Send AI Prompt
-  const handleSendPrompt = (textToSend?: string) => {
-    const rawInput = textToSend || promptInput;
-    if (!rawInput.trim() || isTypingResponse) return;
-
-    const userMsg = rawInput.trim();
-    if (!textToSend) setPromptInput("");
-
-    const now = new Date();
-    const timeStr = `${now.getHours()}:${now.getMinutes().toString().padStart(2, "0")}`;
-    setChatLog((prev) => [...prev, { sender: "user", text: userMsg, time: timeStr }]);
-    
-    setIsTypingResponse(true);
-
-    setTimeout(() => {
-      let responseText = "Query routed. No optimization triggers needed.";
-      if (userMsg.toLowerCase().includes("optimize")) {
-        responseText = "[ROUTER] Re-sharding complete. Latency down by -12.4%. Weights pruned: 8.5M.";
-      } else if (userMsg.toLowerCase().includes("scale")) {
-        responseText = "[CLUSTER] Dynamic scaling successful. Spin-up of 4 additional TPUs completed. Available FLOPs: 140.2 TFLOPS.";
-      } else if (userMsg.toLowerCase().includes("purge")) {
-        responseText = "[VRAM] Executed garbage collection in cache sectors. Purged 6.42 GB obsolete descriptors.";
-      } else {
-        responseText = `[INFERENCE] Core responded: Process ID 0x9f. Accuracy metrics: ${accuracy}%. Load threshold safe.`;
-      }
-
-      setChatLog((prev) => [...prev, { sender: "core", text: responseText, time: timeStr }]);
-      setIsTypingResponse(false);
-    }, 1000);
-  };
-
-  // Preset prompts
-  const suggestions = [
-    { label: "Optimize Latency", cmd: "Optimize routing paths & prune weights." },
-    { label: "Scale TPU Core", cmd: "Scale clusters on TPU Node instances." },
-    { label: "Purge Cache", cmd: "Purge VRAM descriptors & clear thread pools." }
-  ];
-
-  return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        background: "linear-gradient(180deg, #0b1329 0%, #060a17 100%)",
-        boxSizing: "border-box",
-        borderRadius: "32px",
-        overflow: "hidden",
-      }}
-    >
-      {/* Header */}
-      <div style={{ padding: "20px 20px 10px 20px" }}>
-        <div
-          onClick={onBack}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            fontSize: "11px",
-            opacity: 0.6,
-            marginBottom: "12px",
-            fontWeight: "bold",
-            letterSpacing: "1px",
-            cursor: "pointer",
-            transition: "opacity 0.2s",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.6")}
-        >
-          <span>← BACK TO SYSTEMS</span>
-        </div>
-        <span
-          style={{
-            fontSize: "10px",
-            color: "#60a5fa",
-            fontWeight: "bold",
-            letterSpacing: "2px",
-          }}
-        >
-          02 / AI SEMANTICS
-        </span>
-        <h2
-          style={{
-            fontSize: "22px",
-            margin: "4px 0",
-            fontWeight: "800",
-            letterSpacing: "-0.5px",
-          }}
-        >
-          Neural Core
-        </h2>
-      </div>
-
-      {/* Tabs */}
-      <div
-        style={{
-          display: "flex",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-          margin: "0 16px",
-          paddingBottom: "8px",
-          gap: "12px",
-        }}
-      >
-        {(["network", "terminal", "diagnostics"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
+          {/* Bottom Floating Navigation */}
+          <div
             style={{
-              background: "none",
-              border: "none",
-              color: activeTab === tab ? "#60a5fa" : "rgba(255,255,255,0.4)",
-              fontWeight: "bold",
-              fontSize: "12px",
-              cursor: "pointer",
-              padding: "4px 6px",
+              height: "54px",
+              borderTop: "1px solid #e2e8f0",
+              background: "#ffffff",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+              zIndex: 30,
               position: "relative",
-              textTransform: "capitalize",
-              outline: "none",
             }}
           >
-            {tab}
-            {activeTab === tab && (
-              <span
-                style={{
-                  position: "absolute",
-                  bottom: "-9px",
-                  left: 0,
-                  right: 0,
-                  height: "2px",
-                  backgroundColor: "#60a5fa",
-                  borderRadius: "1px",
-                }}
-              />
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Content Body */}
-      <div
-        style={{
-          flex: 1,
-          padding: "16px",
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-          boxSizing: "border-box",
-        }}
-      >
-        {activeTab === "network" && (
-          <>
-            <div style={{ fontSize: "11px", opacity: 0.6, lineHeight: "1.4" }}>
-              Click nodes to trace activation parameters or run dynamic inference testing.
+            <div
+              onClick={() => {
+                setActiveTab("today");
+                setCurrentView("today");
+              }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "2px",
+                color: activeTab === "today" ? "#164e36" : "#94a3b8",
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ fontSize: "15px" }}>📅</span>
+              <span style={{ fontSize: "9px", fontWeight: 800 }}>Today</span>
             </div>
 
-            {/* Neural Net SVG */}
+            {/* Big Center Add Client Button */}
             <div
+              onClick={() => setShowAddModal(true)}
               style={{
-                height: "170px",
-                background: "rgba(0,0,0,0.3)",
-                border: "1px solid rgba(96, 165, 250, 0.15)",
-                borderRadius: "12px",
-                position: "relative",
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                background: "#164e36",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-              }}
-            >
-              <svg width="240" height="150" style={{ pointerEvents: "none", position: "absolute" }}>
-                <line x1="40" y1="40" x2="120" y2="25" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-                <line x1="40" y1="40" x2="120" y2="75" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-                <line x1="40" y1="40" x2="120" y2="125" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-
-                <line x1="40" y1="110" x2="120" y2="25" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-                <line x1="40" y1="110" x2="120" y2="75" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-                <line x1="40" y1="110" x2="120" y2="125" stroke={isComputing && computeProgress >= 25 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 25 ? "2" : "1"} />
-
-                <line x1="120" y1="25" x2="200" y2="75" stroke={isComputing && computeProgress >= 75 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 75 ? "2" : "1"} />
-                <line x1="120" y1="75" x2="200" y2="75" stroke={isComputing && computeProgress >= 75 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 75 ? "2" : "1"} />
-                <line x1="120" y1="125" x2="200" y2="75" stroke={isComputing && computeProgress >= 75 ? "#60a5fa" : "rgba(96,165,250,0.15)"} strokeWidth={isComputing && computeProgress >= 75 ? "2" : "1"} />
-              </svg>
-
-              {/* Layer 1 Nodes (Inputs) */}
-              <div onClick={() => setSelectedNode("Input Node A\n• Layer: Input\n• Bias: N/A\n• Weight Vector: [0.82, 0.44]")} style={{ position: "absolute", left: "28px", top: "28px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Input Node A") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>InA</div>
-              <div onClick={() => setSelectedNode("Input Node B\n• Layer: Input\n• Bias: N/A\n• Weight Vector: [0.91, 0.12]")} style={{ position: "absolute", left: "28px", top: "98px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Input Node B") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>InB</div>
-
-              {/* Layer 2 Nodes (Hidden) */}
-              <div onClick={() => setSelectedNode("Hidden Node 1\n• Layer: Hidden 1\n• Bias: +0.25\n• Weight Vector: [0.55]")} style={{ position: "absolute", left: "108px", top: "13px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Hidden Node 1") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>H1</div>
-              <div onClick={() => setSelectedNode("Hidden Node 2\n• Layer: Hidden 1\n• Bias: -0.12\n• Weight Vector: [0.72]")} style={{ position: "absolute", left: "108px", top: "63px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Hidden Node 2") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>H2</div>
-              <div onClick={() => setSelectedNode("Hidden Node 3\n• Layer: Hidden 1\n• Bias: +0.08\n• Weight Vector: [0.19]")} style={{ position: "absolute", left: "108px", top: "113px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Hidden Node 3") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>H3</div>
-
-              {/* Layer 3 Node (Output) */}
-              <div onClick={() => setSelectedNode("Output Node\n• Layer: Output\n• Bias: +0.42\n• Activation Function: Softmax")} style={{ position: "absolute", left: "188px", top: "63px", width: "24px", height: "24px", borderRadius: "50%", background: selectedNode?.includes("Output Node") ? "#60a5fa" : "#1e3a8a", border: "2px solid #60a5fa", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "8px", fontWeight: "bold" }}>Out</div>
-              
-              {/* Computing Overlay */}
-              {isComputing && (
-                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "12px" }}>
-                  <span style={{ fontSize: "10px", fontWeight: "bold", color: "#60a5fa", letterSpacing: "1px" }}>PROCESSING INFERENCE...</span>
-                  <div style={{ width: "120px", height: "4px", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: "2px", overflow: "hidden" }}>
-                    <div style={{ width: `${computeProgress}%`, height: "100%", backgroundColor: "#60a5fa", transition: "width 0.2s" }} />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Selected Node Details Box */}
-            <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "10px", padding: "10px", minHeight: "68px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-              {selectedNode ? (
-                <div style={{ whiteSpace: "pre-line", fontSize: "10px", fontFamily: "monospace", color: "#60a5fa", lineHeight: "1.4" }}>
-                  {selectedNode}
-                </div>
-              ) : (
-                <div style={{ textAlign: "center", fontSize: "11px", opacity: 0.4 }}>
-                  No node selected. Click nodes above to inspect.
-                </div>
-              )}
-            </div>
-
-            {/* Action Trigger */}
-            <button
-              onClick={computeForwardPass}
-              disabled={isComputing}
-              style={{
-                width: "100%",
-                background: "linear-gradient(135deg, #1e40af 0%, #2563eb 100%)",
-                border: "none",
-                borderRadius: "10px",
                 color: "#ffffff",
-                fontWeight: "bold",
-                fontSize: "12px",
-                padding: "10px 0",
-                cursor: isComputing ? "not-allowed" : "pointer",
-                boxShadow: "0 6px 16px rgba(37,99,235,0.25)",
-                outline: "none",
+                boxShadow: "0 6px 16px rgba(22, 78, 54, 0.4)",
+                cursor: "pointer",
+                marginTop: "-14px",
               }}
             >
-              {isComputing ? "CALCULATING FORWARD PASS..." : "COMPUTE FORWARD PASS"}
-            </button>
-          </>
-        )}
+              <span style={{ fontSize: "20px", fontWeight: 700 }}>+</span>
+            </div>
 
-        {activeTab === "terminal" && (
-          <>
             <div
+              onClick={() => {
+                setActiveTab("clients");
+                setCurrentView("clients");
+              }}
               style={{
-                flex: 1,
-                minHeight: "180px",
-                background: "#030409",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: "12px",
                 display: "flex",
                 flexDirection: "column",
-                overflow: "hidden",
-                boxSizing: "border-box",
+                alignItems: "center",
+                gap: "2px",
+                color: activeTab === "clients" ? "#164e36" : "#94a3b8",
+                cursor: "pointer",
               }}
             >
-              {/* Message log */}
-              <div
-                style={{
-                  flex: 1,
-                  padding: "10px",
-                  overflowY: "auto",
-                  fontSize: "10.5px",
-                  lineHeight: "1.4",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                }}
-              >
-                {chatLog.map((msg, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      alignSelf: msg.sender === "user" ? "flex-end" : "flex-start",
-                      maxWidth: "85%",
-                      background: msg.sender === "user" ? "#1e3a8a" : "rgba(255,255,255,0.05)",
-                      borderRadius: "10px",
-                      padding: "8px 10px",
-                      color: msg.sender === "user" ? "#ffffff" : "rgba(255,255,255,0.85)",
-                      border: msg.sender === "user" ? "1px solid rgba(96,165,250,0.3)" : "1px solid rgba(255,255,255,0.05)",
-                    }}
-                  >
-                    <div style={{ fontWeight: "bold", fontSize: "9px", opacity: 0.5, marginBottom: "2px" }}>
-                      {msg.sender === "user" ? "LOCAL_USER" : "COGNITIVE_CORE"} ({msg.time})
-                    </div>
-                    <div>{msg.text}</div>
-                  </div>
-                ))}
-                
-                {isTypingResponse && (
-                  <div style={{ alignSelf: "flex-start", background: "rgba(255,255,255,0.03)", borderRadius: "10px", padding: "8px 10px", color: "#60a5fa", animation: "pulse-ring 1s infinite", fontSize: "10px" }}>
-                    CORE COMPUTING TRANSFORMS...
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-
-              {/* Suggestions chips row */}
-              <div style={{ display: "flex", gap: "6px", overflowX: "auto", padding: "6px 10px", borderTop: "1px solid rgba(255,255,255,0.05)", background: "rgba(0,0,0,0.2)" }}>
-                {suggestions.map((s, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSendPrompt(s.cmd)}
-                    style={{
-                      flexShrink: 0,
-                      background: "rgba(96,165,250,0.12)",
-                      border: "1px solid rgba(96,165,250,0.25)",
-                      borderRadius: "6px",
-                      color: "#60a5fa",
-                      fontSize: "9px",
-                      padding: "3px 6px",
-                      cursor: "pointer",
-                      outline: "none",
-                    }}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Form Input */}
-              <div
-                style={{
-                  display: "flex",
-                  borderTop: "1px solid rgba(255,255,255,0.08)",
-                  background: "#080b13",
-                }}
-              >
-                <input
-                  type="text"
-                  placeholder="Ask Neural Core..."
-                  value={promptInput}
-                  onChange={(e) => setPromptInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSendPrompt()}
-                  style={{
-                    flex: 1,
-                    background: "none",
-                    border: "none",
-                    padding: "10px 12px",
-                    color: "#ffffff",
-                    fontSize: "11px",
-                    outline: "none",
-                  }}
-                />
-                <button
-                  onClick={() => handleSendPrompt()}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#60a5fa",
-                    padding: "0 14px",
-                    fontSize: "11px",
-                    fontWeight: "bold",
-                    cursor: "pointer",
-                    outline: "none",
-                  }}
-                >
-                  SEND
-                </button>
-              </div>
+              <span style={{ fontSize: "15px" }}>👥</span>
+              <span style={{ fontSize: "9px", fontWeight: 800 }}>Clients</span>
             </div>
-          </>
-        )}
-
-        {activeTab === "diagnostics" && (
-          <>
-            {/* Cluster Stats Grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "10px" }}>
-              <div style={{ background: "rgba(0,0,0,0.25)", padding: "10px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.04)" }}>
-                <span style={{ fontSize: "9px", opacity: 0.5, display: "block" }}>TENSORS CAP</span>
-                <span style={{ fontSize: "15px", fontWeight: "bold", color: "#60a5fa", fontFamily: "monospace" }}>{flops} TFLOPS</span>
-              </div>
-              <div style={{ background: "rgba(0,0,0,0.25)", padding: "10px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.04)" }}>
-                <span style={{ fontSize: "9px", opacity: 0.5, display: "block" }}>CORE TEMP</span>
-                <span style={{ fontSize: "15px", fontWeight: "bold", color: temp > 65 ? "#f43f5e" : "#60a5fa", fontFamily: "monospace" }}>{temp} °C</span>
-              </div>
-            </div>
-
-            {/* Visual Load Gauges */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", background: "rgba(0,0,0,0.15)", padding: "12px", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.04)" }}>
-              {/* GPU Load */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px" }}>
-                  <span style={{ opacity: 0.6 }}>GPU Cluster load</span>
-                  <span style={{ fontWeight: "bold", color: "#60a5fa" }}>{gpuLoad}%</span>
-                </div>
-                <div style={{ height: "6px", backgroundColor: "rgba(255,255,255,0.05)", borderRadius: "3px", overflow: "hidden" }}>
-                  <div style={{ width: `${gpuLoad}%`, height: "100%", backgroundColor: "#60a5fa", borderRadius: "3px", transition: "width 0.5s" }} />
-                </div>
-              </div>
-
-              {/* TPU Load */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px" }}>
-                  <span style={{ opacity: 0.6 }}>TPU Semantic load</span>
-                  <span style={{ fontWeight: "bold", color: "#60a5fa" }}>{tpuLoad}%</span>
-                </div>
-                <div style={{ height: "6px", backgroundColor: "rgba(255,255,255,0.05)", borderRadius: "3px", overflow: "hidden" }}>
-                  <div style={{ width: `${tpuLoad}%`, height: "100%", backgroundColor: "#60a5fa", borderRadius: "3px", transition: "width 0.5s" }} />
-                </div>
-              </div>
-
-              {/* VRAM memory */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px" }}>
-                  <span style={{ opacity: 0.6 }}>Active VRAM usage</span>
-                  <span style={{ fontWeight: "bold", color: "#60a5fa" }}>{vram} GB / 16.0 GB</span>
-                </div>
-                <div style={{ height: "6px", backgroundColor: "rgba(255,255,255,0.05)", borderRadius: "3px", overflow: "hidden" }}>
-                  <div style={{ width: `${(vram / 16) * 100}%`, height: "100%", backgroundColor: "#60a5fa", borderRadius: "3px", transition: "width 0.5s" }} />
-                </div>
-              </div>
-            </div>
-
-            {/* Clear cache action */}
-            <button
-              onClick={runPurge}
-              disabled={isPurging}
-              style={{
-                background: "rgba(96,165,250,0.12)",
-                border: "1px solid rgba(96,165,250,0.3)",
-                borderRadius: "10px",
-                color: "#60a5fa",
-                fontSize: "11px",
-                fontWeight: "bold",
-                padding: "8px 0",
-                cursor: isPurging ? "not-allowed" : "pointer",
-                outline: "none",
-              }}
-            >
-              {isPurging ? "PURGING THREAD DIRECTORY..." : "PURGE RESOURCE CACHE"}
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Footer Info */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-          padding: "12px 20px",
-          display: "flex",
-          justifyContent: "space-between",
-          fontSize: "11px",
-          opacity: 0.8,
-          fontFamily: "monospace",
-          background: "rgba(0,0,0,0.2)",
-        }}
-      >
-        <span>NODE RESOLUTION: ACTIVE</span>
-        <span style={{ color: "#34d399" }}>ONLINE</span>
-      </div>
-    </div>
-  );
-};
-
-
-// ─── VORTEX APP (DEFI WALLET & PAY) ────────────────────────────────────────────
-export const VortexApp: React.FC<AppProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<"wallet" | "history" | "market">("wallet");
-  const [selectedAsset, setSelectedAsset] = useState<"BTC" | "ETH" | "ARX">("BTC");
-
-  // Wallet balances
-  const [balances, setBalances] = useState<{ BTC: number; ETH: number; ARX: number }>({
-    BTC: 12.435,
-    ETH: 142.88,
-    ARX: 52400.0,
-  });
-
-  // Swap Drawer state
-  const [swapFrom, setSwapFrom] = useState<"BTC" | "ETH" | "ARX">("BTC");
-  const [swapTo, setSwapTo] = useState<"BTC" | "ETH" | "ARX">("ETH");
-  const [swapAmount, setSwapAmount] = useState<string>("");
-  const [isSwapping, setIsSwapping] = useState<boolean>(false);
-  const [showToast, setShowToast] = useState<string | null>(null);
-
-  // Transaction state
-  const [transactions, setTransactions] = useState<
-    { type: "send" | "receive" | "swap"; asset: string; amt: string; date: string; status: string; hash: string }[]
-  >([
-    { type: "receive", asset: "BTC", amt: "+1.5 BTC", date: "Jul 18", status: "CONFIRMED", hash: "0x8f28d82a3bc9511ae883cde6b9f2" },
-    { type: "send", asset: "ETH", amt: "-4.2 ETH", date: "Jul 16", status: "CONFIRMED", hash: "0x7a28e82d3cd9511ef982cde6b7e1" },
-    { type: "swap", asset: "ARX", amt: "+5,000 ARX", date: "Jul 12", status: "CONFIRMED", hash: "0x4f29d92b3cc9511ae884cde6b9f2" },
-  ]);
-  const [selectedTx, setSelectedTx] = useState<typeof transactions[0] | null>(null);
-
-  // Market Rates Watchlist
-  const [rates, setRates] = useState<{ BTC: number; ETH: number; ARX: number; SOL: number }>({
-    BTC: 64230,
-    ETH: 3450,
-    ARX: 1.25,
-    SOL: 138.6,
-  });
-  const [rateDirections, setRateDirections] = useState<{ [key: string]: "up" | "down" }>({});
-
-  // Market rate fluctuation simulation
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const tokens = ["BTC", "ETH", "ARX", "SOL"] as const;
-      const t = tokens[Math.floor(Math.random() * tokens.length)];
-      const percent = (Math.random() - 0.5) * 0.002;
-      const direction = percent >= 0 ? "up" : "down";
-
-      setRates((prev) => {
-        const currentVal = prev[t];
-        const newVal = parseFloat((currentVal + currentVal * percent).toFixed(t === "ARX" ? 3 : 1));
-        return { ...prev, [t]: newVal };
-      });
-      setRateDirections((prev) => ({ ...prev, [t]: direction }));
-
-      setTimeout(() => {
-        setRateDirections((prev) => {
-          const next = { ...prev };
-          delete next[t];
-          return next;
-        });
-      }, 1000);
-    }, 2000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // Calculate swap math
-  const getConversionRate = (from: string, to: string) => {
-    const usdValues = { BTC: 64000, ETH: 3400, ARX: 1.25 };
-    const fromUsd = usdValues[from as keyof typeof usdValues];
-    const toUsd = usdValues[to as keyof typeof usdValues];
-    return fromUsd / toUsd;
-  };
-
-  const currentSwapOutput = () => {
-    const amt = parseFloat(swapAmount);
-    if (isNaN(amt) || amt <= 0) return "0.00";
-    const factor = getConversionRate(swapFrom, swapTo);
-    return (amt * factor).toFixed(swapTo === "ARX" ? 2 : 5);
-  };
-
-  // Perform transaction swap
-  const executeSwap = () => {
-    const amt = parseFloat(swapAmount);
-    if (isNaN(amt) || amt <= 0) return;
-    if (balances[swapFrom] < amt) {
-      alert("Insufficient Balance!");
-      return;
-    }
-
-    setIsSwapping(true);
-
-    setTimeout(() => {
-      const outputVal = parseFloat(currentSwapOutput());
-      
-      setBalances((prev) => ({
-        ...prev,
-        [swapFrom]: parseFloat((prev[swapFrom] - amt).toFixed(swapFrom === "ARX" ? 2 : 5)),
-        [swapTo]: parseFloat((prev[swapTo] + outputVal).toFixed(swapTo === "ARX" ? 2 : 5)),
-      }));
-
-      const hashHex = "0x" + Math.random().toString(16).substr(2, 26);
-      const newTx = {
-        type: "swap" as const,
-        asset: swapTo,
-        amt: `+${outputVal.toLocaleString()} ${swapTo}`,
-        date: "Today",
-        status: "CONFIRMED",
-        hash: hashHex,
-      };
-
-      setTransactions((prev) => [newTx, ...prev]);
-      setSwapAmount("");
-      setIsSwapping(false);
-      
-      setShowToast(`Swapped ${amt} ${swapFrom} successfully!`);
-      setTimeout(() => setShowToast(null), 3000);
-    }, 1500);
-  };
-
-  const getCardTheme = () => {
-    if (selectedAsset === "BTC") {
-      return {
-        grad: "linear-gradient(135deg, #f59e0b 0%, #b45309 100%)",
-        text: "Bitcoin Portfolio",
-        symbol: "BTC",
-        qty: balances.BTC,
-        estUsd: (balances.BTC * rates.BTC).toLocaleString(undefined, { maximumFractionDigits: 0 }),
-      };
-    } else if (selectedAsset === "ETH") {
-      return {
-        grad: "linear-gradient(135deg, #6366f1 0%, #312e81 100%)",
-        text: "Ethereum Portfolio",
-        symbol: "ETH",
-        qty: balances.ETH,
-        estUsd: (balances.ETH * rates.ETH).toLocaleString(undefined, { maximumFractionDigits: 0 }),
-      };
-    } else {
-      return {
-        grad: "linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)",
-        text: "Arvex Token Portfolio",
-        symbol: "ARX",
-        qty: balances.ARX,
-        estUsd: (balances.ARX * rates.ARX).toLocaleString(undefined, { maximumFractionDigits: 0 }),
-      };
-    }
-  };
-
-  const cardTheme = getCardTheme();
-
-  return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        background: "linear-gradient(180deg, #24180f 0%, #170f08 100%)",
-        boxSizing: "border-box",
-        borderRadius: "32px",
-        overflow: "hidden",
-      }}
-    >
-      {/* Header */}
-      <div style={{ padding: "20px 20px 10px 20px" }}>
-        <div
-          onClick={onBack}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            fontSize: "11px",
-            opacity: 0.6,
-            marginBottom: "12px",
-            fontWeight: "bold",
-            letterSpacing: "1px",
-            cursor: "pointer",
-            transition: "opacity 0.2s",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
-          onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.6")}
-        >
-          <span>← BACK TO SYSTEMS</span>
+          </div>
         </div>
-        <span
-          style={{
-            fontSize: "10px",
-            color: "#fbbf24",
-            fontWeight: "bold",
-            letterSpacing: "2px",
-          }}
-        >
-          03 / SECURE WALLET
-        </span>
-        <h2
-          style={{
-            fontSize: "22px",
-            margin: "4px 0",
-            fontWeight: "800",
-            letterSpacing: "-0.5px",
-          }}
-        >
-          Vortex Wallet
-        </h2>
-      </div>
+      )}
 
-      {/* Tabs */}
-      <div
-        style={{
-          display: "flex",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-          margin: "0 16px",
-          paddingBottom: "8px",
-          gap: "12px",
-        }}
-      >
-        {(["wallet", "history", "market"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 3: CLIENTS DIRECTORY (SCREENSHOT 3) ────────────────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "clients" && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "#f8fafc" }}>
+          {/* Header */}
+          <div
             style={{
-              background: "none",
-              border: "none",
-              color: activeTab === tab ? "#fbbf24" : "rgba(255,255,255,0.4)",
-              fontWeight: "bold",
-              fontSize: "12px",
-              cursor: "pointer",
-              padding: "4px 6px",
-              position: "relative",
-              textTransform: "capitalize",
-              outline: "none",
+              padding: "14px 18px 10px 18px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              background: "#ffffff",
             }}
           >
-            {tab}
-            {activeTab === tab && (
-              <span
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>Clients</span>
+              <span style={{ fontSize: "14px", color: "#64748b", fontWeight: 700 }}>{clients.length}</span>
+            </div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                onClick={() => setCurrentView("splash")}
+                style={{ background: "#f1f5f9", border: "none", borderRadius: "50%", width: "30px", height: "30px", cursor: "pointer", fontSize: "13px" }}
+              >
+                ⚙️
+              </button>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div style={{ padding: "0 16px 10px 16px", background: "#ffffff", borderBottom: "1px solid #e2e8f0" }}>
+            <div style={{ display: "flex", alignItems: "center", background: "#f1f5f9", borderRadius: "12px", padding: "8px 12px", gap: "8px" }}>
+              <span style={{ color: "#94a3b8", fontSize: "13px" }}>🔍</span>
+              <input
+                type="text"
+                placeholder="Search by name, phone or business..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
-                  position: "absolute",
-                  bottom: "-9px",
-                  left: 0,
-                  right: 0,
-                  height: "2px",
-                  backgroundColor: "#fbbf24",
-                  borderRadius: "1px",
+                  flex: 1,
+                  background: "transparent",
+                  border: "none",
+                  fontSize: "11px",
+                  color: "#0f172a",
+                  outline: "none",
                 }}
               />
-            )}
-          </button>
-        ))}
-      </div>
+            </div>
 
-      {/* Content Body */}
-      <div
-        style={{
-          flex: 1,
-          padding: "16px",
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-          boxSizing: "border-box",
-          position: "relative",
-        }}
-      >
-        {showToast && (
-          <div style={{ position: "absolute", top: "10px", left: "16px", right: "16px", background: "#059669", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "8px", padding: "8px 12px", fontSize: "10.5px", fontWeight: "bold", zIndex: 10, textAlign: "center", boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}>
-            {showToast}
-          </div>
-        )}
-
-        {activeTab === "wallet" && (
-          <>
-            {/* Asset Selector */}
-            <div style={{ display: "flex", gap: "8px" }}>
-              {(["BTC", "ETH", "ARX"] as const).map((asset) => (
+            {/* Filter Pills */}
+            <div style={{ display: "flex", gap: "6px", overflowX: "auto", marginTop: "10px" }}>
+              {[
+                { id: "all", label: `All • ${clients.length}` },
+                { id: "due", label: "Due Soon • 1" },
+                { id: "overdue", label: "Overdue • 0" },
+                { id: "noservice", label: "No Service • 0" },
+              ].map((pill) => (
                 <button
-                  key={asset}
-                  onClick={() => setSelectedAsset(asset)}
+                  key={pill.id}
+                  onClick={() => setFilterCategory(pill.id as any)}
                   style={{
-                    flex: 1,
-                    background: selectedAsset === asset ? "rgba(251, 191, 36, 0.15)" : "rgba(255,255,255,0.03)",
-                    border: selectedAsset === asset ? "1px solid #fbbf24" : "1px solid rgba(255,255,255,0.06)",
-                    borderRadius: "8px",
-                    color: selectedAsset === asset ? "#fbbf24" : "rgba(255,255,255,0.6)",
-                    padding: "6px 0",
-                    fontSize: "10.5px",
-                    fontWeight: "bold",
+                    background: filterCategory === pill.id ? "#164e36" : "#f1f5f9",
+                    color: filterCategory === pill.id ? "#ffffff" : "#64748b",
+                    border: "none",
+                    borderRadius: "14px",
+                    padding: "4px 10px",
+                    fontSize: "10px",
+                    fontWeight: 700,
                     cursor: "pointer",
-                    outline: "none",
+                    whiteSpace: "nowrap",
                   }}
                 >
-                  {asset}
+                  {pill.label}
                 </button>
               ))}
             </div>
+          </div>
 
-            {/* Interactive Card */}
-            <div
-              style={{
-                background: cardTheme.grad,
-                borderRadius: "16px",
-                padding: "16px",
-                boxShadow: "0 10px 25px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2)",
-                display: "flex",
-                flexDirection: "column",
-                height: "125px",
-                justifyContent: "space-between",
-                boxSizing: "border-box",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <span style={{ fontSize: "11px", fontWeight: "600", opacity: 0.8 }}>{cardTheme.text}</span>
-                <span style={{ fontSize: "14px", fontWeight: "800", fontFamily: "monospace", letterSpacing: "1px" }}>VORTEX</span>
-              </div>
-
-              <div>
-                <span style={{ fontSize: "9px", opacity: 0.6, display: "block" }}>CURRENT BALANCE</span>
-                <span style={{ fontSize: "20px", fontWeight: "bold", fontFamily: "monospace" }}>
-                  {cardTheme.qty.toLocaleString()} {cardTheme.symbol}
-                </span>
-                <span style={{ fontSize: "11px", opacity: 0.75, display: "block", marginTop: "2px" }}>
-                  ≈ ${cardTheme.estUsd} USD
-                </span>
-              </div>
+          {/* Directory List */}
+          <ScrollableContainer style={{ flex: 1, padding: "12px 16px 70px 16px" }}>
+            <div style={{ fontSize: "10px", color: "#94a3b8", marginBottom: "8px" }}>
+              ℹ️ Tap a client to view reminders or send WhatsApp notices
             </div>
 
-            {/* Quick Swap Drawer Interface */}
-            <div style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "12px", padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: "bold" }}>
-                DECENTRALIZED QUICK SWAP
-              </span>
-              
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                {/* Swap From */}
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <label style={{ fontSize: "9px", opacity: 0.5 }}>From</label>
-                  <select
-                    value={swapFrom}
-                    onChange={(e) => setSwapFrom(e.target.value as any)}
-                    style={{ background: "#110b06", color: "#fff", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "6px", padding: "6px", fontSize: "11px", outline: "none" }}
-                  >
-                    <option value="BTC">BTC</option>
-                    <option value="ETH">ETH</option>
-                    <option value="ARX">ARX</option>
-                  </select>
-                </div>
-
-                <div style={{ fontSize: "14px", opacity: 0.4, marginTop: "12px" }}>⇄</div>
-
-                {/* Swap To */}
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "4px" }}>
-                  <label style={{ fontSize: "9px", opacity: 0.5 }}>To</label>
-                  <select
-                    value={swapTo}
-                    onChange={(e) => setSwapTo(e.target.value as any)}
-                    style={{ background: "#110b06", color: "#fff", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "6px", padding: "6px", fontSize: "11px", outline: "none" }}
-                  >
-                    <option value="BTC">BTC</option>
-                    <option value="ETH">ETH</option>
-                    <option value="ARX">ARX</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Amount input */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "9.5px", opacity: 0.6 }}>
-                  <span>Swap Amount</span>
-                  <span>Available: {balances[swapFrom]} {swapFrom}</span>
-                </div>
-                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                  <input
-                    type="number"
-                    placeholder="0.00"
-                    value={swapAmount}
-                    onChange={(e) => setSwapAmount(e.target.value)}
-                    style={{
-                      width: "100%",
-                      background: "#110b06",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      borderRadius: "6px",
-                      padding: "8px 10px",
-                      color: "#fff",
-                      fontSize: "11px",
-                      outline: "none",
-                      boxSizing: "border-box",
-                    }}
-                  />
-                  <span style={{ position: "absolute", right: "10px", fontSize: "10px", fontWeight: "bold", color: "#fbbf24" }}>
-                    {swapFrom}
-                  </span>
-                </div>
-              </div>
-
-              {/* Conversion Preview */}
-              {parseFloat(swapAmount) > 0 && swapFrom !== swapTo && (
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10.5px", background: "rgba(0,0,0,0.3)", padding: "8px", borderRadius: "6px", border: "1px solid rgba(251,191,36,0.1)" }}>
-                  <span style={{ opacity: 0.6 }}>Estimated Output</span>
-                  <span style={{ fontWeight: "bold", color: "#fbbf24", fontFamily: "monospace" }}>
-                    {currentSwapOutput()} {swapTo}
-                  </span>
-                </div>
-              )}
-
-              {/* Swap CTA */}
-              <button
-                onClick={executeSwap}
-                disabled={isSwapping || !swapAmount || swapFrom === swapTo}
-                style={{
-                  width: "100%",
-                  background: isSwapping || swapFrom === swapTo ? "rgba(255,255,255,0.05)" : "linear-gradient(135deg, #d97706 0%, #fbbf24 100%)",
-                  border: "none",
-                  borderRadius: "8px",
-                  color: isSwapping || swapFrom === swapTo ? "rgba(255,255,255,0.3)" : "#000000",
-                  fontWeight: "bold",
-                  fontSize: "11px",
-                  padding: "9px 0",
-                  cursor: isSwapping || swapFrom === swapTo ? "not-allowed" : "pointer",
-                  outline: "none",
-                  boxShadow: isSwapping || swapFrom === swapTo ? "none" : "0 4px 12px rgba(217,119,6,0.25)",
-                }}
-              >
-                {isSwapping ? "SWAPPING CRYPTO..." : swapFrom === swapTo ? "CHOOSE DIFFERENT PAIR" : "CONFIRM SWAP ASSETS"}
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* History Tab */}
-        {activeTab === "history" && (
-          <>
-            <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: "bold" }}>
-              RECENT WALLET OPERATIONS
-            </div>
-
-            {/* Scrollable list */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", overflowY: "auto", flex: 1 }}>
-              {transactions.map((tx, idx) => (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {filteredClients.map((c) => (
                 <div
-                  key={idx}
-                  onClick={() => setSelectedTx(tx)}
+                  key={c.id}
+                  onClick={() => {
+                    setSelectedClient(c);
+                    setCurrentView("detail");
+                  }}
                   style={{
+                    background: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "16px",
+                    padding: "14px",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    background: "rgba(255,255,255,0.03)",
-                    border: "1px solid rgba(255,255,255,0.05)",
-                    borderRadius: "10px",
-                    padding: "10px 12px",
                     cursor: "pointer",
-                    transition: "background-color 0.2s",
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.06)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "rgba(255,255,255,0.03)")}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <div style={{ width: "26px", height: "26px", borderRadius: "50%", background: tx.type === "receive" ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.15)", display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center" }}>
-                      {tx.type === "receive" ? (
-                        <span style={{ color: "#10b981", fontSize: "14px", fontWeight: "bold" }}>↓</span>
-                      ) : tx.type === "send" ? (
-                        <span style={{ color: "#ef4444", fontSize: "14px", fontWeight: "bold" }}>↑</span>
-                      ) : (
-                        <span style={{ color: "#fbbf24", fontSize: "12px", fontWeight: "bold" }}>⇄</span>
-                      )}
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <div
+                      style={{
+                        width: "42px",
+                        height: "42px",
+                        borderRadius: "50%",
+                        backgroundColor: "#164e36",
+                        color: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "14px",
+                        fontWeight: 800,
+                      }}
+                    >
+                      {c.initials}
                     </div>
                     <div>
-                      <span style={{ fontSize: "11px", fontWeight: "bold", display: "block", color: "#fff" }}>
-                        {tx.type === "swap" ? "Assets Swap" : tx.type === "receive" ? "Received Token" : "Sent Token"}
-                      </span>
-                      <span style={{ fontSize: "9px", opacity: 0.4 }}>{tx.date}</span>
+                      <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>{c.name}</div>
+                      <div style={{ fontSize: "11px", color: "#64748b", marginTop: "1px" }}>{c.service}</div>
+                      <div style={{ fontSize: "10px", color: "#164e36", fontWeight: 700, marginTop: "2px" }}>
+                        Next: {c.nextReminder}
+                      </div>
                     </div>
                   </div>
 
                   <div style={{ textAlign: "right" }}>
-                    <span style={{ fontSize: "11px", fontWeight: "bold", fontFamily: "monospace", color: tx.type === "receive" ? "#10b981" : "#fff", display: "block" }}>
-                      {tx.amt}
+                    <span
+                      style={{
+                        background: c.status === "DUE SOON" ? "#fef3c7" : "#e6f4ea",
+                        color: c.status === "DUE SOON" ? "#b45309" : "#166534",
+                        fontSize: "9px",
+                        fontWeight: 800,
+                        padding: "3px 8px",
+                        borderRadius: "6px",
+                        display: "inline-block",
+                      }}
+                    >
+                      {c.status}
                     </span>
-                    <span style={{ fontSize: "8px", fontWeight: "bold", color: "#10b981" }}>{tx.status}</span>
+                    <span style={{ display: "block", fontSize: "14px", color: "#cbd5e1", marginTop: "4px" }}>›</span>
                   </div>
                 </div>
               ))}
             </div>
+          </ScrollableContainer>
 
-            {/* Overlay sheet */}
-            {selectedTx && (
-              <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "flex-end", zIndex: 12 }}>
-                <div style={{ width: "100%", background: "#1b120c", borderTop: "2px solid #fbbf24", borderRadius: "16px 16px 0 0", padding: "18px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "11px", fontWeight: "bold", color: "#fbbf24" }}>TRANSACTION DETAILS</span>
-                    <button onClick={() => setSelectedTx(null)} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", fontSize: "12px", outline: "none" }}>✕ CLOSE</button>
-                  </div>
-                  
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "10.5px", fontFamily: "monospace", color: "rgba(255,255,255,0.8)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: "6px" }}>
-                      <span style={{ opacity: 0.5 }}>Operation</span>
-                      <span>{selectedTx.type.toUpperCase()}</span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: "6px" }}>
-                      <span style={{ opacity: 0.5 }}>Transfer Sum</span>
-                      <span style={{ color: "#fbbf24" }}>{selectedTx.amt}</span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: "6px" }}>
-                      <span style={{ opacity: 0.5 }}>Date/Timestamp</span>
-                      <span>{selectedTx.date}, 2026</span>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: "6px" }}>
-                      <span style={{ opacity: 0.5 }}>Network status</span>
-                      <span style={{ color: "#10b981" }}>{selectedTx.status}</span>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                      <span style={{ opacity: 0.5 }}>Blockchain TX Hash</span>
-                      <span style={{ wordBreak: "break-all", color: "#fbbf24", fontSize: "9.5px", padding: "4px", background: "rgba(0,0,0,0.25)", borderRadius: "4px" }}>{selectedTx.hash}</span>
-                    </div>
-                  </div>
+          {/* Bottom Floating Navigation */}
+          <div
+            style={{
+              height: "54px",
+              borderTop: "1px solid #e2e8f0",
+              background: "#ffffff",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+              zIndex: 30,
+              position: "relative",
+            }}
+          >
+            <div
+              onClick={() => {
+                setActiveTab("today");
+                setCurrentView("today");
+              }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "2px",
+                color: "#94a3b8",
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ fontSize: "15px" }}>📅</span>
+              <span style={{ fontSize: "9px", fontWeight: 800 }}>Today</span>
+            </div>
+
+            <div
+              onClick={() => setShowAddModal(true)}
+              style={{
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                background: "#164e36",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#ffffff",
+                boxShadow: "0 6px 16px rgba(22, 78, 54, 0.4)",
+                cursor: "pointer",
+                marginTop: "-14px",
+              }}
+            >
+              <span style={{ fontSize: "20px", fontWeight: 700 }}>+</span>
+            </div>
+
+            <div
+              onClick={() => {
+                setActiveTab("clients");
+                setCurrentView("clients");
+              }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "2px",
+                color: "#164e36",
+                cursor: "pointer",
+              }}
+            >
+              <span style={{ fontSize: "15px" }}>👥</span>
+              <span style={{ fontSize: "9px", fontWeight: 800 }}>Clients</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {/* ─── VIEW 4: CUSTOMER DETAIL & REMINDER (SCREENSHOT 1) ───────────── */}
+      {/* ═════════════════════════════════════════════════════════════════════ */}
+      {currentView === "detail" && selectedClient && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "#f8fafc" }}>
+          {/* Header */}
+          <div
+            style={{
+              padding: "14px 16px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              background: "#ffffff",
+              borderBottom: "1px solid #e2e8f0",
+            }}
+          >
+            <button
+              onClick={() => setCurrentView("clients")}
+              style={{
+                background: "none",
+                border: "none",
+                fontSize: "18px",
+                color: "#0f172a",
+                cursor: "pointer",
+                fontWeight: 700,
+              }}
+            >
+              ‹
+            </button>
+            <span style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a" }}>Client File</span>
+            <button
+              style={{
+                background: "#f1f5f9",
+                border: "none",
+                borderRadius: "8px",
+                padding: "4px 8px",
+                fontSize: "11px",
+                fontWeight: 700,
+                color: "#164e36",
+                cursor: "pointer",
+              }}
+            >
+              ✏️ Edit
+            </button>
+          </div>
+
+          <ScrollableContainer style={{ flex: 1, padding: "18px 16px 24px 16px" }}>
+            {/* Top Profile Hero */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: "16px" }}>
+              <div
+                style={{
+                  width: "72px",
+                  height: "72px",
+                  borderRadius: "50%",
+                  backgroundColor: "#164e36",
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "24px",
+                  fontWeight: 900,
+                  marginBottom: "10px",
+                  boxShadow: "0 8px 20px rgba(22, 78, 54, 0.25)",
+                }}
+              >
+                {selectedClient.initials}
+              </div>
+
+              <div style={{ fontSize: "20px", fontWeight: 900, color: "#0f172a" }}>
+                {selectedClient.name}
+              </div>
+              <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                1 service • next reminder in {selectedClient.daysRemaining} days
+              </div>
+
+              <span
+                style={{
+                  background: selectedClient.status === "DUE SOON" ? "#fef3c7" : "#e6f4ea",
+                  color: selectedClient.status === "DUE SOON" ? "#b45309" : "#166534",
+                  fontSize: "9px",
+                  fontWeight: 800,
+                  padding: "4px 10px",
+                  borderRadius: "8px",
+                  marginTop: "8px",
+                  letterSpacing: "0.05em",
+                }}
+              >
+                {selectedClient.status}
+              </span>
+            </div>
+
+            {/* Primary Action Button: WhatsApp */}
+            <button
+              onClick={handleSendReminder}
+              style={{
+                width: "100%",
+                background: "#164e36",
+                border: "none",
+                borderRadius: "14px",
+                padding: "13px",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 800,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px",
+                boxShadow: "0 4px 14px rgba(22, 78, 54, 0.3)",
+              }}
+            >
+              {showWhatsAppSent ? "✓ REMINDER SENT ON WHATSAPP!" : "💬 Send Message via WhatsApp"}
+            </button>
+
+            <div style={{ textAlign: "center", fontSize: "10px", color: "#94a3b8", marginTop: "6px", marginBottom: "16px" }}>
+              via WhatsApp • Other ways to contact ▼
+            </div>
+
+            {/* Client Info Card */}
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: "18px",
+                border: "1px solid #e2e8f0",
+                padding: "14px 16px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+                marginBottom: "16px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
+                <span style={{ color: "#64748b" }}>Phone Number</span>
+                <span style={{ fontWeight: 800, color: "#164e36" }}>{selectedClient.phone}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
+                <span style={{ color: "#64748b" }}>Email</span>
+                <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedClient.email}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
+                <span style={{ color: "#64748b" }}>Last Contacted</span>
+                <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedClient.lastContacted}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
+                <span style={{ color: "#64748b" }}>Client Since</span>
+                <span style={{ fontWeight: 800, color: "#0f172a" }}>{selectedClient.clientSince}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px" }}>
+                <span style={{ color: "#64748b" }}>Service History</span>
+                <span style={{ fontWeight: 800, color: "#10b981" }}>{selectedClient.historyCount} completed</span>
+              </div>
+            </div>
+
+            {/* Services Card */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span style={{ fontSize: "12px", fontWeight: 800, color: "#0f172a" }}>Services</span>
+              <span style={{ background: "#e6f4ea", color: "#166534", fontSize: "9px", fontWeight: 800, padding: "2px 6px", borderRadius: "6px" }}>
+                1 active
+              </span>
+            </div>
+
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: "16px",
+                border: "1px solid #e2e8f0",
+                padding: "14px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: 800, color: "#0f172a" }}>{selectedClient.service}</div>
+                <div style={{ fontSize: "10px", color: "#64748b", marginTop: "2px" }}>
+                  Reminder Date: {selectedClient.nextReminder}
                 </div>
               </div>
-            )}
-          </>
-        )}
+              <span style={{ color: "#64748b", fontSize: "12px" }}>✏️</span>
+            </div>
+          </ScrollableContainer>
+        </div>
+      )}
 
-        {/* Watchlist tab */}
-        {activeTab === "market" && (
-          <>
-            <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", fontWeight: "bold" }}>
-              DEFI WATCHLIST & TICKER FEED
+      {/* ─── ADD CLIENT MODAL ─── */}
+      {showAddModal && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.7)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 60,
+            padding: "16px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "320px",
+              background: "#ffffff",
+              borderRadius: "20px",
+              padding: "18px",
+              color: "#0f172a",
+              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.4)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <span style={{ fontSize: "15px", fontWeight: 800 }}>Add New Client</span>
+              <button
+                onClick={() => setShowAddModal(false)}
+                style={{ background: "none", border: "none", fontSize: "16px", cursor: "pointer", color: "#64748b" }}
+              >
+                ✕
+              </button>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {[
-                { name: "Bitcoin", symbol: "BTC", val: rates.BTC, prefix: "$", pct: "+0.45%" },
-                { name: "Ethereum", symbol: "ETH", val: rates.ETH, prefix: "$", pct: "-0.12%" },
-                { name: "Arvex Token", symbol: "ARX", val: rates.ARX, prefix: "$", pct: "+5.82%" },
-                { name: "Solana", symbol: "SOL", val: rates.SOL, prefix: "$", pct: "+1.25%" },
-              ].map((token) => {
-                const dir = rateDirections[token.symbol];
-                const bgFlash = dir === "up" ? "rgba(16,185,129,0.18)" : dir === "down" ? "rgba(239,68,68,0.18)" : "transparent";
-                const isPositive = !token.pct.startsWith("-");
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "14px" }}>
+              <div>
+                <div style={{ fontSize: "10px", color: "#64748b", fontWeight: 700, marginBottom: "4px" }}>CLIENT NAME</div>
+                <input
+                  type="text"
+                  placeholder="e.g. John Smith"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "8px 10px",
+                    borderRadius: "10px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "12px",
+                    outline: "none",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
 
-                return (
-                  <div
-                    key={token.symbol}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      background: "rgba(0,0,0,0.25)",
-                      border: "1px solid rgba(255,255,255,0.04)",
-                      borderRadius: "10px",
-                      padding: "10px 12px",
-                      backgroundColor: bgFlash,
-                      transition: "background-color 0.2s ease",
-                    }}
-                  >
-                    <div>
-                      <span style={{ fontSize: "11px", fontWeight: "bold", display: "block", color: "#fff" }}>
-                        {token.name}
-                      </span>
-                      <span style={{ fontSize: "9px", opacity: 0.4 }}>{token.symbol} / USD</span>
-                    </div>
+              <div>
+                <div style={{ fontSize: "10px", color: "#64748b", fontWeight: 700, marginBottom: "4px" }}>PHONE NUMBER</div>
+                <input
+                  type="text"
+                  placeholder="e.g. +44 7700 900123"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "8px 10px",
+                    borderRadius: "10px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "12px",
+                    outline: "none",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
 
-                    {/* Sparkline mini chart */}
-                    <div style={{ width: "40px", height: "18px" }}>
-                      <svg width="40" height="18" viewBox="0 0 40 18">
-                        <path
-                          d={
-                            token.symbol === "BTC"
-                              ? "M0,9 Q10,12 20,4 T40,11"
-                              : token.symbol === "ETH"
-                              ? "M0,4 Q10,2 20,12 T40,6"
-                              : token.symbol === "ARX"
-                              ? "M0,14 L10,11 L20,8 L30,4 L40,2"
-                              : "M0,12 L10,8 Q20,14 30,6 L40,4"
-                          }
-                          fill="none"
-                          stroke={isPositive ? "#10b981" : "#ef4444"}
-                          strokeWidth="1.5"
-                        />
-                      </svg>
-                    </div>
-
-                    <div style={{ textAlign: "right" }}>
-                      <span style={{ fontSize: "11.5px", fontWeight: "bold", fontFamily: "monospace", display: "block" }}>
-                        {token.prefix}
-                        {token.val.toLocaleString()}
-                      </span>
-                      <span style={{ fontSize: "9.5px", fontWeight: "bold", color: isPositive ? "#10b981" : "#ef4444" }}>
-                        {token.pct}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+              <div>
+                <div style={{ fontSize: "10px", color: "#64748b", fontWeight: 700, marginBottom: "4px" }}>SERVICE TYPE</div>
+                <select
+                  value={newService}
+                  onChange={(e) => setNewService(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "8px 10px",
+                    borderRadius: "10px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "12px",
+                    outline: "none",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  <option value="Gas Safety (CP12)">Gas Safety (CP12)</option>
+                  <option value="Boiler Annual Service">Boiler Annual Service</option>
+                  <option value="Central Heating Powerflush">Central Heating Powerflush</option>
+                  <option value="Heat Pump Inspection">Heat Pump Inspection</option>
+                </select>
+              </div>
             </div>
-          </>
-        )}
-      </div>
 
-      {/* Footer Info */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-          padding: "12px 20px",
-          display: "flex",
-          justifyContent: "space-between",
-          fontSize: "11px",
-          opacity: 0.8,
-          fontFamily: "monospace",
-          background: "rgba(0,0,0,0.2)",
-        }}
-      >
-        <span>LEDGER STATE: SYNCED</span>
-        <span style={{ color: "#34d399" }}>SECURE</span>
-      </div>
+            <button
+              onClick={handleAddClient}
+              style={{
+                width: "100%",
+                background: "#164e36",
+                border: "none",
+                borderRadius: "12px",
+                padding: "12px",
+                color: "#ffffff",
+                fontSize: "12px",
+                fontWeight: 800,
+                cursor: "pointer",
+              }}
+            >
+              Save Client & Schedule Notice
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
+// Backward-compatible alias
+export const VortexApp = RebookdApp;
+
 
 // ─── WEATHER APP ─────────────────────────────────────────────────────────────
 export const WeatherApp: React.FC<AppProps> = ({ onBack }) => {

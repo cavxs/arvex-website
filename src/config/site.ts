@@ -105,22 +105,22 @@ export const SITE_CONFIG = {
     appRanges: [
       {
         id: "aether",
-        name: "AETHER APP",
-        desc: "Native iOS spatial controls & real-time interface",
+        name: "WAYVORA",
+        desc: "AI travel companion & intelligent flight planner",
         start: 0.10,
         end: 0.28,
       },
       {
         id: "neural",
-        name: "NEURAL MOBILE",
-        desc: "Interactive AI graph nodes & visualization",
+        name: "EXAMÍNATE",
+        desc: "Gamified STEM mastery & interactive curricula",
         start: 0.28,
         end: 0.46,
       },
       {
         id: "vortex",
-        name: "VORTEX PAY",
-        desc: "Secure 3D transactional wallet & dashboard",
+        name: "REBOOKD",
+        desc: "Automated service reminders & repeat client retention",
         start: 0.46,
         end: 0.64,
       },

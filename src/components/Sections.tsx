@@ -583,17 +583,7 @@ export const Works = ({
         );
       }
 
-      // Early watermark entrance during the dark transition
-      const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
-      gsap.set(watermarkChars, { yPercent: 100 });
-      if (watermarkChars && watermarkChars.length > 0) {
-        tl.fromTo(
-          watermarkChars,
-          { yPercent: 100 },
-          { yPercent: 0, ease: "power2.out", duration: 0.35, stagger: 0.05 },
-          slideOutStart,
-        );
-      }
+
 
       // Slide-out phase: From 1.0 to 1.35 in the timeline
 
@@ -860,22 +850,22 @@ const APP_CONTENT: Record<
       "We design and build bespoke, high-performance mobile systems. From micro-interactions to custom native integrations, our apps offer unmatched responsiveness and fluid layouts.",
   },
   aether: {
-    subheader: "02 / AUDIO CONTROL",
-    heading: "Aether Engine",
+    subheader: "01 / AI TRAVEL COMPANION",
+    heading: "Wayvora",
     paragraph:
-      "Native iOS spatial controls and real-time audio interface. Connects seamlessly with external studio systems to map frequency nodes in full 3D spatial space.",
+      "Autonomous AI trip builder and flight coordinator. Tell it whether you want a chill getaway or a high-octane adventure, and receive instant multi-city itineraries, live flight routing, and day-by-day bookings.",
   },
   neural: {
-    subheader: "02 / AI SYSTEM",
-    heading: "Neural Core",
+    subheader: "02 / STEM MASTERY",
+    heading: "Examínate",
     paragraph:
-      "Interactive AI graph visualization and model processing dashboard. Displays active tensor flows and nodes with real-time hardware status indicators.",
+      "Gamified academic learning engine with interactive particle models, custom avatar progression, and syllabus-targeted exam drills for Cambridge & IB curricula.",
   },
   vortex: {
-    subheader: "02 / SECURE PAY",
-    heading: "Vortex Wallet",
+    subheader: "03 / CLIENT RETENTION",
+    heading: "Rebookd",
     paragraph:
-      "Secure 3D transactional wallet and decentralized asset tracker. Implements high-speed biometric confirmations and layered cryptographic validations.",
+      "Smart recurring service reminders and client management for tradespeople. Automatically tracks boiler certifications, maintenance dates, and sends timely WhatsApp rebooking notices.",
   },
   weather: {
     subheader: "02 / EASTER EGG APP",
@@ -1070,12 +1060,53 @@ export const Apps = ({
           : 0;
       darkProgressRef.current = p;
 
-      // If the Apps section is currently pinned and active, keep text fully visible before zoom phase
+      const watermarkChars = document.querySelectorAll(".bg-apps-char-inner");
+
+      // If the Apps section is currently pinned and active, keep text & watermark fully visible before zoom phase
       if (isPinnedRef.current) {
         if (textRef.current && progressRef.current < zoomStart) {
           textRef.current.style.opacity = "1";
         }
+        if (bgAppsRef.current && progressRef.current < zoomStart) {
+          bgAppsRef.current.style.display = "flex";
+          bgAppsRef.current.style.opacity = "0.85";
+        }
+        if (watermarkChars.length > 0 && progressRef.current < zoomStart) {
+          watermarkChars.forEach((el) => {
+            (el as HTMLElement).style.transform = "translateY(0%)";
+          });
+        }
         return;
+      }
+
+      // Smoothly fade in bgAppsRef watermark container as dark slider glides in
+      if (bgAppsRef.current) {
+        if (p > 0.05) {
+          bgAppsRef.current.style.display = "flex";
+          const bgOpacity = Math.max(
+            0.0,
+            Math.min(0.85, ((p - 0.20) / 0.50) * 0.85),
+          );
+          bgAppsRef.current.style.opacity = bgOpacity.toFixed(3);
+        } else {
+          bgAppsRef.current.style.display = "none";
+          bgAppsRef.current.style.opacity = "0";
+        }
+      }
+
+      // Staggered slide up of "A", "P", "P", "S" letters as dark panel slides in
+      if (watermarkChars.length > 0) {
+        watermarkChars.forEach((el, idx) => {
+          const charStart = 0.30 + idx * 0.08;
+          const charDuration = 0.35;
+          const rawCharP = Math.max(
+            0.0,
+            Math.min(1.0, (p - charStart) / charDuration),
+          );
+          const charEased = 1.0 - Math.pow(1.0 - rawCharP, 2);
+          const yPercent = (1.0 - charEased) * 100;
+          (el as HTMLElement).style.transform = `translateY(${yPercent.toFixed(1)}%)`;
+        });
       }
 
       // Smoothly interpolate text entrance across configured darkProgress range
