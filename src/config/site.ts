@@ -95,13 +95,14 @@ export const SITE_CONFIG = {
   },
 
   apps: {
-    scrollDurationPercent: 1800, // Total pinned scroll distance for 3D Phone & Apps (18 * vh)
+    scrollDurationPercent: 1800, // Total pinned scroll distance for 3D Phone & Apps on Desktop (18 * vh)
+    mobileScrollDurationPercent: 480, // Total pinned scroll distance for 3D Phone & Apps on Mobile (4.8 * vh) for fast, smooth transitions
     
     // Entrance timing for the "Next Gen Apps" text container as dark panel slides in
     textEntranceStart: 0.65,     // Trigger point in darkProgress [0.0 -> 1.0] when text starts fading in
     textEntranceDuration: 0.32,  // Duration of text fade & slide in
 
-    // Timeline breakdown for each app on the phone (scroll progress 0.0 -> 1.0)
+    // Timeline breakdown for each app on the phone on Desktop (scroll progress 0.0 -> 1.0)
     appRanges: [
       {
         id: "aether",
@@ -133,9 +134,36 @@ export const SITE_CONFIG = {
       },
     ],
 
+    // Mobile-optimized timeline breakdown for the 3 featured apps (scroll progress 0.0 -> 1.0)
+    mobileAppRanges: [
+      {
+        id: "aether",
+        name: "WAYVORA",
+        desc: "AI travel companion & intelligent flight planner",
+        start: 0.08,
+        end: 0.32,
+      },
+      {
+        id: "neural",
+        name: "EXAMÍNATE",
+        desc: "Gamified STEM mastery & interactive curricula",
+        start: 0.32,
+        end: 0.56,
+      },
+      {
+        id: "vortex",
+        name: "REBOOKD",
+        desc: "Automated service reminders & repeat client retention",
+        start: 0.56,
+        end: 0.80,
+      },
+    ],
+
     // Phone Zoom Phase (zooms into the screen to transition into Matrix Algorithms)
-    zoomStart: 0.82,             // Scroll progress threshold when the phone starts zooming in
-    zoomDuration: 0.18,          // Duration of zoom in progress units (0.82 -> 1.0)
+    zoomStart: 0.82,             // Desktop scroll progress threshold when the phone starts zooming in
+    zoomDuration: 0.18,          // Desktop duration of zoom in progress units (0.82 -> 1.0)
+    mobileZoomStart: 0.80,       // Mobile scroll progress threshold when phone zoom begins
+    mobileZoomDuration: 0.20,    // Mobile duration of zoom into Matrix Algorithms (0.80 -> 1.0)
   },
 
   three: {

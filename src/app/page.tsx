@@ -97,7 +97,9 @@ const ContactButton = ({
 
   const buttonBg = isDarkCurrent ? "#ffffff" : "#000000";
   const buttonTextColor = isDarkCurrent ? "#000000" : "#ffffff";
-  const buttonBorder = isDarkCurrent ? "1px solid #ffffff" : "1px solid #000000";
+  const buttonBorder = isDarkCurrent
+    ? "1px solid #ffffff"
+    : "1px solid #000000";
   const buttonShadow = isDarkCurrent
     ? "0 8px 25px rgba(255, 255, 255, 0.25)"
     : "0 8px 25px rgba(0, 0, 0, 0.3)";

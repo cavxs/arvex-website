@@ -105,10 +105,18 @@ export const Hero = ({
         gsap.set(el, { opacity: i === 0 ? 1 : 0.18 });
         const pos = (i / total) * spinRatio;
         if (i > 0) {
-          tl.to(el, { opacity: 1, duration: fadeDur, ease: "power1.out" }, Math.max(0, pos - fadeDur * 0.5));
+          tl.to(
+            el,
+            { opacity: 1, duration: fadeDur, ease: "power1.out" },
+            Math.max(0, pos - fadeDur * 0.5),
+          );
         }
         if (i < total - 1) {
-          tl.to(el, { opacity: 0.18, duration: fadeDur, ease: "power1.in" }, pos + fadeDur * 0.5);
+          tl.to(
+            el,
+            { opacity: 0.18, duration: fadeDur, ease: "power1.in" },
+            pos + fadeDur * 0.5,
+          );
         }
       });
 
@@ -432,7 +440,7 @@ export const Works = ({
       const cardEntranceDuration = isMobile ? 0.22 : 0.25;
       const firstCardEnd = cardEntranceStart + cardEntranceDuration;
       const descFadeStart = isMobile ? 0.24 : 0.05;
-      const descFadeDuration = isMobile ? 0.18 : 0.20;
+      const descFadeDuration = isMobile ? 0.18 : 0.2;
       const scrollDuration = 1.0 - firstCardEnd;
       const scrambleThreshold = isMobile ? 0.18 : 0.05;
 
@@ -582,8 +590,6 @@ export const Works = ({
           slideOutStart,
         );
       }
-
-
 
       // Slide-out phase: From 1.0 to 1.35 in the timeline
 
@@ -988,8 +994,13 @@ export const Apps = ({
 
       // Mouse influence ramps up smoothly with darkProgress [0.20 -> 0.95] from the start,
       // remains fully active (1.0) while pinned in Apps, and smoothly ramps down during phone zoom (p >= zoomStart)
-      const zoomStart = SITE_CONFIG.apps.zoomStart;
-      const zoomDuration = SITE_CONFIG.apps.zoomDuration;
+      const isMobile = isMobilePhone();
+      const zoomStart = isMobile
+        ? SITE_CONFIG.apps.mobileZoomStart
+        : SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = isMobile
+        ? SITE_CONFIG.apps.mobileZoomDuration
+        : SITE_CONFIG.apps.zoomDuration;
       const darkInfluence = isPinnedRef.current
         ? 1.0
         : Math.max(0.0, Math.min(1.0, (dp - 0.2) / 0.75));
@@ -999,8 +1010,6 @@ export const Apps = ({
         1.0 - Math.max(0.0, (p - zoomStart) / zoomDuration),
       );
       const activeInfluence = smoothedEntry * zoomShutoff;
-
-      const isMobile = isMobilePhone();
 
       if (activeInfluence > 0.005) {
         const textRotY = mx * 8.0 * activeInfluence;
@@ -1050,7 +1059,10 @@ export const Apps = ({
 
   useEffect(() => {
     const handleDarkProgress = (e: Event) => {
-      const zoomStart = SITE_CONFIG.apps.zoomStart;
+      const isMobile = isMobilePhone();
+      const zoomStart = isMobile
+        ? SITE_CONFIG.apps.mobileZoomStart
+        : SITE_CONFIG.apps.zoomStart;
       // If we are past the Apps text visibility range, ignore
       if (progressRef.current >= zoomStart + 0.03) return;
 
@@ -1085,7 +1097,7 @@ export const Apps = ({
           bgAppsRef.current.style.display = "flex";
           const bgOpacity = Math.max(
             0.0,
-            Math.min(0.85, ((p - 0.20) / 0.50) * 0.85),
+            Math.min(0.85, ((p - 0.2) / 0.5) * 0.85),
           );
           bgAppsRef.current.style.opacity = bgOpacity.toFixed(3);
         } else {
@@ -1097,7 +1109,7 @@ export const Apps = ({
       // Staggered slide up of "A", "P", "P", "S" letters as dark panel slides in
       if (watermarkChars.length > 0) {
         watermarkChars.forEach((el, idx) => {
-          const charStart = 0.30 + idx * 0.08;
+          const charStart = 0.3 + idx * 0.08;
           const charDuration = 0.35;
           const rawCharP = Math.max(
             0.0,
@@ -1105,7 +1117,8 @@ export const Apps = ({
           );
           const charEased = 1.0 - Math.pow(1.0 - rawCharP, 2);
           const yPercent = (1.0 - charEased) * 100;
-          (el as HTMLElement).style.transform = `translateY(${yPercent.toFixed(1)}%)`;
+          (el as HTMLElement).style.transform =
+            `translateY(${yPercent.toFixed(1)}%)`;
         });
       }
 
@@ -1134,8 +1147,12 @@ export const Apps = ({
   // Listen for active app change event from Canvas3D
   useEffect(() => {
     const handleAppChange = (e: Event) => {
+      const isMobile = isMobilePhone();
+      const zoomStart = isMobile
+        ? SITE_CONFIG.apps.mobileZoomStart
+        : SITE_CONFIG.apps.zoomStart;
       const app = (e as CustomEvent).detail as string;
-      if (progressRef.current < SITE_CONFIG.apps.zoomStart + 0.03 && app) {
+      if (progressRef.current < zoomStart + 0.03 && app) {
         setCurrentApp(app);
       }
     };
@@ -1153,17 +1170,25 @@ export const Apps = ({
       const isMobileDevice =
         isMobilePhone() ||
         (typeof window !== "undefined" && window.innerWidth < 900);
-      const zoomStart = isMobileDevice ? 0.64 : SITE_CONFIG.apps.zoomStart;
+      const scrollDuration = isMobileDevice
+        ? SITE_CONFIG.apps.mobileScrollDurationPercent
+        : SITE_CONFIG.apps.scrollDurationPercent;
+      const zoomStart = isMobileDevice
+        ? SITE_CONFIG.apps.mobileZoomStart
+        : SITE_CONFIG.apps.zoomStart;
       const zoomDuration = isMobileDevice
-        ? 0.36
+        ? SITE_CONFIG.apps.mobileZoomDuration
         : SITE_CONFIG.apps.zoomDuration;
+      const activeRanges = isMobileDevice
+        ? SITE_CONFIG.apps.mobileAppRanges
+        : SITE_CONFIG.apps.appRanges;
 
       // Set initial states for clean page mount (all apps' texts and cards)
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: `+=${SITE_CONFIG.apps.scrollDurationPercent}%`,
+          end: `+=${scrollDuration}%`,
           scrub: true,
           pin: true,
           invalidateOnRefresh: true,
@@ -1213,8 +1238,7 @@ export const Apps = ({
             );
 
             // Update per-app vertical & mobile horizontal progress lines continuously on every scroll tick
-            const appRanges = SITE_CONFIG.apps.appRanges;
-            appRanges.forEach((app) => {
+            activeRanges.forEach((app) => {
               const rawP = (p - app.start) / (app.end - app.start);
               const fillP = Math.max(0, Math.min(1, rawP));
               const fillEl = document.getElementById(`progress-fill-${app.id}`);
@@ -1251,7 +1275,7 @@ export const Apps = ({
             // Smoothly fade out text and cards during the zoom phase (and restore in reverse)
             if (bgAppsRef.current) bgAppsRef.current.style.opacity = "0.85";
             if (textRef.current) {
-              if (isMobileDevice && p >= 0.64) {
+              if (isMobileDevice && p >= zoomStart) {
                 textRef.current.style.opacity = "0";
                 textRef.current.style.pointerEvents = "none";
                 textRef.current.style.visibility = "hidden";
@@ -1265,9 +1289,9 @@ export const Apps = ({
               }
             }
             if (textWrapperRef.current && isMobileDevice) {
-              textWrapperRef.current.style.opacity = p >= 0.64 ? "0" : "1";
+              textWrapperRef.current.style.opacity = p >= zoomStart ? "0" : "1";
               textWrapperRef.current.style.pointerEvents =
-                p >= 0.64 ? "none" : "auto";
+                p >= zoomStart ? "none" : "auto";
             }
           },
         },
@@ -1474,42 +1498,40 @@ export const Apps = ({
 
               {/* Mobile-Only Horizontal Segmented Progress Bar (Inside textRef so it fades & hides simultaneously) */}
               <div className="mobile-apps-progress-container">
-                {SITE_CONFIG.apps.appRanges
-                  .filter((app) => app.id !== "explore")
-                  .map((app) => {
-                    const isActive = currentApp === app.id;
-                    return (
+                {SITE_CONFIG.apps.mobileAppRanges.map((app) => {
+                  const isActive = currentApp === app.id;
+                  return (
+                    <div
+                      key={app.id}
+                      className="mobile-apps-progress-track"
+                      style={{
+                        flex: 1,
+                        height: "3px",
+                        background: "rgba(255, 255, 255, 0.15)",
+                        borderRadius: "9999px",
+                        overflow: "hidden",
+                        position: "relative",
+                        transition: "background 0.3s ease",
+                      }}
+                    >
                       <div
-                        key={app.id}
-                        className="mobile-apps-progress-track"
+                        id={`mobile-progress-fill-${app.id}`}
                         style={{
-                          flex: 1,
-                          height: "3px",
-                          background: "rgba(255, 255, 255, 0.15)",
+                          position: "absolute",
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: "0%",
+                          background: "#ffffff",
                           borderRadius: "9999px",
-                          overflow: "hidden",
-                          position: "relative",
-                          transition: "background 0.3s ease",
+                          boxShadow: isActive
+                            ? "0 0 8px rgba(255, 255, 255, 0.9)"
+                            : "none",
                         }}
-                      >
-                        <div
-                          id={`mobile-progress-fill-${app.id}`}
-                          style={{
-                            position: "absolute",
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: "0%",
-                            background: "#ffffff",
-                            borderRadius: "9999px",
-                            boxShadow: isActive
-                              ? "0 0 8px rgba(255, 255, 255, 0.9)"
-                              : "none",
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>,

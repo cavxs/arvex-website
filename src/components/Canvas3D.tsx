@@ -637,7 +637,11 @@ const ParticleText = ({
         targetY = THREE.MathUtils.lerp(baseTeamY, contactY, u);
       } else if (inFooter && isTeamMode && !footerContactActive) {
         const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
-        targetY = THREE.MathUtils.lerp(baseTeamY, isMobile ? -0.7 : -0.4, slideProgress);
+        targetY = THREE.MathUtils.lerp(
+          baseTeamY,
+          isMobile ? -0.7 : -0.4,
+          slideProgress,
+        );
       } else if (isMobile) {
         targetY = isTeamMode ? 0.85 : footerContactActive ? 0.15 : -0.7;
       } else {
@@ -656,7 +660,7 @@ const ParticleText = ({
         : -darkProgress * 6.0;
 
     const targetOpacity = isTeamMode || inFooter ? 0.95 : 0;
-    
+
     // Particle scattering logic
     let targetScatter = 0.0;
     if (isTeamMode) {
@@ -1565,8 +1569,15 @@ const PhoneHTML = () => {
       const p = (e as CustomEvent).detail;
       appsProgressRef.current = p;
 
+      const isMobile =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 900 || isMobilePhone());
+      const ranges = isMobile
+        ? SITE_CONFIG.apps.mobileAppRanges
+        : SITE_CONFIG.apps.appRanges;
+
       let nextApp = "home";
-      for (const app of SITE_CONFIG.apps.appRanges) {
+      for (const app of ranges) {
         if (p >= app.start && p < app.end) {
           nextApp = app.id;
           break;
@@ -1615,12 +1626,16 @@ const PhoneHTML = () => {
       );
       const smoothedEntry = 1.0 - Math.pow(1.0 - entryProgress, 3);
 
-      // 2. Zoom Phase (Configured via SITE_CONFIG.apps on desktop, 0.64 on mobile when 3rd app completes)
+      // 2. Zoom Phase (Configured via SITE_CONFIG.apps on desktop, mobileZoomStart on mobile)
       const isMobile =
         typeof window !== "undefined" &&
         (window.innerWidth < 900 || isMobilePhone());
-      const zoomStart = isMobile ? 0.64 : SITE_CONFIG.apps.zoomStart;
-      const zoomDuration = isMobile ? 0.36 : SITE_CONFIG.apps.zoomDuration;
+      const zoomStart = isMobile
+        ? SITE_CONFIG.apps.mobileZoomStart
+        : SITE_CONFIG.apps.zoomStart;
+      const zoomDuration = isMobile
+        ? SITE_CONFIG.apps.mobileZoomDuration
+        : SITE_CONFIG.apps.zoomDuration;
       const zoomProgress =
         currentProgress > zoomStart
           ? (currentProgress - zoomStart) / zoomDuration
@@ -1654,8 +1669,12 @@ const PhoneHTML = () => {
         // Read unified parallax coordinates (gyroscope on mobile, mouse on desktop)
         const parallax = getParallaxState();
         if (isMobile) {
-          mouseRef.current.targetX = parallax.isGyroActive ? parallax.targetX : 0;
-          mouseRef.current.targetY = parallax.isGyroActive ? parallax.targetY : 0;
+          mouseRef.current.targetX = parallax.isGyroActive
+            ? parallax.targetX
+            : 0;
+          mouseRef.current.targetY = parallax.isGyroActive
+            ? parallax.targetY
+            : 0;
         } else if (parallax.isGyroActive) {
           mouseRef.current.targetX = parallax.targetX;
           mouseRef.current.targetY = parallax.targetY;
@@ -1685,7 +1704,9 @@ const PhoneHTML = () => {
 
         // Spacetime distortion parameters on direct phone hover (Desktop only)
         const targetHover =
-          !isMobile && isOverPhoneRef.current && mouseInfluence > 0.01 ? 1.0 : 0.0;
+          !isMobile && isOverPhoneRef.current && mouseInfluence > 0.01
+            ? 1.0
+            : 0.0;
         hoverProximityRef.current = lerp(
           hoverProximityRef.current,
           targetHover,

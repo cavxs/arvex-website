@@ -370,18 +370,17 @@ const getTopAnimatedHUDMask = (
   colorType: "emerald" | "cyan" | "bright";
 } => {
   const topY = height * 0.18;
+  const isMobile = width < 768;
 
   if (stage === 1) {
     // ─── STAGE 1: EMPLOYEE SCHEDULING - Magnificent Matrix Clock & Radar ───
     const cx = width / 2;
     const cy = height / 2;
-    const r = Math.min(width, height) * 0.38; // Giant radius
+    const r = Math.min(width, height) * (isMobile ? 0.43 : 0.38);
 
     const dx = x - cx;
     const dy = y - cy;
     const dist = Math.hypot(dx, dy);
-
-    const isMobile = width < 768;
     const textZoneH = isMobile ? 55 : 45;
     const textZoneW = width * (isMobile ? 0.44 : 0.4);
     const inTextZone = Math.abs(dy) < textZoneH && Math.abs(dx) < textZoneW;
@@ -392,7 +391,8 @@ const getTopAnimatedHUDMask = (
 
     // Dotted Crosshairs (Background structural lines)
     if (dist > 45 && dist < r * 1.15) {
-      if (Math.abs(dx) <= 1.5 || Math.abs(dy) <= 1.5) {
+      const lineThick = isMobile ? 4.0 : 1.5;
+      if (Math.abs(dx) <= lineThick || Math.abs(dy) <= lineThick) {
         if (dist % 24 < 12) {
           return { isHUD: true, isAccent: false, colorType: "emerald" };
         }
@@ -411,7 +411,7 @@ const getTopAnimatedHUDMask = (
 
       // Inner Track 1 (Fast rotating cyan dashes)
       const r1 = r * 0.85;
-      if (Math.abs(dist - r1) <= 3) {
+      if (Math.abs(dist - r1) <= (isMobile ? 5.0 : 3)) {
         const angle = Math.atan2(dy, dx);
         if (Math.sin(angle * 24 - time * 2.5) > 0.4)
           return { isHUD: true, isAccent: false, colorType: "cyan" };
@@ -419,7 +419,7 @@ const getTopAnimatedHUDMask = (
 
       // Inner Track 2 (Slow counter-rotating thick emerald dashes)
       const r2 = r * 0.6;
-      if (Math.abs(dist - r2) <= 5.5) {
+      if (Math.abs(dist - r2) <= (isMobile ? 6.5 : 5.5)) {
         const angle = Math.atan2(dy, dx);
         if (Math.sin(angle * 8 + time * 1.0) > 0.6)
           return { isHUD: true, isAccent: true, colorType: "emerald" };
@@ -471,7 +471,7 @@ const getTopAnimatedHUDMask = (
       const minProj = dx * minCos + dy * minSin;
       const minPerp = Math.abs(dx * -minSin + dy * minCos);
 
-      if (minProj > 0 && minProj <= r * 0.95 && minPerp <= 3.5) {
+      if (minProj > 0 && minProj <= r * 0.95 && minPerp <= (isMobile ? 6 : 3.5)) {
         return { isHUD: true, isAccent: true, colorType: "bright" };
       }
 
@@ -482,7 +482,7 @@ const getTopAnimatedHUDMask = (
       const hrProj = dx * hrCos + dy * hrSin;
       const hrPerp = Math.abs(dx * -hrSin + dy * hrCos);
 
-      if (hrProj > 0 && hrProj <= r * 0.55 && hrPerp <= 5) {
+      if (hrProj > 0 && hrProj <= r * 0.55 && hrPerp <= (isMobile ? 8 : 5)) {
         return { isHUD: true, isAccent: true, colorType: "emerald" };
       }
     }
@@ -492,13 +492,12 @@ const getTopAnimatedHUDMask = (
   } else if (stage === 2) {
     // ─── STAGE 2: FLIGHT & TRIP PLANNING - Circular Arc Flight Network ───
     const { clusters, arcs } = getFlightsData(width, height);
-    const isMobile = width < 768;
 
-    const coreR = isMobile ? 5 : 8;
-    const bodyR = isMobile ? 13 : 22;
-    const ringR = isMobile ? 16 : 26;
-    const pulseBaseR = isMobile ? 19 : 30;
-    const maxDist = isMobile ? 22 : 36;
+    const coreR = isMobile ? 8 : 8;
+    const bodyR = isMobile ? 18 : 22;
+    const ringR = isMobile ? 22 : 26;
+    const pulseBaseR = isMobile ? 26 : 30;
+    const maxDist = isMobile ? 32 : 36;
 
     // Render airports (nodes / terminals)
     for (let c = 0; c < clusters.length; c++) {
@@ -527,7 +526,7 @@ const getTopAnimatedHUDMask = (
             };
           }
           // Accent ring around the hub
-          if (Math.abs(dist - ringR) <= (isMobile ? 2 : 3)) {
+          if (Math.abs(dist - ringR) <= (isMobile ? 3.5 : 3)) {
             return {
               isHUD: true,
               isAccent: isActive,
@@ -536,8 +535,8 @@ const getTopAnimatedHUDMask = (
           }
           // Outer dynamic pulse halo
           const pulseR =
-            pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 2 : 3);
-          if (Math.abs(dist - pulseR) <= (isMobile ? 1.5 : 2)) {
+            pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 3 : 3);
+          if (Math.abs(dist - pulseR) <= (isMobile ? 3 : 2)) {
             return {
               isHUD: true,
               isAccent: false,
@@ -561,7 +560,7 @@ const getTopAnimatedHUDMask = (
         const dyC = y - arc.cy;
         const dist = Math.hypot(dxC, dyC);
 
-        if (Math.abs(dist - arc.R) <= (isMobile ? 4 : 6)) {
+        if (Math.abs(dist - arc.R) <= (isMobile ? 5 : 6)) {
           const theta = Math.atan2(dyC, dxC);
           let cellDTheta = theta - arc.theta0;
           while (cellDTheta > Math.PI) cellDTheta -= 2 * Math.PI;
@@ -582,7 +581,7 @@ const getTopAnimatedHUDMask = (
               return { isHUD: true, isAccent: true, colorType: "bright" };
             }
 
-            if (Math.abs(dist - arc.R) <= 3) {
+            if (Math.abs(dist - arc.R) <= (isMobile ? 5.5 : 3)) {
               return { isHUD: true, isAccent: false, colorType: "cyan" };
             }
           }
@@ -598,18 +597,18 @@ const getTopAnimatedHUDMask = (
       midLineY +
       Math.sin(x * 0.008 + time * 2.0) * (height * 0.16) +
       Math.cos(x * 0.016 - time * 2.8) * 12;
-    if (Math.abs(y - maY) <= 2.5) {
+    if (Math.abs(y - maY) <= (isMobile ? 4.5 : 2.5)) {
       return { isHUD: true, isAccent: true, colorType: "bright" };
     }
 
     // 3. Laser Scanner (Sweeps strictly from topLineY [0.28] to bottomLineY [0.68])
     const laserY = midLineY + Math.sin(time * 1.2) * (height * 0.2);
-    const isLaser = Math.abs(y - laserY) <= 1.5;
+    const isLaser = Math.abs(y - laserY) <= (isMobile ? 4.5 : 1.5);
 
     // Laser crosshair reticle line (vertical beam at scanner focal point)
     const focalX = width * 0.5 + Math.sin(time * 1.4) * width * 0.35;
     const isLaserCrosshair =
-      Math.abs(x - focalX) <= 1.5 && Math.abs(y - laserY) <= 25;
+      Math.abs(x - focalX) <= (isMobile ? 4.5 : 1.5) && Math.abs(y - laserY) <= 30;
 
     if (isLaser || isLaserCrosshair) {
       return { isHUD: true, isAccent: true, colorType: "bright" };
@@ -831,9 +830,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     const initGrid = () => {
       const isMobile = width < 768;
-      const fontSize = isMobile ? 8 : 10;
-      const cellW = isMobile ? 6 : 9;
-      const cellH = isMobile ? 9 : 11;
+      const fontSize = isMobile ? 6 : 10;
+      const cellW = isMobile ? 3 : 9;
+      const cellH = isMobile ? 5 : 11;
 
       flyweightsRef.current = getGlyphFlyweights(fontSize);
 
@@ -866,8 +865,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
           let algoFontSize = isMobile
             ? lines.length > 1
-              ? Math.floor(width * 0.115)
-              : Math.floor(width * 0.13)
+              ? Math.floor(width * 0.19)
+              : Math.floor(width * 0.22)
             : Math.floor(width * 0.085);
 
           maskCtx.font = `900 ${algoFontSize}px ${fontStack}`;
@@ -876,7 +875,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             (maskCtx as any).letterSpacing = isMobile ? "2.5px" : "0px";
           }
 
-          const targetWidth = width * (isMobile ? 0.9 : 0.82);
+          const targetWidth = width * (isMobile ? 0.95 : 0.82);
 
           let maxMeasured = 0;
           lines.forEach((l) => {
@@ -917,10 +916,10 @@ export const MatrixBinaryCanvas: React.FC = () => {
           }
 
           if (item.scrollText) {
-            const scrollFontSize = isMobile ? Math.floor(width * 0.09) : 96;
+            const scrollFontSize = isMobile ? Math.floor(width * 0.12) : 96;
             maskCtx.font = `900 ${scrollFontSize}px ${fontStack}`;
             if ("letterSpacing" in maskCtx) {
-              (maskCtx as any).letterSpacing = isMobile ? "5px" : "14px";
+              (maskCtx as any).letterSpacing = isMobile ? "3px" : "14px";
             }
             const scrollY = height * (isMobile ? 0.72 : 0.84);
             maskCtx.fillText(item.scrollText, width / 2, scrollY);

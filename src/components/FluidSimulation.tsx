@@ -305,10 +305,17 @@ export default function FluidSimulation({
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
     // Support check for floating point textures
+    gl.getExtension("EXT_color_buffer_float");
+    gl.getExtension("OES_texture_float_linear");
+    gl.getExtension("OES_texture_half_float_linear");
+
     let internalFormat: number = gl.RGBA16F;
     let format: number = gl.RGBA;
     let type: number = gl.HALF_FLOAT;
 
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+    // Safari has strict requirements for half-float linear filtering in WebGL2
     if (!gl.getExtension("EXT_color_buffer_float")) {
       internalFormat = gl.RGBA;
       format = gl.RGBA;
@@ -427,6 +434,7 @@ export default function FluidSimulation({
       dx0: number; dy0: number; dx1: number; dy1: number;
       r0: number; g0: number; b0: number;
       r1: number; g1: number; b1: number;
+      radius?: number;
     }
     const splatQueue: SplatItem[] = [];
 
@@ -462,13 +470,17 @@ export default function FluidSimulation({
         const rgb0 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue0, darkProgress);
         const rgb1 = isMatrixMode ? [0.06, 0.95, 0.45] : getCuratedColor(hue1, darkProgress);
 
-        const densityIntensity = 0.55;
+        // Safari often renders splats visually larger/denser due to precision clamping in highp.
+        // We reduce the splat radius and intensity specifically for Safari to match Chrome's aesthetics.
+        const activeRadius = isSafari ? splatRadius * 0.35 : splatRadius;
+        const densityIntensity = isSafari ? 0.30 : 0.55;
 
         splatQueue.push({
           x0: p0x, y0: p0y, x1: p1x, y1: p1y,
           dx0: dx * 36.0, dy0: dy * 36.0, dx1: dx * 36.0, dy1: dy * 36.0,
           r0: rgb0[0] * densityIntensity, g0: rgb0[1] * densityIntensity, b0: rgb0[2] * densityIntensity,
           r1: rgb1[0] * densityIntensity, g1: rgb1[1] * densityIntensity, b1: rgb1[2] * densityIntensity,
+          radius: activeRadius
         });
 
         if (splatQueue.length > 50) {
@@ -526,11 +538,14 @@ export default function FluidSimulation({
         const velX = (Math.random() - 0.5) * 12.0 * speed;
         const velY = verticalVelocity * (0.85 + Math.random() * 0.3);
 
+        const activeRadius = isSafari ? splatRadius * 0.35 : splatRadius;
+
         splatQueue.push({
           x0: posX, y0: posY, x1: posX, y1: posY,
           dx0: velX, dy0: velY, dx1: velX, dy1: velY,
           r0: rgbK[0] * densityK, g0: rgbK[1] * densityK, b0: rgbK[2] * densityK,
           r1: rgbK[0] * densityK, g1: rgbK[1] * densityK, b1: rgbK[2] * densityK,
+          radius: activeRadius
         });
       }
 
@@ -619,7 +634,7 @@ export default function FluidSimulation({
           gl.uniform2f(gl.getUniformLocation(splatProgram.program, "point1"), splat.x1, splat.y1);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color0"), splat.dx0, splat.dy0, 0.0);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color1"), splat.dx1, splat.dy1, 0.0);
-          gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splatRadius);
+          gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splat.radius || splatRadius);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           velocity!.swap();
 
@@ -629,7 +644,7 @@ export default function FluidSimulation({
           gl.bindTexture(gl.TEXTURE_2D, density!.read.texture);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color0"), splat.r0, splat.g0, splat.b0);
           gl.uniform3f(gl.getUniformLocation(splatProgram.program, "color1"), splat.r1, splat.g1, splat.b1);
-          gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splatRadius);
+          gl.uniform1f(gl.getUniformLocation(splatProgram.program, "radius"), splat.radius || splatRadius);
           gl.drawArrays(gl.TRIANGLES, 0, 6);
           density!.swap();
         });
@@ -648,7 +663,8 @@ export default function FluidSimulation({
       gl.bindTexture(gl.TEXTURE_2D, velocity.read.texture);
       gl.uniform2f(gl.getUniformLocation(advectProgram.program, "texelSize"), 1.0 / simWidth, 1.0 / simHeight);
       gl.uniform1f(gl.getUniformLocation(advectProgram.program, "dt"), dt);
-      gl.uniform1f(gl.getUniformLocation(advectProgram.program, "dissipation"), velocityDissipation);
+      const activeVelDissipation = isSafari ? velocityDissipation * 0.97 : velocityDissipation;
+      gl.uniform1f(gl.getUniformLocation(advectProgram.program, "dissipation"), activeVelDissipation);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       velocity.swap();
 
@@ -660,7 +676,8 @@ export default function FluidSimulation({
       gl.bindTexture(gl.TEXTURE_2D, velocity.read.texture);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, density.read.texture);
-      gl.uniform1f(gl.getUniformLocation(advectProgram.program, "dissipation"), dissipation);
+      const activeDissipation = isSafari ? dissipation * 0.96 : dissipation;
+      gl.uniform1f(gl.getUniformLocation(advectProgram.program, "dissipation"), activeDissipation);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       density.swap();
 
