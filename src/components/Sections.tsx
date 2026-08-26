@@ -853,7 +853,7 @@ const APP_CONTENT: Record<
     subheader: "01 / AI TRAVEL COMPANION",
     heading: "Wayvora",
     paragraph:
-      "Autonomous AI trip builder and flight coordinator. Tell it whether you want a chill getaway or a high-octane adventure, and receive instant multi-city itineraries, live flight routing, and day-by-day bookings.",
+      "Autonomous AI trip builder and flight coordinator. Generates instant multi-city itineraries, live flight routing, and personalized day-by-day travel plans.",
   },
   neural: {
     subheader: "02 / STEM MASTERY",
@@ -865,7 +865,7 @@ const APP_CONTENT: Record<
     subheader: "03 / CLIENT RETENTION",
     heading: "Rebookd",
     paragraph:
-      "Smart recurring service reminders and client management for tradespeople. Automatically tracks boiler certifications, maintenance dates, and sends timely WhatsApp rebooking notices.",
+      "Automated service reminders and client retention for tradespeople. Tracks recurring maintenance dates and sends timely WhatsApp rebooking notices.",
   },
   weather: {
     subheader: "02 / EASTER EGG APP",

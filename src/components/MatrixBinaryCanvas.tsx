@@ -21,6 +21,7 @@ interface GlyphFlyweights {
 
 const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   const size = Math.ceil(fontSize * 3.0);
+  const blurAmount = Math.max(3, Math.min(14, fontSize * 1.2));
 
   const makeSprite = (
     char: string,
@@ -51,18 +52,18 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   };
 
   return {
-    bgZero: makeSprite("0", "rgba(52, 211, 153, 0.40)", undefined, 0),
-    bgOne: makeSprite("1", "rgba(52, 211, 153, 0.40)", undefined, 0),
-    algoZero: makeSprite("0", "#ffffff", "#10b981", 12),
-    algoOne: makeSprite("1", "#ffffff", "#10b981", 12),
-    algoZeroAccent: makeSprite("0", "#f0fdf4", "#34d399", 16),
-    algoOneAccent: makeSprite("1", "#e0f2fe", "#38bdf8", 16),
-    fluidZeroEmerald: makeSprite("0", "#34d399", "#10b981", 16),
-    fluidOneEmerald: makeSprite("1", "#34d399", "#10b981", 16),
-    fluidZeroCyan: makeSprite("0", "#38bdf8", "#0284c7", 16),
-    fluidOneCyan: makeSprite("1", "#38bdf8", "#0284c7", 16),
-    fluidZeroBright: makeSprite("0", "#ffffff", "#34d399", 20),
-    fluidOneBright: makeSprite("1", "#ffffff", "#34d399", 20),
+    bgZero: makeSprite("0", "rgba(52, 211, 153, 0.65)", "rgba(52, 211, 153, 0.3)", 3),
+    bgOne: makeSprite("1", "rgba(52, 211, 153, 0.65)", "rgba(52, 211, 153, 0.3)", 3),
+    algoZero: makeSprite("0", "#ffffff", "#10b981", blurAmount),
+    algoOne: makeSprite("1", "#ffffff", "#10b981", blurAmount),
+    algoZeroAccent: makeSprite("0", "#f0fdf4", "#34d399", blurAmount * 1.25),
+    algoOneAccent: makeSprite("1", "#e0f2fe", "#38bdf8", blurAmount * 1.25),
+    fluidZeroEmerald: makeSprite("0", "#34d399", "#10b981", blurAmount),
+    fluidOneEmerald: makeSprite("1", "#34d399", "#10b981", blurAmount),
+    fluidZeroCyan: makeSprite("0", "#38bdf8", "#0284c7", blurAmount),
+    fluidOneCyan: makeSprite("1", "#38bdf8", "#0284c7", blurAmount),
+    fluidZeroBright: makeSprite("0", "#ffffff", "#34d399", blurAmount * 1.4),
+    fluidOneBright: makeSprite("1", "#ffffff", "#34d399", blurAmount * 1.4),
     size,
   };
 };
@@ -830,9 +831,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
     const initGrid = () => {
       const isMobile = width < 768;
-      const fontSize = isMobile ? 5 : 10;
-      const cellW = isMobile ? 4 : 9;
-      const cellH = isMobile ? 6 : 11;
+      const fontSize = isMobile ? 8 : 10;
+      const cellW = isMobile ? 6 : 9;
+      const cellH = isMobile ? 9 : 11;
 
       flyweightsRef.current = getGlyphFlyweights(fontSize);
 
@@ -1236,11 +1237,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
           const distToText = Math.hypot(dx, dy);
           const falloff = Math.max(0.20, 1.0 - distToText / maxTextDist);
 
-          // Ambient matrix background presence: soft, subtle matrix digits across the algorithms view
+          // Ambient matrix background presence: vibrant, luminous matrix digits across the algorithms view
           let baseAlpha =
-            Math.min(0.28, Math.max(0, (progress - cell.threshold) * 2.5)) *
+            Math.min(0.48, Math.max(0, (progress - cell.threshold) * 2.5)) *
             falloff *
-            0.45;
+            0.70;
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;

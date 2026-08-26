@@ -12,6 +12,8 @@ import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 
+import { useIsMobilePhone } from "@/hooks/useIsMobilePhone";
+
 const ContactButton = ({
   isOpen,
   onToggle,
@@ -19,17 +21,53 @@ const ContactButton = ({
   isOpen: boolean;
   onToggle: () => void;
 }) => {
+  const isMobileClient = useIsMobilePhone();
+  const [mounted, setMounted] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [inFooter, setInFooter] = useState(false);
+  const [inApps, setInApps] = useState(false);
   const [visible, setVisible] = useState(false);
 
+  const inAlgorithmsRef = useRef(false);
+
   useEffect(() => {
+    setMounted(true);
+
     const handleDarkProgress = (e: Event) => {
       const p = (e as CustomEvent).detail;
       setIsDark(p > 0.5);
+      // Immediately transform as soon as the black background starts sliding in from Works into Apps
+      if (p > 0.05 && !inAlgorithmsRef.current) {
+        setInApps(true);
+      } else if (p <= 0.05) {
+        setInApps(false);
+      }
     };
     const handleInFooter = (e: Event) => {
       setInFooter(Boolean((e as CustomEvent).detail));
+    };
+    const handleAppsVisibility = (e: Event) => {
+      const active = Boolean((e as CustomEvent).detail);
+      if (!active && inAlgorithmsRef.current) {
+        setInApps(false);
+      } else if (active) {
+        inAlgorithmsRef.current = false;
+        setInApps(true);
+      }
+    };
+    const handleMatrixProgress = (e: Event) => {
+      const p = (e as CustomEvent).detail;
+      if (p > 0.01) {
+        inAlgorithmsRef.current = true;
+        setInApps(false);
+      }
+    };
+    const handleTeamParticles = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && detail.active) {
+        inAlgorithmsRef.current = true;
+        setInApps(false);
+      }
     };
     const handleLoaderComplete = () => {
       setVisible(true);
@@ -37,34 +75,39 @@ const ContactButton = ({
 
     window.addEventListener("dark-progress", handleDarkProgress);
     window.addEventListener("in-footer", handleInFooter);
+    window.addEventListener("apps-visibility", handleAppsVisibility);
+    window.addEventListener("matrix-progress", handleMatrixProgress);
+    window.addEventListener("team-particles", handleTeamParticles);
     window.addEventListener("loader-complete", handleLoaderComplete);
 
     return () => {
       window.removeEventListener("dark-progress", handleDarkProgress);
       window.removeEventListener("in-footer", handleInFooter);
+      window.removeEventListener("apps-visibility", handleAppsVisibility);
+      window.removeEventListener("matrix-progress", handleMatrixProgress);
+      window.removeEventListener("team-particles", handleTeamParticles);
       window.removeEventListener("loader-complete", handleLoaderComplete);
     };
   }, []);
 
-  // On BLACK background (isDark = true): Solid WHITE button (#ffffff) with black text (#000000)
-  // On WHITE background (isDark = false): Solid BLACK button (#000000) with white text (#ffffff)
-  const buttonBg = isDark ? "#ffffff" : "#000000";
-  const buttonTextColor = isDark ? "#000000" : "#ffffff";
-  const buttonBorder = isDark ? "1px solid #ffffff" : "1px solid #000000";
-  const buttonShadow = isDark
+  const isDarkCurrent = mounted ? isDark : false;
+  const inFooterCurrent = mounted ? inFooter : false;
+  const isMobile = mounted ? isMobileClient : false;
+  const isIconMode = isMobile && inApps;
+
+  const buttonBg = isDarkCurrent ? "#ffffff" : "#000000";
+  const buttonTextColor = isDarkCurrent ? "#000000" : "#ffffff";
+  const buttonBorder = isDarkCurrent ? "1px solid #ffffff" : "1px solid #000000";
+  const buttonShadow = isDarkCurrent
     ? "0 8px 25px rgba(255, 255, 255, 0.25)"
     : "0 8px 25px rgba(0, 0, 0, 0.3)";
 
-  const isVisible = visible && !inFooter;
+  const isVisible = mounted && visible && !inFooterCurrent;
 
   return (
     <div
       className="header-nav"
       style={{
-        position: "fixed",
-        top: "2.5rem",
-        right: "3vw",
-        zIndex: 1000,
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? "translateY(0)" : "translateY(-15px)",
         pointerEvents: isVisible ? "auto" : "none",
@@ -74,11 +117,15 @@ const ContactButton = ({
     >
       <button
         onClick={onToggle}
+        aria-label="Contact Us"
+        className={`contact-nav-btn ${isIconMode ? "is-icon-mode" : ""}`}
         style={{
           background: buttonBg,
           border: buttonBorder,
-          borderRadius: "30px",
-          padding: "10px 24px",
+          borderRadius: isIconMode ? "50%" : "30px",
+          width: isIconMode ? "42px" : "auto",
+          height: isIconMode ? "42px" : "auto",
+          padding: isIconMode ? "0" : undefined,
           color: buttonTextColor,
           fontSize: "0.75rem",
           fontWeight: 800,
@@ -91,11 +138,12 @@ const ContactButton = ({
           outline: "none",
           display: "flex",
           alignItems: "center",
-          gap: "8px",
+          justifyContent: "center",
+          gap: isIconMode ? "0" : "8px",
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.transform = "translateY(-2px) scale(1.03)";
-          if (isDark) {
+          if (isDarkCurrent) {
             e.currentTarget.style.background = "#e6e6e6";
           } else {
             e.currentTarget.style.background = "#1a1a1a";
@@ -106,17 +154,39 @@ const ContactButton = ({
           e.currentTarget.style.background = buttonBg;
         }}
       >
-        <span>CONTACT US</span>
-        <span
-          style={{
-            fontSize: "0.9em",
-            display: "inline-block",
-            transform: isOpen ? "rotate(90deg)" : "none",
-            transition: "transform 0.3s ease",
-          }}
-        >
-          {isOpen ? "✕" : "→"}
-        </span>
+        {isIconMode ? (
+          isOpen ? (
+            <span style={{ fontSize: "1rem", lineHeight: 1 }}>✕</span>
+          ) : (
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect width="20" height="16" x="2" y="4" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          )
+        ) : (
+          <>
+            <span>CONTACT US</span>
+            <span
+              style={{
+                fontSize: "0.9em",
+                display: "inline-block",
+                transform: isOpen ? "rotate(90deg)" : "none",
+                transition: "transform 0.3s ease",
+              }}
+            >
+              {isOpen ? "✕" : "→"}
+            </span>
+          </>
+        )}
       </button>
     </div>
   );

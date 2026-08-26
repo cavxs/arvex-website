@@ -163,53 +163,33 @@ p {
     margin-top: 1.8rem !important;
     letter-spacing: 0.2em !important;
   }
+}
 
-  /* Apps Section & Phone Mockup Responsive Mobile Rules */
-  #apps {
-    min-height: 100dvh !important;
-    height: auto !important;
-    padding-top: env(safe-area-inset-top, 0px) !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
-  }
+/* Header Navigation Contact Button */
+.header-nav {
+  position: fixed;
+  top: 2.5rem;
+  right: 3vw;
+  z-index: 1000;
+}
 
-  #phone-container {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    gap: 1rem !important;
-    padding-top: calc(8vh + env(safe-area-inset-top, 0px)) !important;
-    padding-bottom: calc(2vh + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  #phone-wrapper {
-    width: 100% !important;
-    max-width: 82vw !important;
-    max-height: 52dvh !important;
-    aspect-ratio: 9 / 19.5 !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-  }
-
-  .bg-apps-title {
-    left: 50% !important;
-    top: calc(4vh + env(safe-area-inset-top, 0px)) !important;
-    transform: translateX(-50%) !important;
-    font-size: clamp(5.8rem, 24vw, 8.8rem) !important;
-    font-weight: 900 !important;
-    letter-spacing: -0.04em !important;
-    line-height: 0.9 !important;
-    justify-content: center !important;
-    width: 100% !important;
-    text-align: center !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
-  }
+.contact-nav-btn {
+  padding: 10px 24px;
 }
 
 /* Strictly hide mobile horizontal progress bar on Desktop / PC */
 .mobile-apps-progress-container {
   display: none !important;
+}
+
+@media (max-width: 768px) {
+  .header-nav {
+    top: 1.5rem !important;
+    right: 4vw !important;
+  }
+  .contact-nav-btn:not(.is-icon-mode) {
+    padding: 8px 18px !important;
+  }
 }
 
 @media (max-width: 900px) {
@@ -218,10 +198,10 @@ p {
     left: 50% !important;
     right: auto !important;
     top: auto !important;
-    bottom: calc(3.5vh + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(5.5vh + env(safe-area-inset-bottom, 0px)) !important;
     transform: translateX(-50%) !important;
-    width: 94vw !important;
-    max-width: 480px !important;
+    width: 92vw !important;
+    max-width: 440px !important;
     z-index: 30 !important;
     pointer-events: auto !important;
     display: flex !important;
@@ -238,7 +218,7 @@ p {
     transform: none !important;
     max-width: 100% !important;
     width: 100% !important;
-    min-height: 165px !important;
+    min-height: 125px !important;
     text-align: center !important;
     display: flex !important;
     flex-direction: column !important;
@@ -258,19 +238,13 @@ p {
   }
 
   .apps-text-container [class*="subheader-"] {
-    font-size: 0.88rem !important;
-    letter-spacing: 0.16em !important;
-    color: rgba(255, 255, 255, 0.7) !important;
-    margin: 0 auto 0.25rem auto !important;
-    font-weight: 700 !important;
-    text-align: center !important;
-    display: inline-block !important;
+    display: none !important;
   }
 
   .apps-text-container h2 {
-    font-size: clamp(3.2rem, 11vw, 4.4rem) !important;
+    font-size: clamp(2.4rem, 8vw, 3.4rem) !important;
     font-weight: 900 !important;
-    margin: 0 auto 0.35rem auto !important;
+    margin: 0 auto 0.25rem auto !important;
     letter-spacing: -0.045em !important;
     line-height: 0.98 !important;
     text-align: center !important;
@@ -281,10 +255,10 @@ p {
   }
 
   .apps-text-container p {
-    font-size: clamp(1.15rem, 4vw, 1.35rem) !important;
-    line-height: 1.5 !important;
-    margin: 0 auto 0.65rem auto !important;
-    max-width: 96% !important;
+    font-size: clamp(0.92rem, 3.2vw, 1.05rem) !important;
+    line-height: 1.45 !important;
+    margin: 0 auto 0.45rem auto !important;
+    max-width: 90% !important;
     text-align: center !important;
     color: rgba(255, 255, 255, 0.88) !important;
     -webkit-mask-image: none !important;
@@ -295,7 +269,8 @@ p {
     text-align: center !important;
   }
 
-  /* Hide the 4-card list and explore app on mobile */
+  /* Hide giant APPS watermark, 4-card list and explore app on mobile */
+  .bg-apps-title,
   .apps-cards-list,
   #content-explore {
     display: none !important;
@@ -527,6 +502,17 @@ p {
   0% {
     opacity: 0;
     transform: translateY(-20px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes phone-notification-slide-up {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
   }
   100% {
     opacity: 1;

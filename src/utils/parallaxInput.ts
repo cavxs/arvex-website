@@ -129,8 +129,8 @@ class ParallaxInputManager {
       this.targetY = Math.max(-1, Math.min(1, rawY));
     };
 
-    // iOS 13+ permission helper (must be requested on user interaction)
-    const requestiOSPermission = async () => {
+    // iOS 13+ permission helper (must be requested on direct user click/interaction)
+    const requestiOSPermission = () => {
       if (this.permissionRequested) return;
       this.permissionRequested = true;
 
@@ -139,16 +139,21 @@ class ParallaxInputManager {
         typeof (DeviceOrientationEvent as any).requestPermission === "function"
       ) {
         try {
-          const response = await (
-            DeviceOrientationEvent as any
-          ).requestPermission();
-          if (response === "granted") {
-            window.addEventListener("deviceorientation", handleOrientation, {
-              passive: true,
+          (DeviceOrientationEvent as any)
+            .requestPermission()
+            .then((response: string) => {
+              if (response === "granted") {
+                window.addEventListener("deviceorientation", handleOrientation, {
+                  passive: true,
+                });
+              }
+            })
+            .catch(() => {
+              // Silently fall back if denied or unprompted
+              this.isGyroActive = false;
             });
-          }
-        } catch (err) {
-          console.warn("DeviceOrientation permission error:", err);
+        } catch {
+          this.isGyroActive = false;
         }
       }
     };
@@ -158,12 +163,18 @@ class ParallaxInputManager {
       passive: true,
     });
 
-    // Also attach permission trigger on first touch for iOS
-    window.addEventListener("touchstart", requestiOSPermission, {
+    window.addEventListener("gyro-permission-granted", () => {
+      window.addEventListener("deviceorientation", handleOrientation, {
+        passive: true,
+      });
+    });
+
+    // Attach permission trigger on first direct user gesture (click/touchend)
+    window.addEventListener("touchend", requestiOSPermission, {
       once: true,
       passive: true,
     });
-    window.addEventListener("pointerdown", requestiOSPermission, {
+    window.addEventListener("click", requestiOSPermission, {
       once: true,
       passive: true,
     });

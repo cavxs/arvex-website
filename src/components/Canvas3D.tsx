@@ -1483,6 +1483,8 @@ const PhoneHTML = () => {
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobilePhone()) return;
+
       mouseRef.current.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseRef.current.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
 
@@ -1651,7 +1653,10 @@ const PhoneHTML = () => {
 
         // Read unified parallax coordinates (gyroscope on mobile, mouse on desktop)
         const parallax = getParallaxState();
-        if (parallax.isGyroActive) {
+        if (isMobile) {
+          mouseRef.current.targetX = parallax.isGyroActive ? parallax.targetX : 0;
+          mouseRef.current.targetY = parallax.isGyroActive ? parallax.targetY : 0;
+        } else if (parallax.isGyroActive) {
           mouseRef.current.targetX = parallax.targetX;
           mouseRef.current.targetY = parallax.targetY;
         }
@@ -1678,9 +1683,9 @@ const PhoneHTML = () => {
         );
         const mouseInfluence = Math.min(1.0, smoothedEntry) * zoomShutoff;
 
-        // Spacetime distortion parameters on direct phone hover
+        // Spacetime distortion parameters on direct phone hover (Desktop only)
         const targetHover =
-          isOverPhoneRef.current && mouseInfluence > 0.01 ? 1.0 : 0.0;
+          !isMobile && isOverPhoneRef.current && mouseInfluence > 0.01 ? 1.0 : 0.0;
         hoverProximityRef.current = lerp(
           hoverProximityRef.current,
           targetHover,
@@ -1738,7 +1743,7 @@ const PhoneHTML = () => {
             pushX;
 
         const targetY = isMobilePhoneView
-          ? lerp(lerp(-3, -14, smoothedEntry), 0, smoothedZoom) +
+          ? lerp(lerp(-2, -7, smoothedEntry), 0, smoothedZoom) +
             mouseParallaxY +
             pushY
           : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
@@ -2536,11 +2541,13 @@ const PhoneHTML = () => {
                 };
               }
 
+              const isAtBottom = guideStep === "go-back";
+
               return (
                 <div
                   style={{
                     position: "absolute",
-                    top: "44px",
+                    ...(isAtBottom ? { bottom: "20px" } : { top: "44px" }),
                     left: "10px",
                     right: "10px",
                     zIndex: 999,
@@ -2555,8 +2562,9 @@ const PhoneHTML = () => {
                     gap: "12px",
                     boxShadow:
                       "0 14px 40px rgba(0, 0, 0, 0.85), 0 0 24px rgba(59, 130, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4)",
-                    animation:
-                      "phone-notification-slide-in 0.4s ease, shiny-border-glow 2.5s infinite alternate",
+                    animation: isAtBottom
+                      ? "phone-notification-slide-up 0.4s ease, shiny-border-glow 2.5s infinite alternate"
+                      : "phone-notification-slide-in 0.4s ease, shiny-border-glow 2.5s infinite alternate",
                     pointerEvents: "none",
                   }}
                 >
@@ -2739,7 +2747,7 @@ const PhoneHTML = () => {
                       boxShadow: "0 0 12px rgba(59, 130, 246, 0.5)",
                     }}
                   >
-                    ↓
+                    {isAtBottom ? "↑" : "↓"}
                   </div>
                 </div>
               );
