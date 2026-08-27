@@ -7,7 +7,8 @@ import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { SITE_CONFIG } from "@/config/site";
 import { getParallaxState } from "@/utils/parallaxInput";
-import { isMobilePhone } from "@/hooks/useIsMobilePhone";
+import { isMobilePhone, useIsMobilePhone } from "@/hooks/useIsMobilePhone";
+
 gsap.registerPlugin(ScrollTrigger);
 
 export const Hero = ({
@@ -31,7 +32,7 @@ export const Hero = ({
     setIsMobileDevice(window.innerWidth < 768);
   }, []);
 
-  const repeatCount = isMobileDevice ? 2 : 4;
+  const repeatCount = isMobileDevice ? 1 : 4;
   const words: string[] = [];
   for (let i = 0; i < repeatCount; i++) words.push(...baseWords);
   words.push(finalWordLower);
@@ -70,11 +71,15 @@ export const Hero = ({
         delay: 3.2,
       });
 
+      const pinDuration = isMobile
+        ? (SITE_CONFIG.hero.mobilePinDurationPercent ?? 100)
+        : SITE_CONFIG.hero.pinDurationPercent;
+
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: `+=${SITE_CONFIG.hero.pinDurationPercent}%`,
+          end: `+=${pinDuration}%`,
           scrub: true,
           pin: true,
           anticipatePin: 1,
@@ -363,6 +368,7 @@ export const Works = ({
 }: {
   bgWebsiteRef: React.RefObject<HTMLDivElement | null>;
 }) => {
+  const isMobile = useIsMobilePhone();
   const containerRef = useRef<HTMLDivElement>(null);
   const horizontalRef = useRef<HTMLDivElement>(null);
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
@@ -375,6 +381,33 @@ export const Works = ({
   const cancelDescScramble = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    const updateTextColor = (itemId?: string) => {
+      if (!isMobile) {
+        if (descContainerRef.current) {
+          descContainerRef.current.style.color = "#ffffff";
+          descContainerRef.current.style.mixBlendMode = "difference";
+        }
+        if (categoryRef.current) categoryRef.current.style.color = "#ffffff";
+        if (descriptionRef.current) descriptionRef.current.style.color = "#ffffff";
+        return;
+      }
+
+      // On mobile: Card 1 (aether) & Card 3 (vortex) are black, Card 2 (neural) is white
+      const isBlack = !itemId || itemId === "aether" || itemId === "vortex";
+      const targetColor = isBlack ? "#000000" : "#ffffff";
+
+      if (descContainerRef.current) {
+        descContainerRef.current.style.color = targetColor;
+        descContainerRef.current.style.mixBlendMode = "normal";
+      }
+      if (categoryRef.current) {
+        categoryRef.current.style.color = targetColor;
+      }
+      if (descriptionRef.current) {
+        descriptionRef.current.style.color = targetColor;
+      }
+    };
+
     const handleActiveWebsite = (e: Event) => {
       const item = (e as CustomEvent).detail;
       if (!item) {
@@ -385,11 +418,13 @@ export const Works = ({
         if (descriptionRef.current) {
           descriptionRef.current.innerText = first.description;
         }
+        updateTextColor(first.id);
         return;
       }
 
       const category = `${item.number} / ${item.category}`;
       const description = item.description;
+      updateTextColor(item.id);
 
       if (categoryRef.current && categoryRef.current.innerText !== category) {
         if (cancelCatScramble.current) cancelCatScramble.current();
@@ -413,13 +448,15 @@ export const Works = ({
       }
     };
 
+    updateTextColor(SITE_CONFIG.works.items[0].id);
+
     window.addEventListener("active-website", handleActiveWebsite);
     return () => {
       window.removeEventListener("active-website", handleActiveWebsite);
       if (cancelCatScramble.current) cancelCatScramble.current();
       if (cancelDescScramble.current) cancelDescScramble.current();
     };
-  }, []);
+  }, [isMobile]);
 
   useEffect(() => {
     const section = containerRef.current;
@@ -436,19 +473,23 @@ export const Works = ({
 
     const ctx = gsap.context(() => {
       const isMobile = window.innerWidth < 768;
-      const cardEntranceStart = isMobile ? 0.22 : 0.0;
-      const cardEntranceDuration = isMobile ? 0.22 : 0.25;
+      const cardEntranceStart = 0.0;
+      const cardEntranceDuration = 0.25;
       const firstCardEnd = cardEntranceStart + cardEntranceDuration;
-      const descFadeStart = isMobile ? 0.24 : 0.05;
+      const descFadeStart = isMobile ? 0.02 : 0.05;
       const descFadeDuration = isMobile ? 0.18 : 0.2;
       const scrollDuration = 1.0 - firstCardEnd;
-      const scrambleThreshold = isMobile ? 0.18 : 0.05;
+      const scrambleThreshold = isMobile ? 0.04 : 0.05;
+
+      const worksScrollDuration = isMobile
+        ? (SITE_CONFIG.works.mobileScrollDurationPercent ?? 360)
+        : SITE_CONFIG.works.scrollDurationPercent;
 
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
-          end: `+=${SITE_CONFIG.works.scrollDurationPercent}%`,
+          end: `+=${worksScrollDuration}%`,
           scrub: true,
           pin: true,
           onUpdate: (self) => {
@@ -748,10 +789,11 @@ export const Works = ({
           zIndex: 10,
           maxWidth: "380px",
           textAlign: "right",
-          color: "#ffffff",
-          mixBlendMode: "difference",
+          color: isMobile ? "#000000" : "#ffffff",
+          mixBlendMode: isMobile ? "normal" : "difference",
           pointerEvents: "none",
           opacity: 0,
+          transition: "color 0.3s ease",
         }}
       >
         <div
@@ -762,8 +804,9 @@ export const Works = ({
             textTransform: "uppercase",
             letterSpacing: "0.2em",
             marginBottom: "0.75rem",
-            color: "#ffffff",
+            color: isMobile ? "#000000" : "#ffffff",
             height: "1.2rem",
+            transition: "color 0.3s ease",
           }}
         >
           {`${SITE_CONFIG.works.items[0].number} / ${SITE_CONFIG.works.items[0].category}`}
@@ -773,8 +816,9 @@ export const Works = ({
           style={{
             fontSize: "0.95rem",
             lineHeight: "1.6",
-            color: "#ffffff",
+            color: isMobile ? "#000000" : "#ffffff",
             minHeight: "4.8rem",
+            transition: "color 0.3s ease",
           }}
         >
           {SITE_CONFIG.works.items[0].description}

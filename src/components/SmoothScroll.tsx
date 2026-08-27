@@ -14,13 +14,20 @@ ScrollTrigger.config({
 
 export default function SmoothScroll({ children }: { children: React.ReactNode }) {
   useEffect(() => {
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches);
+
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: isMobile ? 0.9 : 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), 
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      touchMultiplier: 1,
+      syncTouch: isMobile,
+      syncTouchLerp: 0.1,
+      touchInertiaExponent: 1.6,
+      touchMultiplier: isMobile ? 1.15 : 1,
     });
 
     if (typeof window !== 'undefined') {

@@ -148,10 +148,19 @@ export const Algorithms = ({
       });
 
       // 2. Pinned Algorithms Section Timeline
+      const isMobileDevice =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 768 ||
+          window.matchMedia("(pointer: coarse)").matches);
+
+      const algoScrollDuration = isMobileDevice
+        ? (SITE_CONFIG.algorithms.mobileScrollDurationPercent ?? 880)
+        : SITE_CONFIG.algorithms.scrollDurationPercent;
+
       ScrollTrigger.create({
         trigger: section,
         start: "top top",
-        end: `+=${SITE_CONFIG.algorithms.scrollDurationPercent}%`,
+        end: `+=${algoScrollDuration}%`,
         scrub: true,
         pin: true,
         onUpdate: (self) => {

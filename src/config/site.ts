@@ -55,12 +55,14 @@ export const SITE_CONFIG = {
       "creation",
     ],
     finalWord: "WEBSITE",
-    pinDurationPercent: 150, // scroll distance = 1.5 * vh
+    pinDurationPercent: 150, // scroll distance = 1.5 * vh on desktop
+    mobilePinDurationPercent: 100, // scroll distance = 1.0 * vh on mobile for snappy reel spin
     spinDurationRatio: 0.65, // ratio of total timeline spent spinning words
   },
 
   works: {
-    scrollDurationPercent: 800, // Total pinned scroll distance for Works horizontal cards (8 * vh)
+    scrollDurationPercent: 800, // Total pinned scroll distance for Works horizontal cards on desktop (8 * vh)
+    mobileScrollDurationPercent: 360, // Snappy pinned scroll distance for Works on mobile (3.6 * vh)
     slideOutStart: 1.0,         // When the dark slider & transition to apps begins (ratio of timeline)
     slideOutDuration: 0.35,     // Duration of dark theme slider transition
     items: [
@@ -201,7 +203,8 @@ export const SITE_CONFIG = {
   },
 
   algorithms: {
-    scrollDurationPercent: 1100, // Total pinned scroll distance for Algorithms (11 * vh)
+    scrollDurationPercent: 1100, // Total pinned scroll distance for Algorithms on desktop (11 * vh)
+    mobileScrollDurationPercent: 880, // Generous pinned scroll distance for Algorithms on mobile (8.8 * vh) to give all 4 stages clear visibility and reading time
 
     // Stage transition thresholds (progress 0.0 -> 1.0)
     stages: [
@@ -241,6 +244,8 @@ export const SITE_CONFIG = {
   },
 
   team: {
+    scrollDurationPercent: 600, // Total pinned scroll distance for Team carousel on desktop (6 * vh)
+    mobileScrollDurationPercent: 300, // Snappy pinned scroll distance for Team carousel on mobile (3 * vh)
     enterPortion: 0.12,
     exitPortion: 0.12,
   },

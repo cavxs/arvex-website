@@ -5,6 +5,7 @@ import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { getParallaxState } from "@/utils/parallaxInput";
 import { isMobilePhone } from "@/hooks/useIsMobilePhone";
+import { SITE_CONFIG } from "@/config/site";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -167,10 +168,20 @@ export default function TeamSection() {
     if (!section) return;
 
     const ctx = gsap.context(() => {
+      const isMobileDevice =
+        isMobilePhone() ||
+        (typeof window !== "undefined" &&
+          (window.innerWidth < 768 ||
+            window.matchMedia("(pointer: coarse)").matches));
+
+      const teamScrollDuration = isMobileDevice
+        ? (SITE_CONFIG.team.mobileScrollDurationPercent ?? 300)
+        : (SITE_CONFIG.team.scrollDurationPercent ?? 600);
+
       const st = ScrollTrigger.create({
         trigger: section,
         start: "top top",
-        end: "+=600%",
+        end: `+=${teamScrollDuration}%`,
         pin: true,
         scrub: true,
         onEnter: () => {

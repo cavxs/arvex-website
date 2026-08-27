@@ -669,12 +669,6 @@ export const MatrixBinaryCanvas: React.FC = () => {
     };
 
     const handleScroll = () => {
-      const scrollY = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight;
-      const vh = window.innerHeight;
-      if (scrollY >= docHeight - vh - 800) {
-        matrixProgressRef.current = 0;
-      }
       // On scroll, invalidate previous mouse position to prevent phantom velocity explosions
       mouseRef.current.prevX = -999;
       mouseRef.current.prevY = -999;
@@ -781,6 +775,12 @@ export const MatrixBinaryCanvas: React.FC = () => {
     };
 
     const handlePointerMove = (e: MouseEvent) => {
+      const isMobile =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 768 ||
+          window.matchMedia("(pointer: coarse)").matches);
+      if (isMobile) return;
+
       const now = performance.now();
       const lastTime = mouseRef.current.lastTime || now;
       const dt = Math.max(16, Math.min(100, now - lastTime));
@@ -1021,12 +1021,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const stageProgress = stageProgressRef.current;
       const currentTime = (performance.now() - startTime) / 1000;
 
-      const scrollY = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight;
-      const vh = window.innerHeight;
-      const isNearFooter = scrollY >= docHeight - vh - 800;
-
-      if (progress <= 0.01 || isNearFooter) {
+      if (progress <= 0.01) {
         if (wasActive) {
           ctx.clearRect(0, 0, width, height);
           wasActive = false;
@@ -1054,7 +1049,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const gridW = width / (cols || 1);
       const gridH = height / (rows || 1);
 
-      const isMobile = width < 768;
+      const isMobile =
+        width < 768 ||
+        (typeof window !== "undefined" &&
+          (window.innerWidth < 768 ||
+            window.matchMedia("(pointer: coarse)").matches));
       const centerX = width / 2;
       const centerY = height / 2;
       const algoFontSize = isMobile
@@ -1064,8 +1063,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
       const halfTextH = algoFontSize / 2;
       const maxTextDist = Math.max(height * 0.45, 260);
 
-      // 1. Fluid Velocity Grid Step (Damping & Viscous Diffusion)
-      if (vGrid.length === cols * rows && cols > 0 && rows > 0) {
+      // 1. Fluid Velocity Grid Step (Damping & Viscous Diffusion) - Desktop PC only
+      if (!isMobile && vGrid.length === cols * rows && cols > 0 && rows > 0) {
         for (let i = 0; i < vGrid.length; i++) {
           vGrid[i].vx *= 0.94;
           vGrid[i].vy *= 0.94;
@@ -1088,8 +1087,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
         }
       }
 
-      // Emit ambient fluid aura if mouse is active but stationary (heavily reduced)
-      if (mouseRef.current.active && Math.random() < 0.03) {
+      // Emit ambient fluid aura if mouse is active but stationary (Desktop PC only)
+      if (!isMobile && mouseRef.current.active && Math.random() < 0.03) {
         const mx = mouseRef.current.x;
         const my = mouseRef.current.y;
         if (mx > 0 && my > 0) {
@@ -1198,8 +1197,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
         (targetTrailLength - mouseRef.current.clockTrailLength) * 0.1;
 
       // Decay linear velocity slightly each frame so it doesn't get stuck if mouse stops
-      mouseRef.current.vx *= 0.85;
-      mouseRef.current.vy *= 0.85;
+      mouseRef.current.vx *= 0.88;
+      mouseRef.current.vy *= 0.88;
 
       const drawBgCell = (cell: GridCell) => {
         if (progress >= cell.threshold) {
@@ -1212,10 +1211,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
             Math.max(0, Math.floor(cell.y / gridH)),
           );
           const gCell = vGrid[cRow * cols + cCol];
-
-          const density = gCell ? gCell.density : 0;
           const gVx = gCell ? gCell.vx : 0;
           const gVy = gCell ? gCell.vy : 0;
+          const density = gCell ? gCell.density : 0;
 
           // Evaluate Top Animated HUD Mask (Staff Avatars, Radar Airplanes, Nodes, Ticker Waves)
           const hudState = getTopAnimatedHUDMask(
@@ -1285,7 +1283,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
               baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade * progress,
             );
             cell.timer += 2;
-          } else if (density > 0.01) {
+          } else if (!isMobile && density > 0.01) {
             baseAlpha = Math.min(0.9, baseAlpha + density * 0.75 * progress);
             cell.timer += 2;
           } else {
@@ -1297,8 +1295,8 @@ export const MatrixBinaryCanvas: React.FC = () => {
             cell.timer = 0;
           }
 
-          const renderX = cell.x + gVx * 1.8;
-          const renderY = cell.y + gVy * 1.8;
+          const renderX = isMobile ? cell.x : cell.x + gVx * 1.8;
+          const renderY = isMobile ? cell.y : cell.y + gVy * 1.8;
 
           if (baseAlpha > 0.01) {
             ctx.globalAlpha = baseAlpha;
@@ -1320,7 +1318,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
                     ? flyweights.fluidZeroEmerald
                     : flyweights.fluidOneEmerald;
               }
-            } else if (density > 0.15) {
+            } else if (!isMobile && density > 0.15) {
               sprite =
                 cell.currentChar === "0"
                   ? flyweights.fluidZeroEmerald
@@ -1339,61 +1337,63 @@ export const MatrixBinaryCanvas: React.FC = () => {
         drawBgCell(bgCells[i]);
       }
 
-      // 3. Render dynamic fluid 0/1 particles (mouse fluid simulation)
-      const particles = particlesRef.current;
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life++;
-        if (p.life >= p.maxLife) {
-          particles.splice(i, 1);
-          continue;
-        }
-
-        const pCol = Math.min(cols - 1, Math.max(0, Math.floor(p.x / gridW)));
-        const pRow = Math.min(rows - 1, Math.max(0, Math.floor(p.y / gridH)));
-        const cellIdx = pRow * cols + pCol;
-        if (vGrid[cellIdx]) {
-          p.vx = p.vx * 0.94 + vGrid[cellIdx].vx * 0.14;
-          p.vy = p.vy * 0.94 + vGrid[cellIdx].vy * 0.14;
-        } else {
-          p.vx *= 0.94;
-          p.vy *= 0.94;
-        }
-
-        p.x += p.vx;
-        p.y += p.vy;
-
-        p.flipTimer++;
-        if (p.flipTimer >= p.flipSpeed) {
-          p.char = Math.random() > 0.5 ? "1" : "0";
-          p.flipTimer = 0;
-        }
-
-        const progressRatio = p.life / p.maxLife;
-        const fadeIn = Math.min(1.0, p.life / 5);
-        const fadeOut = Math.min(1.0, (1.0 - progressRatio) / 0.35);
-        const pAlpha = fadeIn * fadeOut * progress;
-
-        if (pAlpha > 0.01) {
-          ctx.globalAlpha = pAlpha;
-          let sprite: HTMLCanvasElement;
-          if (p.type === "cyan") {
-            sprite =
-              p.char === "0"
-                ? flyweights.fluidZeroCyan
-                : flyweights.fluidOneCyan;
-          } else if (p.type === "bright") {
-            sprite =
-              p.char === "0"
-                ? flyweights.fluidZeroBright
-                : flyweights.fluidOneBright;
-          } else {
-            sprite =
-              p.char === "0"
-                ? flyweights.fluidZeroEmerald
-                : flyweights.fluidOneEmerald;
+      // 3. Render dynamic fluid 0/1 particles (Desktop PC only)
+      if (!isMobile) {
+        const particles = particlesRef.current;
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life++;
+          if (p.life >= p.maxLife) {
+            particles.splice(i, 1);
+            continue;
           }
-          ctx.drawImage(sprite, p.x - halfSize, p.y - halfSize);
+
+          const pCol = Math.min(cols - 1, Math.max(0, Math.floor(p.x / gridW)));
+          const pRow = Math.min(rows - 1, Math.max(0, Math.floor(p.y / gridH)));
+          const cellIdx = pRow * cols + pCol;
+          if (vGrid[cellIdx]) {
+            p.vx = p.vx * 0.94 + vGrid[cellIdx].vx * 0.14;
+            p.vy = p.vy * 0.94 + vGrid[cellIdx].vy * 0.14;
+          } else {
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+          }
+
+          p.x += p.vx;
+          p.y += p.vy;
+
+          p.flipTimer++;
+          if (p.flipTimer >= p.flipSpeed) {
+            p.char = Math.random() > 0.5 ? "1" : "0";
+            p.flipTimer = 0;
+          }
+
+          const progressRatio = p.life / p.maxLife;
+          const fadeIn = Math.min(1.0, p.life / 5);
+          const fadeOut = Math.min(1.0, (1.0 - progressRatio) / 0.35);
+          const pAlpha = fadeIn * fadeOut * progress;
+
+          if (pAlpha > 0.01) {
+            ctx.globalAlpha = pAlpha;
+            let sprite: HTMLCanvasElement;
+            if (p.type === "cyan") {
+              sprite =
+                p.char === "0"
+                  ? flyweights.fluidZeroCyan
+                  : flyweights.fluidOneCyan;
+            } else if (p.type === "bright") {
+              sprite =
+                p.char === "0"
+                  ? flyweights.fluidZeroBright
+                  : flyweights.fluidOneBright;
+            } else {
+              sprite =
+                p.char === "0"
+                  ? flyweights.fluidZeroEmerald
+                  : flyweights.fluidOneEmerald;
+            }
+            ctx.drawImage(sprite, p.x - halfSize, p.y - halfSize);
+          }
         }
       }
 
@@ -1442,43 +1442,49 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
         if (isActive) {
           if (progress >= cell.threshold) {
-            const cCol = Math.min(
-              cols - 1,
-              Math.max(0, Math.floor(cell.x / gridW)),
-            );
-            const cRow = Math.min(
-              rows - 1,
-              Math.max(0, Math.floor(cell.y / gridH)),
-            );
-            const gCell = vGrid[cRow * cols + cCol];
-            const gVx = gCell ? gCell.vx : 0;
-            const gVy = gCell ? gCell.vy : 0;
-            const density = gCell ? gCell.density : 0;
-
-            let pushX = gVx * 2.2;
-            let pushY = gVy * 2.2;
-
+            let pushX = 0;
+            let pushY = 0;
             let isMouseClose = false;
-            if (mouseRef.current.active && mouseRef.current.x > 0) {
-              const mx = mouseRef.current.x;
-              const my = mouseRef.current.y;
-              const mdx = cell.x - mx;
-              const mdy = cell.y - my;
-              const mDist = Math.hypot(mdx, mdy);
-              const repulseRadius = isMobile ? 90 : 140;
-              if (mDist < repulseRadius && mDist > 0.1) {
-                isMouseClose = true;
-                const factor = Math.pow(1.0 - mDist / repulseRadius, 2);
-                pushX +=
-                  (mdx / mDist) * factor * 18 +
-                  mouseRef.current.vx * factor * 1.5;
-                pushY +=
-                  (mdy / mDist) * factor * 18 +
-                  mouseRef.current.vy * factor * 1.5;
+            let density = 0;
+
+            if (!isMobile) {
+              const cCol = Math.min(
+                cols - 1,
+                Math.max(0, Math.floor(cell.x / gridW)),
+              );
+              const cRow = Math.min(
+                rows - 1,
+                Math.max(0, Math.floor(cell.y / gridH)),
+              );
+              const gCell = vGrid[cRow * cols + cCol];
+              const gVx = gCell ? gCell.vx : 0;
+              const gVy = gCell ? gCell.vy : 0;
+              density = gCell ? gCell.density : 0;
+
+              pushX = gVx * 2.2;
+              pushY = gVy * 2.2;
+
+              if (mouseRef.current.active && mouseRef.current.x > 0) {
+                const mx = mouseRef.current.x;
+                const my = mouseRef.current.y;
+                const mdx = cell.x - mx;
+                const mdy = cell.y - my;
+                const mDist = Math.hypot(mdx, mdy);
+                const repulseRadius = 140;
+                if (mDist < repulseRadius && mDist > 0.1) {
+                  isMouseClose = true;
+                  const factor = Math.pow(1.0 - mDist / repulseRadius, 2);
+                  pushX +=
+                    (mdx / mDist) * factor * 18 +
+                    mouseRef.current.vx * factor * 1.5;
+                  pushY +=
+                    (mdy / mDist) * factor * 18 +
+                    mouseRef.current.vy * factor * 1.5;
+                }
               }
             }
 
-            if (isMouseClose || density > 0.05) {
+            if (!isMobile && (isMouseClose || density > 0.05)) {
               cell.timer += 2;
             } else {
               cell.timer++;
@@ -1499,7 +1505,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
             const renderY = cell.y + pushY;
 
             let sprite: HTMLCanvasElement;
-            if (isMouseClose || cell.isAccent) {
+            if ((!isMobile && isMouseClose) || cell.isAccent) {
               sprite =
                 cell.currentChar === "0"
                   ? flyweights.algoZeroAccent
