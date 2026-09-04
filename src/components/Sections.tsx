@@ -236,14 +236,16 @@ export const Hero = ({
   return (
     <section
       ref={sectionRef}
+      id="hero"
       style={{
         height: "100dvh",
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
-        paddingBottom: isMobileDevice ? "3.5vh" : "12vh",
+        paddingBottom: isMobileDevice ? "8vh" : "12vh",
         overflow: isMobileDevice ? "visible" : "hidden",
         position: "relative",
+        zIndex: 10,
       }}
     >
       <div
@@ -473,16 +475,15 @@ export const Works = ({
 
     const ctx = gsap.context(() => {
       const isMobile = window.innerWidth < 768;
-      const cardEntranceStart = 0.0;
-      const cardEntranceDuration = 0.25;
-      const firstCardEnd = cardEntranceStart + cardEntranceDuration;
-      const descFadeStart = isMobile ? 0.02 : 0.05;
+      const descFadeStart = 0.0;
       const descFadeDuration = isMobile ? 0.18 : 0.2;
-      const scrollDuration = 1.0 - firstCardEnd;
+      const scrollDuration = 0.80; // Cards finish scrolling at 0.80 and sit for a moment
+      const slideOutStart = 0.88; // Dark curtain starts later
+      const slideOutDuration = SITE_CONFIG.works.slideOutDuration ?? 0.32;
       const scrambleThreshold = isMobile ? 0.04 : 0.05;
 
       const worksScrollDuration = isMobile
-        ? (SITE_CONFIG.works.mobileScrollDurationPercent ?? 360)
+        ? (SITE_CONFIG.works.mobileScrollDurationPercent ?? 240)
         : SITE_CONFIG.works.scrollDurationPercent;
 
       const tl = gsap.timeline({
@@ -494,7 +495,7 @@ export const Works = ({
           pin: true,
           onUpdate: (self) => {
             const windowCenter =
-              typeof window !== "undefined" ? window.innerWidth / 2 : 400;
+              typeof window !== "undefined" ? window.innerHeight / 2 : 400;
 
             // Before first card reaches center view, keep watermark as WEBSITE
             if (self.progress < scrambleThreshold) {
@@ -515,7 +516,7 @@ export const Works = ({
               if (!cardEl) return;
 
               const rect = cardEl.getBoundingClientRect();
-              const cardCenter = rect.left + rect.width / 2;
+              const cardCenter = rect.top + rect.height / 2;
               const absDist = Math.abs(cardCenter - windowCenter);
 
               if (absDist < minVal) {
@@ -542,21 +543,7 @@ export const Works = ({
         },
       });
 
-      // Start position: Offscreen to the right (using window.innerWidth)
-      tl.set(horizontalRef.current, {
-        x: () => (typeof window !== "undefined" ? window.innerWidth : 1000),
-      });
 
-      // 1. First card slides in from the right
-      tl.to(
-        horizontalRef.current,
-        {
-          x: 0,
-          ease: "power2.out",
-          duration: cardEntranceDuration,
-        },
-        cardEntranceStart,
-      );
 
       // Smooth fade-in entrance for the category & description text as the first card arrives
       if (descContainerRef.current) {
@@ -576,24 +563,21 @@ export const Works = ({
         );
       }
 
-      // 2. Continuous Horizontal Scroll for the rest of the cards
+      // 1. Continuous Vertical Scroll for the rest of the cards
       tl.to(
         horizontalRef.current,
         {
-          x: () => {
+          y: () => {
             if (!horizontalRef.current) return 0;
-            return -(horizontalRef.current.scrollWidth - window.innerWidth);
+            return -(horizontalRef.current.scrollHeight - window.innerHeight);
           },
           ease: "none",
           duration: scrollDuration,
         },
-        firstCardEnd,
+        0.0,
       );
 
       // 1.5 Transition to Dark Theme only when sliding out to Apps
-      // This ensures the website section remains white/light, and only fades to dark when transitioning to Apps
-      const slideOutStart = SITE_CONFIG.works.slideOutStart;
-      const slideOutDuration = SITE_CONFIG.works.slideOutDuration;
       const darkThemeObj = { progress: 0 };
       tl.to(
         darkThemeObj,
@@ -618,13 +602,13 @@ export const Works = ({
         slideOutStart,
       );
 
-      // Slide the dark panel in from the right smoothly
+      // Slide the dark panel in from the bottom smoothly
       const darkSlider = document.querySelector(".dark-slider");
       if (darkSlider) {
         tl.to(
           darkSlider,
           {
-            x: "0vw",
+            y: "0vh",
             ease: "power2.inOut",
             duration: slideOutDuration,
           },
@@ -632,8 +616,7 @@ export const Works = ({
         );
       }
 
-      // Slide-out phase: From 1.0 to 1.35 in the timeline
-
+      // Slide-out phase:
       // 0. Fade out the category/description text container smoothly
       if (descContainerRef.current) {
         tl.to(
@@ -647,13 +630,13 @@ export const Works = ({
         );
       }
 
-      // 1. Slide the website window (horizontalRef) to the left completely off-screen with smooth speed
+      // 2. Slide the website window completely off-screen with smooth speed (matching dark slider speed)
       tl.to(
         horizontalRef.current,
         {
-          x: () => {
+          y: () => {
             if (!horizontalRef.current) return 0;
-            return -(horizontalRef.current.scrollWidth + window.innerWidth);
+            return -(horizontalRef.current.scrollHeight); // Move up by exactly 1 window.innerHeight
           },
           ease: "power1.inOut",
           duration: slideOutDuration,
@@ -661,14 +644,14 @@ export const Works = ({
         slideOutStart,
       );
 
-      // 3. Slide the website watermark (bgWebsiteRef) to the left with smooth speed
+      // 3. Slide the website watermark (bgWebsiteRef) to the top with smooth speed
       if (bgWebsiteRef.current) {
         const isMobilePhone =
           typeof window !== "undefined" && window.innerWidth < 768;
         tl.to(
           bgWebsiteRef.current,
           {
-            x: isMobilePhone ? "-250vw" : "-100vw",
+            y: isMobilePhone ? "-250vh" : "-100vh",
             opacity: 0,
             ease: "power1.inOut",
             duration: slideOutDuration,
@@ -680,7 +663,6 @@ export const Works = ({
 
     return () => {
       ctx.revert();
-      // Revert website text when unmounted or leaving completely
       window.dispatchEvent(new CustomEvent("active-website", { detail: null }));
     };
   }, [bgWebsiteRef]);
@@ -690,33 +672,36 @@ export const Works = ({
       id="works"
       ref={containerRef}
       style={{
+        marginTop: "-80vh",
         position: "relative",
         height: "100dvh",
         width: "100%",
         overflow: "hidden",
         backgroundColor: "transparent",
+        zIndex: 5,
       }}
     >
       <div
         ref={horizontalRef}
         style={{
           display: "flex",
-          gap: "4vw",
-          paddingLeft: "2vw",
-          paddingRight: "2vw",
-          width: "max-content",
-          height: "100%",
+          flexDirection: "column",
+          gap: "4vh",
+          paddingTop: "2vh",
+          paddingBottom: "2vh",
+          width: "100%",
+          height: "max-content",
           willChange: "transform",
-          transform: "translateX(100vw)", // Set default off-screen to prevent vertical scroll leak before pinning
+          transform: "translateY(100vh)", // Set default off-screen
         }}
       >
         {SITE_CONFIG.works.items.map((item, idx) => (
           <div
             key={item.id}
             style={{
-              width: "96vw",
-              minWidth: "96vw", // Enforce minimum width to prevent flex squishing
-              height: "100%",
+              width: "100%",
+              height: "90vh",
+              minHeight: "90vh",
               position: "relative",
               flexShrink: 0,
             }}
@@ -748,6 +733,7 @@ export const Works = ({
                   overflow: "hidden",
                   display: "flex",
                   flexDirection: "column",
+                  willChange: "transform",
                 }}
               >
                 {/* Website Image Container - empty & transparent to reveal WebGL plane behind it */}

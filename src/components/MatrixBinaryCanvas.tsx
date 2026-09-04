@@ -52,8 +52,8 @@ const createGlyphFlyweights = (fontSize: number): GlyphFlyweights => {
   };
 
   return {
-    bgZero: makeSprite("0", "rgba(52, 211, 153, 0.65)", "rgba(52, 211, 153, 0.3)", 3),
-    bgOne: makeSprite("1", "rgba(52, 211, 153, 0.65)", "rgba(52, 211, 153, 0.3)", 3),
+    bgZero: makeSprite("0", "rgba(52, 211, 153, 0.15)"),
+    bgOne: makeSprite("1", "rgba(52, 211, 153, 0.15)"),
     algoZero: makeSprite("0", "#ffffff", "#10b981", blurAmount),
     algoOne: makeSprite("1", "#ffffff", "#10b981", blurAmount),
     algoZeroAccent: makeSprite("0", "#f0fdf4", "#34d399", blurAmount * 1.25),
@@ -175,26 +175,26 @@ const getFlightsData = (width: number, height: number) => {
 
   const clusters = isMobile
     ? [
-        // West Cluster (Americas)
+        // West Cluster (Americas) - Spread nicely across left & lower-left
         [
-          { cx: width * 0.18, cy: height * 0.38 },
-          { cx: width * 0.28, cy: height * 0.32 },
-          { cx: width * 0.34, cy: height * 0.44 },
-          { cx: width * 0.22, cy: height * 0.5 },
+          { cx: width * 0.16, cy: height * 0.40 },
+          { cx: width * 0.32, cy: height * 0.48 },
+          { cx: width * 0.18, cy: height * 0.62 },
+          { cx: width * 0.30, cy: height * 0.74 },
         ],
-        // Central Cluster (Europe / MidEast / Africa)
+        // Central Cluster (Europe / MidEast / Global Hub) - Flowing down the center
         [
-          { cx: width * 0.44, cy: height * 0.56 },
-          { cx: width * 0.58, cy: height * 0.52 },
-          { cx: width * 0.54, cy: height * 0.66 },
-          { cx: width * 0.4, cy: height * 0.62 },
+          { cx: width * 0.52, cy: height * 0.38 },
+          { cx: width * 0.62, cy: height * 0.52 },
+          { cx: width * 0.48, cy: height * 0.65 },
+          { cx: width * 0.58, cy: height * 0.80 },
         ],
-        // East Cluster (Asia / Pacific)
+        // East Cluster (Asia / Pacific) - Spread nicely across right & lower-right
         [
-          { cx: width * 0.72, cy: height * 0.38 },
-          { cx: width * 0.85, cy: height * 0.32 },
-          { cx: width * 0.82, cy: height * 0.44 },
-          { cx: width * 0.68, cy: height * 0.5 },
+          { cx: width * 0.84, cy: height * 0.42 },
+          { cx: width * 0.72, cy: height * 0.58 },
+          { cx: width * 0.86, cy: height * 0.68 },
+          { cx: width * 0.76, cy: height * 0.78 },
         ],
       ]
     : [
@@ -493,11 +493,11 @@ const getTopAnimatedHUDMask = (
     // ─── STAGE 2: FLIGHT & TRIP PLANNING - Circular Arc Flight Network ───
     const { clusters, arcs } = getFlightsData(width, height);
 
-    const coreR = isMobile ? 8 : 8;
-    const bodyR = isMobile ? 18 : 22;
-    const ringR = isMobile ? 22 : 26;
-    const pulseBaseR = isMobile ? 26 : 30;
-    const maxDist = isMobile ? 32 : 36;
+    const coreR = isMobile ? 5 : 8;
+    const bodyR = isMobile ? 11 : 22;
+    const ringR = isMobile ? 15 : 26;
+    const pulseBaseR = isMobile ? 19 : 30;
+    const maxDist = isMobile ? 24 : 36;
 
     // Render airports (nodes / terminals)
     for (let c = 0; c < clusters.length; c++) {
@@ -526,7 +526,7 @@ const getTopAnimatedHUDMask = (
             };
           }
           // Accent ring around the hub
-          if (Math.abs(dist - ringR) <= (isMobile ? 3.5 : 3)) {
+          if (Math.abs(dist - ringR) <= (isMobile ? 2 : 3)) {
             return {
               isHUD: true,
               isAccent: isActive,
@@ -535,8 +535,8 @@ const getTopAnimatedHUDMask = (
           }
           // Outer dynamic pulse halo
           const pulseR =
-            pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 3 : 3);
-          if (Math.abs(dist - pulseR) <= (isMobile ? 3 : 2)) {
+            pulseBaseR + Math.sin(time * 3 + c * 2 + i) * (isMobile ? 2 : 3);
+          if (Math.abs(dist - pulseR) <= (isMobile ? 2 : 2)) {
             return {
               isHUD: true,
               isAccent: false,
@@ -560,7 +560,7 @@ const getTopAnimatedHUDMask = (
         const dyC = y - arc.cy;
         const dist = Math.hypot(dxC, dyC);
 
-        if (Math.abs(dist - arc.R) <= (isMobile ? 5 : 6)) {
+        if (Math.abs(dist - arc.R) <= (isMobile ? 3.5 : 6)) {
           const theta = Math.atan2(dyC, dxC);
           let cellDTheta = theta - arc.theta0;
           while (cellDTheta > Math.PI) cellDTheta -= 2 * Math.PI;
@@ -581,7 +581,7 @@ const getTopAnimatedHUDMask = (
               return { isHUD: true, isAccent: true, colorType: "bright" };
             }
 
-            if (Math.abs(dist - arc.R) <= (isMobile ? 5.5 : 3)) {
+            if (Math.abs(dist - arc.R) <= (isMobile ? 3 : 3)) {
               return { isHUD: true, isAccent: false, colorType: "cyan" };
             }
           }
@@ -590,27 +590,22 @@ const getTopAnimatedHUDMask = (
     }
   } else if (stage === 3) {
     // ─── STAGE 3: MARKET ANALYZER - Clean Quant Sine Wave & Bounded Laser Scanner ───
-    const midLineY = height * 0.48;
+    const midLineY = isMobile ? height * 0.38 : height * 0.48;
 
     // 2. Clean Quant Sine Wave Line
     const maY =
       midLineY +
-      Math.sin(x * 0.008 + time * 2.0) * (height * 0.16) +
+      Math.sin(x * 0.008 + time * 2.0) * (height * (isMobile ? 0.12 : 0.16)) +
       Math.cos(x * 0.016 - time * 2.8) * 12;
     if (Math.abs(y - maY) <= (isMobile ? 4.5 : 2.5)) {
       return { isHUD: true, isAccent: true, colorType: "bright" };
     }
 
-    // 3. Laser Scanner (Sweeps strictly from topLineY [0.28] to bottomLineY [0.68])
-    const laserY = midLineY + Math.sin(time * 1.2) * (height * 0.2);
+    // 3. Laser Scanner (Sweeps above the title on mobile)
+    const laserY = midLineY + Math.sin(time * 1.2) * (height * (isMobile ? 0.14 : 0.2));
     const isLaser = Math.abs(y - laserY) <= (isMobile ? 4.5 : 1.5);
 
-    // Laser crosshair reticle line (vertical beam at scanner focal point)
-    const focalX = width * 0.5 + Math.sin(time * 1.4) * width * 0.35;
-    const isLaserCrosshair =
-      Math.abs(x - focalX) <= (isMobile ? 4.5 : 1.5) && Math.abs(y - laserY) <= 30;
-
-    if (isLaser || isLaserCrosshair) {
+    if (isLaser) {
       return { isHUD: true, isAccent: true, colorType: "bright" };
     }
   }
@@ -897,9 +892,9 @@ export const MatrixBinaryCanvas: React.FC = () => {
 
           let titleY = height / 2;
           if (idx === 2) {
-            titleY = height * 0.15; // Flight & trip planning at top
+            titleY = isMobile ? height * 0.23 : height * 0.15; // Flight & trip planning brought down with comfortable padding on mobile
           } else if (idx === 3) {
-            titleY = height * 0.85; // Market Analyzer at bottom
+            titleY = isMobile ? height * 0.72 : height * 0.85; // Market Analyzer pushed up to stay clear of Mobile Safari address bar
           }
 
           if (lines.length === 1) {
@@ -1234,11 +1229,11 @@ export const MatrixBinaryCanvas: React.FC = () => {
           const distToText = Math.hypot(dx, dy);
           const falloff = Math.max(0.20, 1.0 - distToText / maxTextDist);
 
-          // Ambient matrix background presence: vibrant, luminous matrix digits across the algorithms view
+          // Ambient matrix background presence: drastically reduced for an ultra-clean, minimal aesthetic
           let baseAlpha =
-            Math.min(0.48, Math.max(0, (progress - cell.threshold) * 2.5)) *
+            Math.min(0.05, Math.max(0, (progress - cell.threshold) * 0.4)) *
             falloff *
-            0.70;
+            0.3;
 
           // Compute stageFade for smooth component transparency synced with text
           const tp = totalProgressRef.current;
@@ -1280,7 +1275,7 @@ export const MatrixBinaryCanvas: React.FC = () => {
           if (hudState.isHUD && stageFade > 0.02) {
             baseAlpha = Math.min(
               0.95,
-              baseAlpha + (hudState.isAccent ? 0.75 : 0.45) * stageFade * progress,
+              (hudState.isAccent ? 0.90 : 0.65) * stageFade * progress,
             );
             cell.timer += 2;
           } else if (!isMobile && density > 0.01) {

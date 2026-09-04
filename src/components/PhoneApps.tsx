@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
+import { isMobilePhone } from "@/hooks/useIsMobilePhone";
 import {
   Map,
   Zap,
@@ -73,6 +74,14 @@ import {
   Delete,
   Flame,
   Award,
+  Activity,
+  Shield,
+  ShieldCheck,
+  Wifi,
+  QrCode,
+  Navigation,
+  Gauge,
+  Layers,
 } from "lucide-react";
 
 
@@ -105,11 +114,18 @@ export const ScrollableContainer: React.FC<{
   children: React.ReactNode;
   style?: React.CSSProperties;
   className?: string;
-}> = ({ children, style, className }) => {
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
+}> = ({ children, style, className, scrollRef }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
   const startYRef = useRef(0);
   const scrollTopRef = useRef(0);
+
+  useEffect(() => {
+    if (scrollRef && containerRef.current) {
+      (scrollRef as any).current = containerRef.current;
+    }
+  });
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!containerRef.current) return;
@@ -154,6 +170,7 @@ export const ScrollableContainer: React.FC<{
         cursor: "grab",
         touchAction: "pan-y",
         WebkitOverflowScrolling: "touch",
+        scrollBehavior: "smooth",
         ...style,
       }}
     >
@@ -163,42 +180,79 @@ export const ScrollableContainer: React.FC<{
 };
 
 // ─── WAYVORA APP (AI TRAVEL COMPANION & FLIGHT PLANNER) ──────────────────────
-export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
+export const WayvoraApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [currentTab, setCurrentTab] = useState<"flight" | "itinerary" | "chat">("flight");
   const [selectedCity, setSelectedCity] = useState<"kyoto" | "paris" | "prague" | "amalfi">("kyoto");
   const [activeItineraryDay, setActiveItineraryDay] = useState<number>(1);
   const [aiPrompt, setAiPrompt] = useState<string>("");
   const [isAiTyping, setIsAiTyping] = useState<boolean>(false);
   const [bookingSuccess, setBookingSuccess] = useState<boolean>(false);
+  const [telemetry, setTelemetry] = useState({
+    alt: 38420,
+    speed: 548,
+    mach: "0.84",
+    wind: "+28 KTS",
+    sat: "-56°C",
+    eta: "03:48:12",
+  });
   const [chatMessages, setChatMessages] = useState<{ sender: "user" | "ai"; text: string; time: string }[]>([
     {
       sender: "ai",
-      text: "Kon'nichiwa! I'm your Wayvora AI travel architect. I've optimized your Kyoto trip: private morning access at Fushimi Inari, reserved matcha master class in Gion, and direct Shinkansen transfers. How can I tailor your journey?",
+      text: "Kon'nichiwa! I'm your Wayvora AI travel architect. I've optimized your Kyoto journey: private dawn entry at Fushimi Inari, reserved 15th-gen matcha tasting in Gion, and Shinkansen Gran Class transfers. How can I tailor your voyage?",
       time: "09:42",
     },
   ]);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const userInteractedRef = useRef<number>(0);
+
+  const registerTouch = () => {
+    userInteractedRef.current = Date.now();
+  };
+
+  // Live telemetry micro-fluctuations
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTelemetry((prev) => ({
+        ...prev,
+        alt: 38400 + Math.floor(Math.sin(Date.now() / 2000) * 35),
+        speed: 548 + Math.floor(Math.cos(Date.now() / 3000) * 4),
+      }));
+    }, 1200);
+    return () => clearInterval(timer);
+  }, []);
 
   const cityData = {
     kyoto: {
       name: "Kyoto, Japan",
       tagline: "Ancient Zen & Bamboo Sanctuaries",
       flightCode: "WV-804",
+      aircraft: "Boeing 787-9 Dreamliner",
       route: "HND ➔ CDG",
-      depTime: "09:40",
-      arrTime: "16:25",
+      depIATA: "HND",
+      depCity: "Tokyo Haneda",
+      arrIATA: "KIX",
+      arrCity: "Osaka Kansai",
+      depTime: "09:40 JST",
+      arrTime: "11:15 JST",
       gate: "14B",
+      terminal: "T3 Int'l",
       seat: "2A Suite",
+      cabinClass: "First Horizon Suite",
       temp: "72°F",
       weather: "Sunny ☀️",
       status: "ON SCHEDULE",
+      statusColor: "#22c55e",
+      bookingRef: "#WV-8041KY",
+      baggageTag: "PR-882194",
       itinerary: [
         {
           time: "07:30",
           title: "Sunrise at Fushimi Inari Torii",
-          desc: "VIP early sunrise walk through 10,000 vermilion shrine gates without crowds.",
-          tag: "Iconic Culture",
+          desc: "Exclusive VIP early sunrise access through 10,000 vermilion shrine gates without crowds.",
+          tag: "Heritage VIP",
           duration: "2h 30m",
+          location: "Fushimi-ku",
         },
         {
           time: "11:00",
@@ -206,13 +260,15 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
           desc: "Scenic guided cruise through secluded groves of Arashiyama with personal master driver.",
           tag: "Exclusive",
           duration: "1h 45m",
+          location: "Sagatenryuji",
         },
         {
           time: "15:30",
-          title: "Authentic Gion Tea Ceremony",
-          desc: "Private 15th-generation tea master tasting and artisanal seasonal wagashi.",
-          tag: "Gastronomy",
+          title: "15th-Gen Gion Tea Master Ceremony",
+          desc: "Private ceremonial matcha tasting, rare seasonal wagashi & Zen philosophy dialogue.",
+          tag: "Gastronomy 3★",
           duration: "1h 15m",
+          location: "Gion District",
         },
       ],
     },
@@ -220,35 +276,48 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
       name: "Paris, France",
       tagline: "Haute Couture & Midnight Seine",
       flightCode: "AF-112",
+      aircraft: "Airbus A350-1000",
       route: "JFK ➔ CDG",
-      depTime: "18:20",
-      arrTime: "07:45",
+      depIATA: "JFK",
+      depCity: "New York JFK",
+      arrIATA: "CDG",
+      arrCity: "Paris Charles de Gaulle",
+      depTime: "18:20 EST",
+      arrTime: "07:45 CET",
       gate: "04A",
+      terminal: "Terminal 1",
       seat: "1F Suite",
+      cabinClass: "La Première Suite",
       temp: "68°F",
       weather: "Mild ⛅",
       status: "BOARDING",
+      statusColor: "#38bdf8",
+      bookingRef: "#AF-1120PR",
+      baggageTag: "PR-440192",
       itinerary: [
         {
           time: "09:00",
-          title: "Private Louvre Before-Hours Access",
-          desc: "Experience Mona Lisa and Grand Gallery before museum opens to the public.",
-          tag: "Fine Art",
+          title: "Private Louvre Pre-Opening Access",
+          desc: "Exclusive before-hours walk through the Grand Gallery & Mona Lisa room with chief curator.",
+          tag: "Fine Art VIP",
           duration: "2h 00m",
+          location: "1st Arrondissement",
         },
         {
           time: "13:30",
-          title: "Michelin Gastronomy at Le Gabriel",
-          desc: "3-star tasting menu overlooking Champs-Élysées with sommelier pairings.",
+          title: "Michelin 3★ at Le Gabriel",
+          desc: "8-course bespoke culinary journey overlooking Champs-Élysées with Grand Cru pairings.",
           tag: "Michelin 3★",
           duration: "2h 15m",
+          location: "Avenue Gabriel",
         },
         {
           time: "19:00",
-          title: "Private Seine Champagne Cruise",
-          desc: "Vintage salon cruiser passing lit monuments and sparkling Eiffel Tower.",
-          tag: "Sunset Cruise",
+          title: "Private Riva Seine Sunset Cruise",
+          desc: "Vintage mahogany salon yacht passing illuminated monuments with vintage Dom Pérignon.",
+          tag: "Yachting",
           duration: "1h 30m",
+          location: "Port de Solférino",
         },
       ],
     },
@@ -256,35 +325,48 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
       name: "Prague, Czechia",
       tagline: "Gothic Spires & Bohemian Castles",
       flightCode: "OK-402",
+      aircraft: "Airbus A321neo LR",
       route: "LHR ➔ PRG",
-      depTime: "11:15",
-      arrTime: "14:10",
+      depIATA: "LHR",
+      depCity: "London Heathrow",
+      arrIATA: "PRG",
+      arrCity: "Prague Václav Havel",
+      depTime: "11:15 GMT",
+      arrTime: "14:10 CET",
       gate: "22C",
-      seat: "3C First",
+      terminal: "Terminal 2",
+      seat: "3A First",
+      cabinClass: "Club World Suite",
       temp: "64°F",
       weather: "Crisp 🌤️",
       status: "ON SCHEDULE",
+      statusColor: "#22c55e",
+      bookingRef: "#OK-4029PG",
+      baggageTag: "PR-718290",
       itinerary: [
         {
           time: "08:30",
-          title: "Charles Bridge Dawn Photography",
-          desc: "Atmospheric dawn stroll with private historical archivist and photographer.",
+          title: "Charles Bridge Dawn Archivist Tour",
+          desc: "Atmospheric dawn stroll with private historical archivist and master photographer.",
           tag: "Heritage",
           duration: "2h 00m",
+          location: "Karlův Most",
         },
         {
           time: "12:00",
           title: "Prague Castle St. Vitus Cathedral",
-          desc: "Skip-the-line royal palace tour including golden lane and secret libraries.",
-          tag: "Royal Historic",
+          desc: "Skip-the-line royal palace tour including golden lane, crown jewels & secret libraries.",
+          tag: "Royal Heritage",
           duration: "2h 30m",
+          location: "Hradčany",
         },
         {
           time: "18:00",
-          title: "Old Town Cellar Symphony",
-          desc: "Candlelit chamber quartet performance in 12th-century Romanesque vaults.",
-          tag: "Classical",
+          title: "Old Town Romanesque Cellar Quartet",
+          desc: "Candlelit chamber quartet performance inside private 12th-century vaulted cellar.",
+          tag: "Symphony",
           duration: "1h 45m",
+          location: "Staré Město",
         },
       ],
     },
@@ -292,35 +374,48 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
       name: "Amalfi Coast, Italy",
       tagline: "Cliffside Lemon Groves & Azure Waters",
       flightCode: "AZ-620",
+      aircraft: "AgustaWestland AW109SP",
       route: "MXP ➔ NAP",
-      depTime: "08:10",
-      arrTime: "09:35",
+      depIATA: "MXP",
+      depCity: "Milan Malpensa",
+      arrIATA: "NAP",
+      arrCity: "Naples International",
+      depTime: "08:10 CET",
+      arrTime: "09:35 CET",
       gate: "09D",
+      terminal: "VIP Helipad",
       seat: "1A Suite",
+      cabinClass: "Helicopter Executive",
       temp: "79°F",
       weather: "Warm ☀️",
       status: "ON SCHEDULE",
+      statusColor: "#22c55e",
+      bookingRef: "#AZ-6201AM",
+      baggageTag: "PR-901248",
       itinerary: [
         {
           time: "09:30",
-          title: "Riva Speedboat Cruise to Capri",
-          desc: "Private mahogany speedboat navigating Faraglioni rocks & Blue Grotto.",
-          tag: "Nautical",
+          title: "Private Riva Aquarama Speedboat",
+          desc: "Custom charter navigating Faraglioni rocks, hidden sea caves & private swim at Blue Grotto.",
+          tag: "Superyacht",
           duration: "4h 00m",
+          location: "Capri Marina",
         },
         {
           time: "14:30",
-          title: "Cliffside Lunch at Da Adolfo",
-          desc: "Fresh catch of the day, grilled mozzarella on lemon leaves, and chilled local Greco.",
+          title: "Cliffside Gastronomy at Da Adolfo",
+          desc: "Wild Mediterranean catch, grilled buffalo mozzarella on lemon leaves & chilled Greco di Tufo.",
           tag: "Seaside Dining",
           duration: "2h 00m",
+          location: "Laurito Beach",
         },
         {
           time: "18:00",
           title: "Ravello Villa Cimbrone Sunset",
-          desc: "Cocktails at Infinity Terrace perched 1,200ft above the Mediterranean.",
-          tag: "Panoramic",
+          desc: "Vintage cocktails at the Infinity Terrace perched 1,200ft above the Mediterranean coastline.",
+          tag: "Panoramic VIP",
           duration: "2h 00m",
+          location: "Ravello High Cliff",
         },
       ],
     },
@@ -339,13 +434,15 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
     setIsAiTyping(true);
 
     setTimeout(() => {
-      let reply = `I've personalized your ${current.name} journey for "${q}"! All VIP reservations and private transfers are synced to your boarding pass.`;
-      if (q.toLowerCase().includes("ramen") || q.toLowerCase().includes("food")) {
-        reply = "Booked a secluded 8-seat omakase counter in Gion known for 48-hour slow-simmered rich dashi and seasonal truffle ramen. Added to Day 2 at 19:30.";
-      } else if (q.toLowerCase().includes("pass") || q.toLowerCase().includes("rail")) {
-        reply = "Green Car Shinkansen express pass issued directly to your Apple Wallet. Direct seat 4A on Hikari 508 with seamless Tokyo-Kyoto transit.";
-      } else if (q.toLowerCase().includes("onsen") || q.toLowerCase().includes("hotel")) {
-        reply = "Reserved a private cedarwood onsen suite with Mount Hiei views at Suiran Luxury Collection Ryokan. Check-in concierge notified.";
+      let reply = `I've tailored your ${current.name} experience for "${q}". Real-time flight tracking, VIP chauffeur dispatch, and concierge sync confirmed!`;
+      if (q.toLowerCase().includes("matcha") || q.toLowerCase().includes("tea") || q.toLowerCase().includes("gion")) {
+        reply = "Secured private access with Master Sen Soshitsu at the 400-year-old Daitoku-ji sub-temple. Chauffeur S-Class pickup scheduled at 09:15.";
+      } else if (q.toLowerCase().includes("louvre") || q.toLowerCase().includes("paris") || q.toLowerCase().includes("art")) {
+        reply = "Private after-hours pass issued: Curator Dr. Laurent will greet you at the Richelieu Gate at 08:45 AM before public admission.";
+      } else if (q.toLowerCase().includes("sunset") || q.toLowerCase().includes("amalfi") || q.toLowerCase().includes("boat")) {
+        reply = "Reserved the private Infinity Terrace lounge at Villa Cimbrone for 18:30. Helipad ground transfer in Ravello confirmed.";
+      } else if (q.toLowerCase().includes("shinkansen") || q.toLowerCase().includes("pass")) {
+        reply = "Gran Class Shinkansen seat 1A on Nozomi Express synced directly to your Apple Wallet pass #WV-8041KY.";
       }
 
       setChatMessages((prev) => [...prev, { sender: "ai", text: reply, time: timeStr }]);
@@ -353,87 +450,201 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
       if (chatEndRef.current) {
         chatEndRef.current.scrollIntoView({ behavior: "smooth" });
       }
-    }, 750);
+    }, 600);
   };
 
   const handleBookFlight = () => {
     setBookingSuccess(true);
-    setTimeout(() => setBookingSuccess(false), 2200);
+    setTimeout(() => setBookingSuccess(false), 2000);
   };
+
+  // Autonomous Mobile Autopilot: Rapid, snappy, realistic exploration (1400ms interval)
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const prompts = [
+      "Reserve private Gion matcha master",
+      "Curator pass for pre-opening Louvre",
+      "Villa Cimbrone sunset lounge in Amalfi",
+      "Gran Class Shinkansen seat sync",
+    ];
+
+    const interval = setInterval(() => {
+      if (Date.now() - userInteractedRef.current < 5000) return;
+      const scrollEl = scrollRef.current;
+      step = (step + 1) % 12;
+
+      switch (step) {
+        case 0:
+          setCurrentTab("flight");
+          setSelectedCity("kyoto");
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 1:
+          if (scrollEl) scrollEl.scrollTo({ top: 180, behavior: "smooth" });
+          break;
+        case 2:
+          handleBookFlight();
+          break;
+        case 3:
+          setSelectedCity("paris");
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 4:
+          setCurrentTab("itinerary");
+          setActiveItineraryDay(1);
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 5:
+          if (scrollEl) scrollEl.scrollTo({ top: 160, behavior: "smooth" });
+          break;
+        case 6:
+          setActiveItineraryDay(2);
+          setSelectedCity("amalfi");
+          if (scrollEl) scrollEl.scrollTo({ top: 100, behavior: "smooth" });
+          break;
+        case 7:
+          setCurrentTab("chat");
+          break;
+        case 8:
+          handleSendPrompt(prompts[Math.floor(Math.random() * prompts.length)]);
+          break;
+        case 9:
+          setSelectedCity("prague");
+          break;
+        case 10:
+          setCurrentTab("flight");
+          if (scrollEl) scrollEl.scrollTo({ top: 90, behavior: "smooth" });
+          break;
+        case 11:
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+      }
+    }, 1400);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
 
   return (
     <div
+      onTouchStart={registerTouch}
+      onClick={registerTouch}
       style={{
         position: "relative",
         width: "100%",
         height: "100%",
-        backgroundColor: "#060a14",
+        backgroundColor: "#050811",
         color: "#ffffff",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
         userSelect: "none",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter Custom', 'SF Pro Display', sans-serif",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif",
       }}
     >
-      {/* ─── TOP APP HEADER ─── */}
+      {/* ─── TOP APP HEADER & TELEMETRY TICKER ─── */}
       <div
         style={{
-          background: "linear-gradient(180deg, rgba(8, 15, 30, 0.98) 0%, rgba(6, 10, 20, 0.95) 100%)",
-          padding: "10px 14px 10px 14px",
-          borderBottom: "1px solid rgba(56, 189, 248, 0.15)",
+          background: "linear-gradient(180deg, rgba(10, 16, 30, 0.98) 0%, rgba(6, 10, 20, 0.95) 100%)",
+          padding: "10px 12px 8px 12px",
+          borderBottom: "1px solid rgba(56, 189, 248, 0.18)",
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
+          flexDirection: "column",
+          gap: "6px",
           zIndex: 20,
         }}
       >
-        <button
-          onClick={onBack}
-          style={{
-            background: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.15)",
-            borderRadius: "10px",
-            padding: "5px 10px",
-            color: "#ffffff",
-            fontSize: "11px",
-            fontWeight: 700,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "3px",
-          }}
-        >
-          <span>‹</span> Home
-        </button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <button
+            onClick={onBack}
+            style={{
+              background: "rgba(255, 255, 255, 0.08)",
+              border: "1px solid rgba(255, 255, 255, 0.12)",
+              borderRadius: "10px",
+              padding: "4px 9px",
+              color: "#ffffff",
+              fontSize: "10.5px",
+              fontWeight: 700,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "3px",
+            }}
+          >
+            <span>‹</span> Home
+          </button>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div
+              style={{
+                width: "7px",
+                height: "7px",
+                borderRadius: "50%",
+                backgroundColor: "#22c55e",
+                boxShadow: "0 0 8px #22c55e",
+              }}
+            />
+            <span style={{ fontSize: "11px", fontWeight: 900, letterSpacing: "0.08em", color: "#38bdf8" }}>
+              WAYVORA FLIGHT OPS
+            </span>
+          </div>
+
           <div
             style={{
-              width: "7px",
-              height: "7px",
-              borderRadius: "50%",
-              backgroundColor: "#22c55e",
-              boxShadow: "0 0 8px #22c55e",
+              background: "rgba(56, 189, 248, 0.12)",
+              border: "1px solid rgba(56, 189, 248, 0.3)",
+              borderRadius: "12px",
+              padding: "3px 7px",
+              fontSize: "9.5px",
+              fontWeight: 800,
+              color: "#e0f2fe",
+              display: "flex",
+              alignItems: "center",
+              gap: "4px",
             }}
-          />
-          <span style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", color: "#38bdf8" }}>
-            WAYVORA AI
-          </span>
+          >
+            <Wifi size={10} color="#38bdf8" />
+            <span>SAT 5G</span>
+          </div>
         </div>
 
+        {/* Live Flight Telemetry HUD Ribbon */}
         <div
           style={{
-            background: "rgba(56, 189, 248, 0.12)",
-            border: "1px solid rgba(56, 189, 248, 0.3)",
-            borderRadius: "12px",
-            padding: "4px 8px",
-            fontSize: "10px",
-            fontWeight: 700,
-            color: "#e0f2fe",
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr 1fr 1fr",
+            gap: "4px",
+            background: "rgba(15, 23, 42, 0.6)",
+            borderRadius: "8px",
+            padding: "4px 6px",
+            border: "1px solid rgba(255, 255, 255, 0.06)",
           }}
         >
-          {current.temp} {current.weather.split(" ")[1]}
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: "7px", color: "#64748b", fontWeight: 700 }}>ALTITUDE</div>
+            <div style={{ fontSize: "9.5px", fontWeight: 800, color: "#38bdf8" }}>
+              {telemetry.alt.toLocaleString()} FT
+            </div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: "7px", color: "#64748b", fontWeight: 700 }}>AIRSPEED</div>
+            <div style={{ fontSize: "9.5px", fontWeight: 800, color: "#e2e8f0" }}>
+              {telemetry.speed} KTS
+            </div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: "7px", color: "#64748b", fontWeight: 700 }}>HEADWIND</div>
+            <div style={{ fontSize: "9.5px", fontWeight: 800, color: "#a855f7" }}>
+              {telemetry.wind}
+            </div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: "7px", color: "#64748b", fontWeight: 700 }}>ETA REMAIN</div>
+            <div style={{ fontSize: "9.5px", fontWeight: 800, color: "#22c55e" }}>
+              03h 48m
+            </div>
+          </div>
         </div>
       </div>
 
@@ -442,8 +653,8 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
         style={{
           display: "flex",
           gap: "6px",
-          padding: "8px 12px",
-          background: "rgba(10, 18, 36, 0.6)",
+          padding: "7px 10px",
+          background: "rgba(10, 16, 32, 0.7)",
           borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
           overflowX: "auto",
         }}
@@ -465,12 +676,12 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               style={{
                 background: isSelected
                   ? "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)"
-                  : "rgba(255, 255, 255, 0.06)",
-                border: isSelected ? "1px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.1)",
-                borderRadius: "18px",
-                padding: "4px 11px",
+                  : "rgba(255, 255, 255, 0.05)",
+                border: isSelected ? "1px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.08)",
+                borderRadius: "16px",
+                padding: "4px 10px",
                 color: "#ffffff",
-                fontSize: "10.5px",
+                fontSize: "10px",
                 fontWeight: isSelected ? 800 : 600,
                 cursor: "pointer",
                 whiteSpace: "nowrap",
@@ -485,30 +696,40 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
       </div>
 
       {/* ─── MAIN APP CONTENT AREA ─── */}
-      <ScrollableContainer style={{ flex: 1, padding: "12px 12px 65px 12px" }}>
-        {/* ── TAB 1: FLIGHT & RADAR VIEW ── */}
+      <ScrollableContainer scrollRef={scrollRef} style={{ flex: 1, padding: "10px 10px 60px 10px" }}>
+        {/* ── TAB 1: FLIGHT & GREAT CIRCLE RADAR VIEW ── */}
         {currentTab === "flight" && (
           <div>
-            {/* Dynamic Glassmorphic Boarding Pass */}
+            {/* Dynamic Glassmorphic Boarding Pass with Geodesic Radar */}
             <div
               style={{
-                background: "linear-gradient(145deg, rgba(14, 28, 54, 0.95) 0%, rgba(9, 16, 32, 0.98) 100%)",
+                background: "linear-gradient(145deg, rgba(14, 24, 48, 0.95) 0%, rgba(8, 14, 28, 0.98) 100%)",
                 border: "1px solid rgba(56, 189, 248, 0.35)",
-                borderRadius: "20px",
-                padding: "16px",
-                boxShadow: "0 12px 30px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.15)",
+                borderRadius: "18px",
+                padding: "14px",
+                boxShadow: "0 14px 32px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.15)",
                 position: "relative",
                 overflow: "hidden",
-                marginBottom: "14px",
+                marginBottom: "12px",
               }}
             >
-              {/* Top Boarding Pass Bar */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              {/* Background Geodesic Radar Arc SVG */}
+              <div style={{ position: "absolute", top: 0, right: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.18 }}>
+                <svg width="100%" height="100%" viewBox="0 0 300 200">
+                  <path d="M 20 160 Q 150 20 280 160" fill="none" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4,4" />
+                  <circle cx="20" cy="160" r="4" fill="#38bdf8" />
+                  <circle cx="280" cy="160" r="4" fill="#22c55e" />
+                  <circle cx="150" cy="90" r="3" fill="#fbbf24" />
+                </svg>
+              </div>
+
+              {/* Top Bar: Flight Code & Schedule Status */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
                 <div>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                    Global Flight Hub
+                  <div style={{ fontSize: "9px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    {current.aircraft}
                   </div>
-                  <div style={{ fontSize: "17px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.02em" }}>
+                  <div style={{ fontSize: "16px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.02em" }}>
                     {current.name}
                   </div>
                 </div>
@@ -516,107 +737,160 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   style={{
                     background: "rgba(34, 197, 94, 0.15)",
                     border: "1px solid rgba(34, 197, 94, 0.4)",
-                    borderRadius: "12px",
-                    padding: "3px 8px",
-                    fontSize: "9.5px",
+                    borderRadius: "10px",
+                    padding: "3px 7px",
+                    fontSize: "9px",
                     fontWeight: 800,
-                    color: "#4ade80",
+                    color: current.statusColor,
                     display: "flex",
                     alignItems: "center",
                     gap: "4px",
                   }}
                 >
-                  <div style={{ width: "5px", height: "5px", borderRadius: "50%", backgroundColor: "#4ade80" }} />
+                  <div style={{ width: "5px", height: "5px", borderRadius: "50%", backgroundColor: current.statusColor }} />
                   {current.status}
                 </div>
               </div>
 
-              {/* Departure ➔ Arrival Flight Route */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "10px 0" }}>
+              {/* Route Departure ➔ Arrival */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "8px 0" }}>
                 <div>
-                  <div style={{ fontSize: "22px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.5px" }}>
-                    {current.route.split(" ")[0]}
+                  <div style={{ fontSize: "20px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.5px" }}>
+                    {current.depIATA}
                   </div>
-                  <div style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8" }}>{current.depTime}</div>
+                  <div style={{ fontSize: "9.5px", fontWeight: 600, color: "#94a3b8" }}>{current.depTime}</div>
+                  <div style={{ fontSize: "8px", color: "#64748b" }}>{current.depCity}</div>
                 </div>
 
-                {/* Animated Flight Path Line */}
-                <div style={{ flex: 1, padding: "0 14px", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <div style={{ fontSize: "9px", color: "#38bdf8", fontWeight: 700, marginBottom: "3px" }}>
+                {/* Animated Geodesic Flight Route Indicator */}
+                <div style={{ flex: 1, padding: "0 10px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+                  <div style={{ fontSize: "8.5px", color: "#38bdf8", fontWeight: 800, marginBottom: "2px" }}>
                     {current.flightCode} · Non-Stop
                   </div>
-                  <div style={{ position: "relative", width: "100%", height: "2px", backgroundColor: "rgba(56, 189, 248, 0.25)" }}>
+                  <div style={{ position: "relative", width: "100%", height: "2px", backgroundColor: "rgba(56, 189, 248, 0.3)" }}>
                     <div
                       style={{
                         position: "absolute",
                         top: "-5px",
-                        left: "50%",
+                        left: "52%",
                         transform: "translateX(-50%)",
                         background: "#0284c7",
-                        width: "12px",
-                        height: "12px",
+                        width: "14px",
+                        height: "14px",
                         borderRadius: "50%",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        boxShadow: "0 0 8px #38bdf8",
+                        boxShadow: "0 0 10px #38bdf8",
                       }}
                     >
-                      <Plane size={8} color="#ffffff" />
+                      <Plane size={9} color="#ffffff" style={{ transform: "rotate(45deg)" }} />
                     </div>
                   </div>
-                  <div style={{ fontSize: "8.5px", color: "#64748b", marginTop: "4px" }}>Dreamliner B787-9</div>
+                  <div style={{ fontSize: "7.5px", color: "#94a3b8", marginTop: "3px" }}>
+                    Cruising Mach 0.84
+                  </div>
                 </div>
 
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: "22px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.5px" }}>
-                    {current.route.split(" ")[2]}
+                  <div style={{ fontSize: "20px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.5px" }}>
+                    {current.arrIATA}
                   </div>
-                  <div style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8" }}>{current.arrTime}</div>
+                  <div style={{ fontSize: "9.5px", fontWeight: 600, color: "#94a3b8" }}>{current.arrTime}</div>
+                  <div style={{ fontSize: "8px", color: "#64748b" }}>{current.arrCity}</div>
                 </div>
               </div>
 
-              {/* Dotted Perforated Divider */}
+              {/* Dotted Perforated Boarding Divider */}
               <div
                 style={{
                   height: "1px",
                   borderTop: "1px dashed rgba(255, 255, 255, 0.15)",
-                  margin: "12px 0",
+                  margin: "10px 0",
                 }}
               />
 
-              {/* Boarding Details: Gate, Seat, Class */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px", textAlign: "center" }}>
-                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "10px", padding: "6px 4px" }}>
-                  <div style={{ fontSize: "8.5px", color: "#94a3b8", fontWeight: 600 }}>GATE</div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#38bdf8" }}>{current.gate}</div>
+              {/* Boarding Details: Terminal, Gate, Suite, Class */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "6px", textAlign: "center" }}>
+                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "5px 3px" }}>
+                  <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>TERMINAL</div>
+                  <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#ffffff" }}>{current.terminal.split(" ")[0]}</div>
                 </div>
-                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "10px", padding: "6px 4px" }}>
-                  <div style={{ fontSize: "8.5px", color: "#94a3b8", fontWeight: 600 }}>SEAT</div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff" }}>{current.seat}</div>
+                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "5px 3px" }}>
+                  <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>GATE</div>
+                  <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#38bdf8" }}>{current.gate}</div>
                 </div>
-                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "10px", padding: "6px 4px" }}>
-                  <div style={{ fontSize: "8.5px", color: "#94a3b8", fontWeight: 600 }}>CLASS</div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#fbbf24" }}>First VIP</div>
+                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "5px 3px" }}>
+                  <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>SUITE</div>
+                  <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#22c55e" }}>{current.seat}</div>
+                </div>
+                <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "5px 3px" }}>
+                  <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>BAGGAGE</div>
+                  <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#fbbf24" }}>Priority 1</div>
                 </div>
               </div>
 
-              {/* 1-Tap Book Flight Action */}
+              {/* Aztec / Apple Wallet QR Matrix with Glowing Laser Scanner */}
+              <div
+                style={{
+                  marginTop: "10px",
+                  background: "rgba(0, 0, 0, 0.4)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  borderRadius: "10px",
+                  padding: "8px 10px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                {/* Laser scan line animation */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    width: "2px",
+                    background: "linear-gradient(180deg, transparent 0%, #38bdf8 50%, transparent 100%)",
+                    boxShadow: "0 0 8px #38bdf8",
+                    animation: "laserScan 2.5s linear infinite",
+                  }}
+                />
+
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <QrCode size={24} color="#38bdf8" />
+                  <div>
+                    <div style={{ fontSize: "9.5px", fontWeight: 800, color: "#ffffff" }}>
+                      {current.bookingRef}
+                    </div>
+                    <div style={{ fontSize: "8px", color: "#94a3b8" }}>
+                      Zone 1 Priority · 180° Lie-Flat Suite
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: "9px", fontWeight: 800, color: "#4ade80" }}>
+                  ✓ VALID PASS
+                </div>
+              </div>
+
+              {/* 1-Tap Book Flight / Apple Wallet Sync Action */}
               <button
                 onClick={handleBookFlight}
                 style={{
                   width: "100%",
-                  marginTop: "12px",
+                  marginTop: "10px",
                   background: bookingSuccess
                     ? "linear-gradient(135deg, #15803d 0%, #22c55e 100%)"
                     : "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
                   border: "none",
-                  borderRadius: "12px",
-                  padding: "10px",
+                  borderRadius: "10px",
+                  padding: "9px",
                   color: "#ffffff",
-                  fontSize: "11.5px",
+                  fontSize: "11px",
                   fontWeight: 800,
-                  letterSpacing: "0.04em",
+                  letterSpacing: "0.03em",
                   cursor: "pointer",
                   boxShadow: "0 6px 16px rgba(2, 132, 199, 0.4)",
                   display: "flex",
@@ -628,11 +902,11 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
               >
                 {bookingSuccess ? (
                   <>
-                    <Check size={14} /> Confirmed in Apple Wallet!
+                    <Check size={13} /> Synced to Apple Wallet Pass!
                   </>
                 ) : (
                   <>
-                    <Zap size={14} /> 1-Tap Sync to Apple Wallet
+                    <Zap size={13} /> 1-Tap Sync to Apple Wallet Pass
                   </>
                 )}
               </button>
@@ -646,21 +920,21 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   background: "rgba(15, 23, 42, 0.85)",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
                   borderRadius: "14px",
-                  padding: "12px",
+                  padding: "10px",
                   cursor: "pointer",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
-                  height: "80px",
+                  height: "75px",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <MapPin size={16} color="#38bdf8" />
-                  <span style={{ fontSize: "10px", fontWeight: 700, color: "#38bdf8" }}>3 Days</span>
+                  <MapPin size={15} color="#38bdf8" />
+                  <span style={{ fontSize: "9px", fontWeight: 800, color: "#38bdf8" }}>3-Day Tour</span>
                 </div>
                 <div>
-                  <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff" }}>VIP Itinerary</div>
-                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>Day-by-day tailored</div>
+                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#ffffff" }}>VIP Itinerary</div>
+                  <div style={{ fontSize: "8.5px", color: "#94a3b8" }}>Michelin 3★ & Private entry</div>
                 </div>
               </div>
 
@@ -670,21 +944,21 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   background: "rgba(15, 23, 42, 0.85)",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
                   borderRadius: "14px",
-                  padding: "12px",
+                  padding: "10px",
                   cursor: "pointer",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
-                  height: "80px",
+                  height: "75px",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Bot size={16} color="#4ade80" />
-                  <span style={{ fontSize: "10px", fontWeight: 700, color: "#4ade80" }}>Online</span>
+                  <Bot size={15} color="#4ade80" />
+                  <span style={{ fontSize: "9px", fontWeight: 800, color: "#4ade80" }}>Online 24/7</span>
                 </div>
                 <div>
-                  <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff" }}>AI Travel Agent</div>
-                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>Ask custom requests</div>
+                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#ffffff" }}>AI Travel Concierge</div>
+                  <div style={{ fontSize: "8.5px", color: "#94a3b8" }}>Custom bespoke bookings</div>
                 </div>
               </div>
             </div>
@@ -694,15 +968,15 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
         {/* ── TAB 2: ITINERARY VIEW ── */}
         {currentTab === "itinerary" && (
           <div>
-            <div style={{ fontSize: "14px", fontWeight: 900, color: "#ffffff", marginBottom: "4px" }}>
-              {current.name} Highlights
+            <div style={{ fontSize: "13px", fontWeight: 900, color: "#ffffff", marginBottom: "2px" }}>
+              {current.name} Experience
             </div>
-            <div style={{ fontSize: "10px", color: "#94a3b8", marginBottom: "12px" }}>
+            <div style={{ fontSize: "9.5px", color: "#94a3b8", marginBottom: "10px" }}>
               {current.tagline}
             </div>
 
             {/* Day Selector Pills */}
-            <div style={{ display: "flex", gap: "6px", marginBottom: "12px" }}>
+            <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
               {[1, 2, 3].map((d) => (
                 <button
                   key={d}
@@ -711,10 +985,10 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     flex: 1,
                     background: activeItineraryDay === d ? "#0284c7" : "rgba(255, 255, 255, 0.06)",
                     border: activeItineraryDay === d ? "1px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.08)",
-                    borderRadius: "10px",
-                    padding: "6px",
+                    borderRadius: "8px",
+                    padding: "5px",
                     color: "#ffffff",
-                    fontSize: "10px",
+                    fontSize: "9.5px",
                     fontWeight: 800,
                     cursor: "pointer",
                   }}
@@ -725,26 +999,26 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             </div>
 
             {/* Itinerary Timeline Cards */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {current.itinerary.map((item, idx) => (
                 <div
                   key={idx}
                   style={{
                     background: "rgba(15, 23, 42, 0.9)",
                     border: "1px solid rgba(56, 189, 248, 0.2)",
-                    borderRadius: "14px",
-                    padding: "12px",
+                    borderRadius: "12px",
+                    padding: "10px",
                     position: "relative",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                    <span style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>{item.time}</span>
+                    <span style={{ fontSize: "10.5px", fontWeight: 800, color: "#38bdf8" }}>{item.time}</span>
                     <span
                       style={{
                         background: "rgba(56, 189, 248, 0.12)",
-                        borderRadius: "8px",
+                        borderRadius: "6px",
                         padding: "2px 6px",
-                        fontSize: "8.5px",
+                        fontSize: "8px",
                         fontWeight: 700,
                         color: "#7dd3fc",
                       }}
@@ -752,11 +1026,14 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                       {item.tag} · {item.duration}
                     </span>
                   </div>
-                  <div style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff", marginBottom: "3px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#ffffff", marginBottom: "2px" }}>
                     {item.title}
                   </div>
-                  <div style={{ fontSize: "9.5px", color: "#cbd5e1", lineHeight: 1.4 }}>
+                  <div style={{ fontSize: "9px", color: "#cbd5e1", lineHeight: 1.4 }}>
                     {item.desc}
+                  </div>
+                  <div style={{ fontSize: "8px", color: "#94a3b8", marginTop: "4px" }}>
+                    📍 {item.location}
                   </div>
                 </div>
               ))}
@@ -764,15 +1041,15 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
           </div>
         )}
 
-        {/* ── TAB 3: AI CHAT COMPANION ── */}
+        {/* ── TAB 3: AI CONCIERGE CHAT COMPANION ── */}
         {currentTab === "chat" && (
-          <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: "360px" }}>
-            <div style={{ fontSize: "13px", fontWeight: 900, color: "#ffffff", marginBottom: "8px" }}>
-              Wayvora AI Travel Architect
+          <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: "340px" }}>
+            <div style={{ fontSize: "12px", fontWeight: 900, color: "#ffffff", marginBottom: "6px" }}>
+              Wayvora AI Travel Concierge
             </div>
 
             {/* Chat message bubbles */}
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "8px", marginBottom: "8px" }}>
               {chatMessages.map((msg, idx) => {
                 const isUser = msg.sender === "user";
                 return (
@@ -780,21 +1057,21 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     key={idx}
                     style={{
                       alignSelf: isUser ? "flex-end" : "flex-start",
-                      maxWidth: "86%",
+                      maxWidth: "88%",
                       background: isUser
                         ? "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)"
                         : "rgba(15, 23, 42, 0.95)",
                       border: isUser ? "none" : "1px solid rgba(56, 189, 248, 0.2)",
-                      borderRadius: "14px",
-                      padding: "9px 12px",
-                      fontSize: "10.5px",
+                      borderRadius: "12px",
+                      padding: "8px 10px",
+                      fontSize: "10px",
                       color: "#ffffff",
                       lineHeight: 1.45,
                       boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
                     }}
                   >
                     <div>{msg.text}</div>
-                    <div style={{ fontSize: "8px", color: isUser ? "#bae6fd" : "#64748b", marginTop: "3px", textAlign: "right" }}>
+                    <div style={{ fontSize: "7.5px", color: isUser ? "#bae6fd" : "#64748b", marginTop: "3px", textAlign: "right" }}>
                       {msg.time}
                     </div>
                   </div>
@@ -806,14 +1083,14 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                     alignSelf: "flex-start",
                     background: "rgba(15, 23, 42, 0.95)",
                     border: "1px solid rgba(56, 189, 248, 0.2)",
-                    borderRadius: "14px",
-                    padding: "8px 12px",
-                    fontSize: "10px",
+                    borderRadius: "12px",
+                    padding: "7px 10px",
+                    fontSize: "9.5px",
                     color: "#38bdf8",
                     fontWeight: 700,
                   }}
                 >
-                  ⚡ Wayvora is optimizing route...
+                  ⚡ Wayvora is tailoring reservations...
                 </div>
               )}
               <div ref={chatEndRef} />
@@ -822,9 +1099,10 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             {/* Suggested Smart Prompt Chips */}
             <div style={{ display: "flex", gap: "4px", overflowX: "auto", paddingBottom: "6px" }}>
               {[
-                "🍜 Best ramen spots in Gion",
-                "🚅 JR Pass optimization",
-                "🏔️ Private mountain onsen",
+                "🍵 Private Gion matcha master",
+                "🎨 Louvre pre-opening curator pass",
+                "🌅 Villa Cimbrone sunset lounge",
+                "🚅 Shinkansen Gran Class sync",
               ].map((chip, idx) => (
                 <button
                   key={idx}
@@ -832,10 +1110,10 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   style={{
                     background: "rgba(255, 255, 255, 0.05)",
                     border: "1px solid rgba(56, 189, 248, 0.25)",
-                    borderRadius: "12px",
+                    borderRadius: "10px",
                     padding: "4px 8px",
                     color: "#7dd3fc",
-                    fontSize: "9px",
+                    fontSize: "8.5px",
                     fontWeight: 700,
                     cursor: "pointer",
                     whiteSpace: "nowrap",
@@ -847,21 +1125,21 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             </div>
 
             {/* Chat Input Bar */}
-            <div style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+            <div style={{ display: "flex", gap: "6px", marginTop: "2px" }}>
               <input
                 type="text"
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSendPrompt()}
-                placeholder="Ask Wayvora travel planner..."
+                placeholder="Ask Wayvora concierge..."
                 style={{
                   flex: 1,
                   background: "rgba(15, 23, 42, 0.9)",
                   border: "1px solid rgba(56, 189, 248, 0.3)",
-                  borderRadius: "12px",
-                  padding: "8px 12px",
+                  borderRadius: "10px",
+                  padding: "7px 10px",
                   color: "#ffffff",
-                  fontSize: "10.5px",
+                  fontSize: "10px",
                   outline: "none",
                 }}
               />
@@ -870,8 +1148,8 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                 style={{
                   background: "#0284c7",
                   border: "none",
-                  borderRadius: "12px",
-                  padding: "0 12px",
+                  borderRadius: "10px",
+                  padding: "0 10px",
                   color: "#ffffff",
                   cursor: "pointer",
                   display: "flex",
@@ -879,7 +1157,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
                   justifyContent: "center",
                 }}
               >
-                <Send size={13} />
+                <Send size={12} />
               </button>
             </div>
           </div>
@@ -893,7 +1171,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "52px",
+          height: "48px",
           background: "rgba(6, 10, 20, 0.96)",
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
@@ -901,7 +1179,7 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-around",
-          padding: "0 8px",
+          padding: "0 6px",
           zIndex: 30,
         }}
       >
@@ -915,12 +1193,12 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <Plane size={15} />
+          <Plane size={14} />
           <span>Flight</span>
         </button>
 
@@ -934,12 +1212,12 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <MapPin size={15} />
+          <MapPin size={14} />
           <span>Itinerary</span>
         </button>
 
@@ -953,13 +1231,13 @@ export const WayvoraApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <Bot size={15} />
-          <span>AI Agent</span>
+          <Bot size={14} />
+          <span>AI Concierge</span>
         </button>
       </div>
     </div>
@@ -971,7 +1249,7 @@ export const AetherApp = WayvoraApp;
 
 
 // ─── EXAMÍNATE APP (GAMIFIED STEM & CURRICULUM ENGINE) ───────────────────────
-export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
+export const ExaminateApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [currentTab, setCurrentTab] = useState<"hub" | "quiz">("hub");
   const [selectedSubject, setSelectedSubject] = useState<"quantum" | "chem" | "math" | "genetics">("quantum");
   const [streak] = useState(14);
@@ -980,75 +1258,106 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [quizStatus, setQuizStatus] = useState<"idle" | "correct" | "wrong">("idle");
   const [quizIndex, setQuizIndex] = useState(0);
+  const [wavePhase, setWavePhase] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const userInteractedRef = useRef<number>(0);
+
+  const registerTouch = () => {
+    userInteractedRef.current = Date.now();
+  };
+
+  // Live real-time harmonic wave oscillation
+  useEffect(() => {
+    const anim = setInterval(() => {
+      setWavePhase((prev) => (prev + 0.15) % (Math.PI * 2));
+    }, 60);
+    return () => clearInterval(anim);
+  }, []);
 
   const subjects = {
     quantum: {
       name: "Quantum Mechanics",
       code: "PHYS-401",
-      topic: "Wave-Particle Duality",
+      topic: "Wave-Particle Duality & Tunneling",
       mastery: "94%",
       color: "#10b981",
+      accent: "#34d399",
       icon: Atom,
-      question: "According to the de Broglie hypothesis, what is the wavelength λ of a particle with momentum p?",
+      formula: "Ψ(x,t) = A·e^{i(kx - ωt)}",
+      spec: "ħ = 1.054×10⁻³⁴ J·s",
+      curriculum: "Cambridge CIE A-Levels & Oxford B1",
+      question: "According to the de Broglie hypothesis, what is the matter wavelength λ of a particle with relativistic momentum p?",
       options: [
         "λ = h / p",
         "λ = p / h",
-        "λ = h · p",
-        "λ = h / (2π · p)",
+        "λ = ħ · p²",
+        "λ = h / (2π · √m)",
       ],
       correctIndex: 0,
-      explanation: "λ = h/p relates particle momentum to wave characteristics via Planck's constant h.",
+      explanation: "λ = h/p connects momentum to wave wavelength via Planck's constant h, foundational to quantum wave mechanics.",
     },
     chem: {
       name: "Organic Chemistry",
       code: "CHEM-302",
-      topic: "Chirality & Stereoisomers",
+      topic: "Chirality & Enantiomeric Excess",
       mastery: "88%",
       color: "#38bdf8",
+      accent: "#7dd3fc",
       icon: FlaskConical,
-      question: "How many stereocenters are present in a molecule with 2 non-superimposable chiral carbons?",
+      formula: "[α] = α / (c · l)",
+      spec: "CIP (R/S) Priority System",
+      curriculum: "International Baccalaureate HL & MCAT",
+      question: "How many stereocenters and maximum stereoisomers are present in a molecule with 2 distinct chiral carbons?",
       options: [
-        "1 stereocenter",
-        "2 stereocenters (2ⁿ = 4 max isomers)",
-        "3 stereocenters",
-        "0 stereocenters",
+        "1 center (2 isomers)",
+        "2 centers (2² = 4 max stereoisomers)",
+        "3 centers (8 isomers)",
+        "0 centers (achiral meso form only)",
       ],
       correctIndex: 1,
-      explanation: "Each chiral carbon constitutes a stereocenter, yielding up to 2² = 4 possible stereoisomers.",
+      explanation: "Each chiral carbon is a stereocenter. By the 2ⁿ rule, 2 chiral centers yield up to 4 distinct stereoisomers (2 enantiomer pairs).",
     },
     math: {
       name: "Multivariable Calculus",
       code: "MATH-501",
-      topic: "Divergence & Flux Integrals",
+      topic: "Gauss & Stokes Vector Fields",
       mastery: "91%",
       color: "#f59e0b",
+      accent: "#fbbf24",
       icon: Calculator,
-      question: "Which theorem equates the flux of a vector field across a closed surface to volume divergence?",
+      formula: "∬_S (F · n) dS = ∭_V (∇ · F) dV",
+      spec: "Flux & Curl Operators",
+      curriculum: "MIT 18.02 & Cambridge STEP III",
+      question: "Which theorem equates the flux of a smooth vector field across a closed surface to the volume divergence?",
       options: [
         "Green's Theorem",
-        "Stokes' Theorem",
+        "Stokes' Curl Theorem",
         "Gauss's Divergence Theorem",
         "Cauchy-Schwarz Inequality",
       ],
       correctIndex: 2,
-      explanation: "Gauss's Divergence Theorem states ∬_S (F · n) dS = ∭_V (∇ · F) dV.",
+      explanation: "Gauss's Divergence Theorem equates net outward flux across boundary ∂V to volume integral of divergence ∇·F.",
     },
     genetics: {
       name: "Molecular Genetics",
       code: "BIO-404",
-      topic: "CRISPR-Cas9 Gene Editing",
+      topic: "CRISPR-Cas9 sgRNA Endonuclease",
       mastery: "86%",
       color: "#a855f7",
+      accent: "#c084fc",
       icon: Dna,
-      question: "What guides the Cas9 endonuclease to the target genomic cleavage sequence?",
+      formula: "5'-NGG-3' PAM Sequence",
+      spec: "Cas9 R-loop Cleavage",
+      curriculum: "Stanford Bio-E & USABO Semifinals",
+      question: "What molecular component guides the Cas9 endonuclease to the target genomic cleavage sequence?",
       options: [
-        "Single Guide RNA (sgRNA)",
-        "DNA Polymerase III",
-        "Transfer RNA (tRNA)",
-        "Ribosomal Subunit 60S",
+        "Single Guide RNA (sgRNA) 20-nt spacer",
+        "DNA Polymerase III holoenzyme",
+        "Transfer RNA (tRNA) anticodon",
+        "60S Ribosomal subunit peptide loop",
       ],
       correctIndex: 0,
-      explanation: "A complementary sgRNA sequence pairs with the target genomic DNA, guiding Cas9 double-strand break.",
+      explanation: "A complementary 20-nucleotide single guide RNA (sgRNA) matches target genomic DNA upstream of the 5'-NGG PAM motif.",
     },
   };
 
@@ -1071,26 +1380,91 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
     setQuizIndex((prev) => prev + 1);
   };
 
+  // Autonomous Mobile Autopilot: Rapid, snappy STEM exploration (1350ms interval)
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      if (Date.now() - userInteractedRef.current < 5000) return;
+      const scrollEl = scrollRef.current;
+      step = (step + 1) % 10;
+
+      switch (step) {
+        case 0:
+          setCurrentTab("hub");
+          setSelectedSubject("quantum");
+          setQuizStatus("idle");
+          setSelectedOption(null);
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 1:
+          if (scrollEl) scrollEl.scrollTo({ top: 120, behavior: "smooth" });
+          break;
+        case 2:
+          setSelectedSubject("chem");
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 3:
+          setCurrentTab("quiz");
+          setQuizStatus("idle");
+          setSelectedOption(null);
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 4:
+          setSelectedOption(1);
+          break;
+        case 5:
+          setQuizStatus("correct");
+          setXp((prev) => prev + 40);
+          if (scrollEl) scrollEl.scrollTo({ top: 70, behavior: "smooth" });
+          break;
+        case 6:
+          setQuizStatus("idle");
+          setSelectedOption(null);
+          setSelectedSubject("genetics");
+          break;
+        case 7:
+          setSelectedOption(0);
+          break;
+        case 8:
+          setQuizStatus("correct");
+          setXp((prev) => prev + 40);
+          break;
+        case 9:
+          setCurrentTab("hub");
+          setQuizStatus("idle");
+          setSelectedOption(null);
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+      }
+    }, 1350);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
+
   return (
     <div
+      onTouchStart={registerTouch}
+      onClick={registerTouch}
       style={{
         position: "relative",
         width: "100%",
         height: "100%",
-        backgroundColor: "#070d18",
+        backgroundColor: "#060b14",
         color: "#ffffff",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
         userSelect: "none",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter Custom', 'SF Pro Display', sans-serif",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif",
       }}
     >
       {/* ─── GAMIFIED TOP BAR ─── */}
       <div
         style={{
-          background: "linear-gradient(180deg, rgba(11, 21, 38, 0.98) 0%, rgba(7, 13, 24, 0.95) 100%)",
-          padding: "10px 14px 8px 14px",
+          background: "linear-gradient(180deg, rgba(10, 18, 34, 0.98) 0%, rgba(6, 11, 20, 0.95) 100%)",
+          padding: "10px 12px 8px 12px",
           borderBottom: "1px solid rgba(16, 185, 129, 0.2)",
           display: "flex",
           alignItems: "center",
@@ -1102,11 +1476,11 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
           onClick={onBack}
           style={{
             background: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.15)",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
             borderRadius: "10px",
-            padding: "5px 10px",
+            padding: "4px 9px",
             color: "#ffffff",
-            fontSize: "11px",
+            fontSize: "10.5px",
             fontWeight: 700,
             cursor: "pointer",
             display: "flex",
@@ -1118,22 +1492,22 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
         </button>
 
         {/* Gamification Stats: Streak, XP, Hearts */}
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
           <div
             style={{
               background: "rgba(245, 158, 11, 0.15)",
               border: "1px solid rgba(245, 158, 11, 0.35)",
-              borderRadius: "12px",
-              padding: "3px 7px",
+              borderRadius: "10px",
+              padding: "3px 6px",
               display: "flex",
               alignItems: "center",
               gap: "3px",
-              fontSize: "10px",
+              fontSize: "9.5px",
               fontWeight: 800,
               color: "#fbbf24",
             }}
           >
-            <Flame size={12} color="#f59e0b" />
+            <Flame size={11} color="#f59e0b" />
             <span>{streak}d</span>
           </div>
 
@@ -1141,17 +1515,17 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
             style={{
               background: "rgba(16, 185, 129, 0.15)",
               border: "1px solid rgba(16, 185, 129, 0.35)",
-              borderRadius: "12px",
-              padding: "3px 7px",
+              borderRadius: "10px",
+              padding: "3px 6px",
               display: "flex",
               alignItems: "center",
               gap: "3px",
-              fontSize: "10px",
+              fontSize: "9.5px",
               fontWeight: 800,
               color: "#34d399",
             }}
           >
-            <Zap size={12} color="#10b981" />
+            <Zap size={11} color="#10b981" />
             <span>{xp} XP</span>
           </div>
 
@@ -1159,17 +1533,17 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
             style={{
               background: "rgba(239, 68, 68, 0.15)",
               border: "1px solid rgba(239, 68, 68, 0.35)",
-              borderRadius: "12px",
-              padding: "3px 7px",
+              borderRadius: "10px",
+              padding: "3px 6px",
               display: "flex",
               alignItems: "center",
               gap: "3px",
-              fontSize: "10px",
+              fontSize: "9.5px",
               fontWeight: 800,
               color: "#f87171",
             }}
           >
-            <Heart size={12} color="#ef4444" fill="#ef4444" />
+            <Heart size={11} color="#ef4444" fill="#ef4444" />
             <span>{hearts}</span>
           </div>
         </div>
@@ -1180,8 +1554,8 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
         style={{
           display: "flex",
           gap: "6px",
-          padding: "8px 12px",
-          background: "rgba(11, 21, 38, 0.6)",
+          padding: "7px 10px",
+          background: "rgba(10, 18, 32, 0.7)",
           borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
           overflowX: "auto",
         }}
@@ -1200,13 +1574,13 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               }}
               style={{
                 background: isSelected
-                  ? `linear-gradient(135deg, ${sub.color}22 0%, ${sub.color}44 100%)`
+                  ? `linear-gradient(135deg, ${sub.color}33 0%, ${sub.color}66 100%)`
                   : "rgba(255, 255, 255, 0.04)",
                 border: isSelected ? `1px solid ${sub.color}` : "1px solid rgba(255, 255, 255, 0.08)",
                 borderRadius: "14px",
-                padding: "4px 9px",
+                padding: "4px 8px",
                 color: isSelected ? "#ffffff" : "#94a3b8",
-                fontSize: "10px",
+                fontSize: "9.5px",
                 fontWeight: isSelected ? 800 : 600,
                 cursor: "pointer",
                 display: "flex",
@@ -1216,7 +1590,7 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                 transition: "all 0.2s ease",
               }}
             >
-              <SubIcon size={12} color={sub.color} />
+              <SubIcon size={11} color={sub.color} />
               <span>{sub.name.split(" ")[0]}</span>
             </button>
           );
@@ -1224,33 +1598,34 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
       </div>
 
       {/* ─── MAIN HUB CONTENT ─── */}
-      <ScrollableContainer style={{ flex: 1, padding: "12px 12px 65px 12px" }}>
-        {/* ── VIEW 1: HUB / MASTERY OVERVIEW ── */}
+      <ScrollableContainer scrollRef={scrollRef} style={{ flex: 1, padding: "10px 10px 60px 10px" }}>
+        {/* ── VIEW 1: HUB / MASTERY OVERVIEW & STEM OSCILLOSCOPE ── */}
         {currentTab === "hub" && (
           <div>
             {/* Active Quest Card */}
             <div
               style={{
-                background: "linear-gradient(145deg, rgba(16, 185, 129, 0.12) 0%, rgba(6, 182, 212, 0.08) 100%)",
+                background: `linear-gradient(145deg, ${current.color}15 0%, rgba(10, 18, 34, 0.95) 100%)`,
                 border: `1px solid ${current.color}55`,
-                borderRadius: "18px",
-                padding: "14px",
+                borderRadius: "16px",
+                padding: "12px",
                 boxShadow: `0 10px 25px ${current.color}15`,
-                marginBottom: "12px",
+                marginBottom: "10px",
                 position: "relative",
+                overflow: "hidden",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                <span style={{ fontSize: "9.5px", fontWeight: 800, color: current.color, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  Active STEM Mastery
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                <span style={{ fontSize: "9px", fontWeight: 800, color: current.color, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  {current.code} · Adaptive Engine
                 </span>
                 <span
                   style={{
                     background: `${current.color}22`,
                     border: `1px solid ${current.color}44`,
-                    borderRadius: "10px",
-                    padding: "2px 7px",
-                    fontSize: "9px",
+                    borderRadius: "8px",
+                    padding: "2px 6px",
+                    fontSize: "8.5px",
                     fontWeight: 800,
                     color: current.color,
                   }}
@@ -1259,15 +1634,56 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                 </span>
               </div>
 
-              <div style={{ fontSize: "16px", fontWeight: 900, color: "#ffffff", marginBottom: "2px" }}>
+              <div style={{ fontSize: "15px", fontWeight: 900, color: "#ffffff", marginBottom: "2px" }}>
                 {current.name}
               </div>
-              <div style={{ fontSize: "11px", color: "#cbd5e1", marginBottom: "12px" }}>
-                Topic: {current.topic}
+              <div style={{ fontSize: "10px", color: "#cbd5e1", marginBottom: "8px" }}>
+                {current.topic}
+              </div>
+
+              {/* Real-time Oscillating STEM Wavefunction Canvas / Graph */}
+              <div
+                style={{
+                  background: "rgba(0, 0, 0, 0.45)",
+                  border: `1px solid ${current.color}33`,
+                  borderRadius: "10px",
+                  padding: "8px 10px",
+                  marginBottom: "10px",
+                  position: "relative",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                  <span style={{ fontSize: "8px", color: current.accent, fontWeight: 700, fontFamily: "monospace" }}>
+                    {current.formula}
+                  </span>
+                  <span style={{ fontSize: "7.5px", color: "#94a3b8" }}>
+                    {current.spec}
+                  </span>
+                </div>
+
+                <svg width="100%" height="45" viewBox="0 0 260 45">
+                  <path
+                    d={`M 0 22 Q 65 ${22 + Math.sin(wavePhase) * 16} 130 22 T 260 22`}
+                    fill="none"
+                    stroke={current.color}
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d={`M 0 22 Q 65 ${22 + Math.sin(wavePhase + Math.PI / 2) * 10} 130 22 T 260 22`}
+                    fill="none"
+                    stroke={current.accent}
+                    strokeWidth="1.2"
+                    strokeDasharray="3,3"
+                    opacity="0.6"
+                  />
+                  {/* Energy Node Dots */}
+                  <circle cx="65" cy={22 + Math.sin(wavePhase) * 16} r="3" fill="#ffffff" />
+                  <circle cx="195" cy={22 - Math.sin(wavePhase) * 16} r="3" fill="#ffffff" />
+                </svg>
               </div>
 
               {/* Progress bar */}
-              <div style={{ width: "100%", height: "6px", backgroundColor: "rgba(255, 255, 255, 0.1)", borderRadius: "3px", overflow: "hidden", marginBottom: "12px" }}>
+              <div style={{ width: "100%", height: "5px", backgroundColor: "rgba(255, 255, 255, 0.1)", borderRadius: "3px", overflow: "hidden", marginBottom: "10px" }}>
                 <div
                   style={{
                     width: current.mastery,
@@ -1284,12 +1700,12 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   width: "100%",
                   background: `linear-gradient(135deg, ${current.color} 0%, #059669 100%)`,
                   border: "none",
-                  borderRadius: "12px",
-                  padding: "10px",
+                  borderRadius: "10px",
+                  padding: "9px",
                   color: "#ffffff",
-                  fontSize: "11.5px",
+                  fontSize: "11px",
                   fontWeight: 800,
-                  letterSpacing: "0.04em",
+                  letterSpacing: "0.03em",
                   cursor: "pointer",
                   boxShadow: `0 6px 18px ${current.color}40`,
                   display: "flex",
@@ -1298,39 +1714,38 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   gap: "6px",
                 }}
               >
-                <Zap size={14} /> Start Adaptive Drill (+40 XP)
+                <Zap size={13} /> Start Adaptive Drill (+40 XP)
               </button>
             </div>
 
-            {/* Curricula Standards Card */}
+            {/* Examination Standards & Accreditation Gauge */}
             <div
               style={{
                 background: "rgba(15, 23, 42, 0.85)",
                 border: "1px solid rgba(255, 255, 255, 0.08)",
-                borderRadius: "16px",
-                padding: "12px",
-                marginBottom: "12px",
+                borderRadius: "14px",
+                padding: "10px",
               }}
             >
-              <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff", marginBottom: "10px" }}>
-                Target Examination Standards
+              <div style={{ fontSize: "10.5px", fontWeight: 800, color: "#ffffff", marginBottom: "8px" }}>
+                Accredited Curriculum Alignment
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255, 255, 255, 0.03)", padding: "8px 10px", borderRadius: "10px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255, 255, 255, 0.03)", padding: "6px 8px", borderRadius: "8px" }}>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#ffffff" }}>Cambridge CIE A-Levels</div>
-                    <div style={{ fontSize: "9px", color: "#94a3b8" }}>Paper 4 & 5 Exam Drills</div>
+                    <div style={{ fontSize: "10px", fontWeight: 700, color: "#ffffff" }}>{current.curriculum}</div>
+                    <div style={{ fontSize: "8px", color: "#94a3b8" }}>Verified Assessment Matrix</div>
                   </div>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#10b981" }}>94%</span>
+                  <span style={{ fontSize: "10px", fontWeight: 800, color: current.color }}>{current.mastery}</span>
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255, 255, 255, 0.03)", padding: "8px 10px", borderRadius: "10px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255, 255, 255, 0.03)", padding: "6px 8px", borderRadius: "8px" }}>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#ffffff" }}>International Baccalaureate (IB)</div>
-                    <div style={{ fontSize: "9px", color: "#94a3b8" }}>Higher Level (HL) Core</div>
+                    <div style={{ fontSize: "10px", fontWeight: 700, color: "#ffffff" }}>Neural Retention Decay Model</div>
+                    <div style={{ fontSize: "8px", color: "#94a3b8" }}>SuperMemo SM-18 Spaced Repetition</div>
                   </div>
-                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#38bdf8" }}>89%</span>
+                  <span style={{ fontSize: "10px", fontWeight: 800, color: "#38bdf8" }}>99.2%</span>
                 </div>
               </div>
             </div>
@@ -1340,11 +1755,11 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
         {/* ── VIEW 2: ADAPTIVE STEM QUIZ DRILL ── */}
         {currentTab === "quiz" && (
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <span style={{ fontSize: "10px", fontWeight: 800, color: current.color }}>
-                {current.name.toUpperCase()} · DRILL #{quizIndex + 1}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span style={{ fontSize: "9.5px", fontWeight: 800, color: current.color }}>
+                {current.name.toUpperCase()} · QUESTION #{quizIndex + 1}
               </span>
-              <span style={{ fontSize: "9.5px", color: "#94a3b8" }}>+40 XP</span>
+              <span style={{ fontSize: "9px", color: "#94a3b8" }}>+40 XP Reward</span>
             </div>
 
             {/* Question Card */}
@@ -1352,22 +1767,22 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               style={{
                 background: "linear-gradient(145deg, rgba(15, 23, 42, 0.95) 0%, rgba(9, 14, 26, 0.98) 100%)",
                 border: "1px solid rgba(56, 189, 248, 0.25)",
-                borderRadius: "16px",
-                padding: "14px",
-                marginBottom: "12px",
+                borderRadius: "14px",
+                padding: "12px",
+                marginBottom: "10px",
                 boxShadow: "0 8px 24px rgba(0, 0, 0, 0.4)",
               }}
             >
-              <div style={{ fontSize: "12px", fontWeight: 800, color: "#ffffff", lineHeight: 1.5 }}>
+              <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff", lineHeight: 1.45 }}>
                 {current.question}
               </div>
             </div>
 
             {/* 4 Interactive Option Cards */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
               {current.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
-                let optBorder = "1px solid rgba(255, 255, 255, 0.1)";
+                let optBorder = "1px solid rgba(255, 255, 255, 0.08)";
                 let optBg = "rgba(15, 23, 42, 0.7)";
 
                 if (isSelected) {
@@ -1392,32 +1807,32 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                     style={{
                       background: optBg,
                       border: optBorder,
-                      borderRadius: "12px",
-                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      padding: "8px 10px",
                       cursor: "pointer",
                       display: "flex",
                       alignItems: "center",
-                      gap: "10px",
+                      gap: "8px",
                       transition: "all 0.2s ease",
                     }}
                   >
                     <div
                       style={{
-                        width: "20px",
-                        height: "20px",
+                        width: "18px",
+                        height: "18px",
                         borderRadius: "50%",
                         border: isSelected ? `2px solid ${current.color}` : "1px solid rgba(255, 255, 255, 0.3)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        fontSize: "9.5px",
+                        fontSize: "9px",
                         fontWeight: 800,
                         color: isSelected ? current.color : "#94a3b8",
                       }}
                     >
                       {String.fromCharCode(65 + idx)}
                     </div>
-                    <div style={{ fontSize: "11px", color: "#ffffff", fontWeight: isSelected ? 700 : 500 }}>
+                    <div style={{ fontSize: "10.5px", color: "#ffffff", fontWeight: isSelected ? 700 : 500 }}>
                       {opt}
                     </div>
                   </div>
@@ -1425,21 +1840,21 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
               })}
             </div>
 
-            {/* Feedback & Explanation Card */}
+            {/* Feedback & Step-by-Step Explanation */}
             {quizStatus !== "idle" && (
               <div
                 style={{
                   background: quizStatus === "correct" ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)",
                   border: quizStatus === "correct" ? "1px solid #10b981" : "1px solid #ef4444",
-                  borderRadius: "12px",
-                  padding: "10px 12px",
-                  marginBottom: "12px",
+                  borderRadius: "10px",
+                  padding: "8px 10px",
+                  marginBottom: "10px",
                 }}
               >
-                <div style={{ fontSize: "11.5px", fontWeight: 800, color: quizStatus === "correct" ? "#34d399" : "#f87171", marginBottom: "3px" }}>
-                  {quizStatus === "correct" ? "✨ Correct! +40 XP" : "⚠️ Incorrect (-1 Heart)"}
+                <div style={{ fontSize: "10.5px", fontWeight: 800, color: quizStatus === "correct" ? "#34d399" : "#f87171", marginBottom: "2px" }}>
+                  {quizStatus === "correct" ? "✨ Correct! +40 XP Earned" : "⚠️ Review Core Theorem (-1 Heart)"}
                 </div>
-                <div style={{ fontSize: "9.5px", color: "#cbd5e1", lineHeight: 1.4 }}>
+                <div style={{ fontSize: "9px", color: "#cbd5e1", lineHeight: 1.4 }}>
                   {current.explanation}
                 </div>
               </div>
@@ -1454,10 +1869,10 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   width: "100%",
                   background: selectedOption !== null ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : "rgba(255, 255, 255, 0.08)",
                   border: "none",
-                  borderRadius: "12px",
-                  padding: "11px",
+                  borderRadius: "10px",
+                  padding: "9px",
                   color: "#ffffff",
-                  fontSize: "11.5px",
+                  fontSize: "11px",
                   fontWeight: 800,
                   cursor: selectedOption !== null ? "pointer" : "default",
                   opacity: selectedOption !== null ? 1 : 0.5,
@@ -1473,16 +1888,16 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
                   width: "100%",
                   background: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
                   border: "none",
-                  borderRadius: "12px",
-                  padding: "11px",
+                  borderRadius: "10px",
+                  padding: "9px",
                   color: "#ffffff",
-                  fontSize: "11.5px",
+                  fontSize: "11px",
                   fontWeight: 800,
                   cursor: "pointer",
                   boxShadow: "0 6px 18px rgba(2, 132, 199, 0.35)",
                 }}
               >
-                Next STEM Drill →
+                Next STEM Concept →
               </button>
             )}
           </div>
@@ -1496,15 +1911,15 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "52px",
-          background: "rgba(7, 13, 24, 0.96)",
+          height: "48px",
+          background: "rgba(6, 11, 20, 0.96)",
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
           borderTop: "1px solid rgba(16, 185, 129, 0.2)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-around",
-          padding: "0 8px",
+          padding: "0 6px",
           zIndex: 30,
         }}
       >
@@ -1518,13 +1933,13 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <Target size={15} />
-          <span>Hub</span>
+          <Target size={14} />
+          <span>Curriculum</span>
         </button>
 
         <button
@@ -1537,13 +1952,13 @@ export const ExaminateApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <Zap size={15} />
-          <span>Drill</span>
+          <Zap size={14} />
+          <span>Adaptive Drill</span>
         </button>
       </div>
     </div>
@@ -1555,55 +1970,69 @@ export const NeuralApp = ExaminateApp;
 
 
 // ─── REBOOKD APP (SERVICE REMINDERS & REPEAT CLIENT RETENTION) ───────────────
-export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
+export const RebookdApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [currentTab, setCurrentTab] = useState<"dashboard" | "clients">("dashboard");
   const [selectedCategory, setSelectedCategory] = useState<"all" | "due" | "overdue">("all");
   const [sentNoticeId, setSentNoticeId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const userInteractedRef = useRef<number>(0);
 
-  const [clients, setClients] = useState([
+  const registerTouch = () => {
+    userInteractedRef.current = Date.now();
+  };
+
+  const [clients] = useState([
     {
       id: "c1",
       name: "David Miller",
-      property: "14 Oakfield Road, London",
-      service: "Boiler Annual Service & Flue Check",
+      property: "14 Oakfield Road, Kensington",
+      equipment: "Worcester Bosch Greenstar 8000 (30kW)",
+      service: "Boiler Annual Service & Flue Efficiency",
       price: "£160",
       daysLeft: 3,
-      status: "DUE SOON",
+      status: "DUE IN 3D",
       statusColor: "#fbbf24",
       phone: "+44 7822 194821",
+      cert: "CP12 #GSR-91823",
     },
     {
       id: "c2",
       name: "Sarah Jenkins",
-      property: "88 Highbury Crescent, London",
-      service: "Gas Safety Certificate (CP12)",
-      price: "£120",
+      property: "88 Highbury Crescent, Islington",
+      equipment: "Daikin Altherma 3 Monobloc (8kW)",
+      service: "Air-to-Water Heat Pump Efficiency Check",
+      price: "£240",
       daysLeft: 8,
       status: "ON TRACK",
       statusColor: "#10b981",
       phone: "+44 7911 340912",
+      cert: "MCS-002194",
     },
     {
       id: "c3",
       name: "Michael Chang",
-      property: "22 Kensington Park Road",
-      service: "Heat Pump Efficiency Audit",
-      price: "£240",
+      property: "22 Kensington Park Road, Notting Hill",
+      equipment: "Vaillant ecoTEC exclusive with vSMART",
+      service: "Annual Gas Safety & Flue Gas Analysis",
+      price: "£180",
       daysLeft: -2,
       status: "OVERDUE",
       statusColor: "#ef4444",
       phone: "+44 7700 900243",
+      cert: "CP12 #GSR-88410",
     },
     {
       id: "c4",
       name: "Emma Watson",
-      property: "5 Chelsea Manor Street",
-      service: "Central Heating Powerflush",
+      property: "5 Chelsea Manor Street, Chelsea",
+      equipment: "Ideal Logic Max C30 Combi System",
+      service: "MagnaCleanse Powerflush & Scale Shield",
       price: "£450",
       daysLeft: 14,
       status: "ON TRACK",
       statusColor: "#10b981",
       phone: "+44 7933 812049",
+      cert: "WRAS-9921",
     },
   ]);
 
@@ -1611,35 +2040,82 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
     setSentNoticeId(id);
     setTimeout(() => {
       setSentNoticeId(null);
-    }, 2400);
+    }, 2000);
   };
 
   const filteredClients = clients.filter((c) => {
-    if (selectedCategory === "due") return c.status === "DUE SOON";
+    if (selectedCategory === "due") return c.status.includes("DUE");
     if (selectedCategory === "overdue") return c.status === "OVERDUE";
     return true;
   });
 
+  // Autonomous Mobile Autopilot: Rapid, snappy exploration (1400ms interval)
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      if (Date.now() - userInteractedRef.current < 5000) return;
+      const scrollEl = scrollRef.current;
+      step = (step + 1) % 8;
+
+      switch (step) {
+        case 0:
+          setSelectedCategory("all");
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+        case 1:
+          if (scrollEl) scrollEl.scrollTo({ top: 120, behavior: "smooth" });
+          break;
+        case 2:
+          handleSendWhatsApp("c3");
+          break;
+        case 3:
+          setSelectedCategory("overdue");
+          if (scrollEl) scrollEl.scrollTo({ top: 40, behavior: "smooth" });
+          break;
+        case 4:
+          setSelectedCategory("due");
+          if (scrollEl) scrollEl.scrollTo({ top: 40, behavior: "smooth" });
+          break;
+        case 5:
+          handleSendWhatsApp("c1");
+          break;
+        case 6:
+          setSelectedCategory("all");
+          if (scrollEl) scrollEl.scrollTo({ top: 200, behavior: "smooth" });
+          break;
+        case 7:
+          if (scrollEl) scrollEl.scrollTo({ top: 0, behavior: "smooth" });
+          break;
+      }
+    }, 1400);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
+
   return (
     <div
+      onTouchStart={registerTouch}
+      onClick={registerTouch}
       style={{
         position: "relative",
         width: "100%",
         height: "100%",
-        backgroundColor: "#08090e",
+        backgroundColor: "#07080e",
         color: "#ffffff",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
         userSelect: "none",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter Custom', 'SF Pro Display', sans-serif",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif",
       }}
     >
       {/* ─── TOP APP HEADER ─── */}
       <div
         style={{
-          background: "linear-gradient(180deg, rgba(14, 16, 24, 0.98) 0%, rgba(8, 9, 14, 0.95) 100%)",
-          padding: "10px 14px 8px 14px",
+          background: "linear-gradient(180deg, rgba(16, 18, 28, 0.98) 0%, rgba(7, 8, 14, 0.95) 100%)",
+          padding: "10px 12px 8px 12px",
           borderBottom: "1px solid rgba(251, 191, 36, 0.2)",
           display: "flex",
           alignItems: "center",
@@ -1651,11 +2127,11 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
           onClick={onBack}
           style={{
             background: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.15)",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
             borderRadius: "10px",
-            padding: "5px 10px",
+            padding: "4px 9px",
             color: "#ffffff",
-            fontSize: "11px",
+            fontSize: "10.5px",
             fontWeight: 700,
             cursor: "pointer",
             display: "flex",
@@ -1676,7 +2152,7 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
               boxShadow: "0 0 8px #fbbf24",
             }}
           />
-          <span style={{ fontSize: "11px", fontWeight: 800, letterSpacing: "0.08em", color: "#fbbf24" }}>
+          <span style={{ fontSize: "11px", fontWeight: 900, letterSpacing: "0.08em", color: "#fbbf24" }}>
             REBOOKD CRM
           </span>
         </div>
@@ -1685,60 +2161,83 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
           style={{
             background: "rgba(251, 191, 36, 0.15)",
             border: "1px solid rgba(251, 191, 36, 0.35)",
-            borderRadius: "12px",
-            padding: "4px 8px",
-            fontSize: "10px",
+            borderRadius: "10px",
+            padding: "3px 7px",
+            fontSize: "9.5px",
             fontWeight: 800,
             color: "#fbbf24",
           }}
         >
-          98.6% Retention
+          98.6% Retained
         </div>
       </div>
 
       {/* ─── MAIN CRM DASHBOARD ─── */}
-      <ScrollableContainer style={{ flex: 1, padding: "12px 12px 65px 12px" }}>
-        {/* Revenue Analytics Banner */}
+      <ScrollableContainer scrollRef={scrollRef} style={{ flex: 1, padding: "10px 10px 60px 10px" }}>
+        {/* MRR & Cashflow Spline Area Chart Banner */}
         <div
           style={{
-            background: "linear-gradient(145deg, rgba(28, 22, 12, 0.9) 0%, rgba(14, 16, 24, 0.98) 100%)",
-            border: "1px solid rgba(251, 191, 36, 0.3)",
-            borderRadius: "18px",
-            padding: "14px",
-            marginBottom: "12px",
-            boxShadow: "0 10px 25px rgba(251, 191, 36, 0.1)",
+            background: "linear-gradient(145deg, rgba(28, 22, 10, 0.92) 0%, rgba(12, 14, 22, 0.98) 100%)",
+            border: "1px solid rgba(251, 191, 36, 0.35)",
+            borderRadius: "16px",
+            padding: "12px",
+            marginBottom: "10px",
+            boxShadow: "0 10px 25px rgba(251, 191, 36, 0.12)",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-            <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#fbbf24", letterSpacing: "0.08em" }}>
-              MONTHLY RECURRING REVENUE
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+            <span style={{ fontSize: "9px", fontWeight: 800, color: "#fbbf24", letterSpacing: "0.08em" }}>
+              MONTHLY RECURRING REVENUE (MRR)
             </span>
-            <span style={{ fontSize: "10px", fontWeight: 800, color: "#22c55e" }}>
+            <span style={{ fontSize: "9.5px", fontWeight: 800, color: "#22c55e" }}>
               +34% YoY ↑
             </span>
           </div>
 
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.03em" }}>
-            £14,280<span style={{ fontSize: "13px", fontWeight: 600, color: "#94a3b8" }}> / mo</span>
+          <div style={{ fontSize: "22px", fontWeight: 900, color: "#ffffff", letterSpacing: "-0.03em" }}>
+            £14,280<span style={{ fontSize: "11.5px", fontWeight: 600, color: "#94a3b8" }}> / mo</span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "12px" }}>
-            <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "10px", padding: "8px" }}>
-              <div style={{ fontSize: "8.5px", color: "#94a3b8", fontWeight: 600 }}>ACTIVE CONTRACTS</div>
-              <div style={{ fontSize: "13px", fontWeight: 800, color: "#ffffff" }}>148 Properties</div>
+          {/* Glowing Revenue Area Spline Chart SVG */}
+          <div style={{ margin: "6px 0", position: "relative" }}>
+            <svg width="100%" height="38" viewBox="0 0 260 38">
+              <defs>
+                <linearGradient id="rebookdGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 0 32 Q 40 28 80 18 T 160 14 T 260 4 L 260 38 L 0 38 Z"
+                fill="url(#rebookdGrad)"
+              />
+              <path
+                d="M 0 32 Q 40 28 80 18 T 160 14 T 260 4"
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth="2.5"
+              />
+              <circle cx="260" cy="4" r="3.5" fill="#fbbf24" />
+            </svg>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+            <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "6px" }}>
+              <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>ACTIVE CONTRACTS</div>
+              <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff" }}>148 Properties</div>
             </div>
-            <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "10px", padding: "8px" }}>
-              <div style={{ fontSize: "8.5px", color: "#94a3b8", fontWeight: 600 }}>DUE THIS WEEK</div>
-              <div style={{ fontSize: "13px", fontWeight: 800, color: "#fbbf24" }}>12 Rebookings</div>
+            <div style={{ background: "rgba(255, 255, 255, 0.04)", borderRadius: "8px", padding: "6px" }}>
+              <div style={{ fontSize: "7.5px", color: "#94a3b8", fontWeight: 700 }}>LOCKED PIPELINE</div>
+              <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#fbbf24" }}>£3,450 / 7d</div>
             </div>
           </div>
         </div>
 
         {/* Pipeline Filter Tabs */}
-        <div style={{ display: "flex", gap: "6px", marginBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
           {(["all", "due", "overdue"] as const).map((cat) => {
             const isSelected = selectedCategory === cat;
-            const label = cat === "all" ? "All (148)" : cat === "due" ? "Due in 7d (12)" : "Overdue (3)";
+            const label = cat === "all" ? "All (148)" : cat === "due" ? "Due 7d (12)" : "Overdue (3)";
             return (
               <button
                 key={cat}
@@ -1747,10 +2246,10 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   flex: 1,
                   background: isSelected ? "#fbbf24" : "rgba(255, 255, 255, 0.05)",
                   border: isSelected ? "none" : "1px solid rgba(255, 255, 255, 0.08)",
-                  borderRadius: "10px",
-                  padding: "6px",
+                  borderRadius: "8px",
+                  padding: "5px",
                   color: isSelected ? "#000000" : "#ffffff",
-                  fontSize: "10px",
+                  fontSize: "9.5px",
                   fontWeight: 800,
                   cursor: "pointer",
                   transition: "all 0.2s ease",
@@ -1763,32 +2262,32 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
         </div>
 
         {/* Client Pipeline Cards */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {filteredClients.map((client) => {
             const isSent = sentNoticeId === client.id;
             return (
               <div
                 key={client.id}
                 style={{
-                  background: "rgba(16, 18, 28, 0.85)",
+                  background: "rgba(14, 16, 26, 0.88)",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
-                  borderRadius: "14px",
-                  padding: "12px",
+                  borderRadius: "12px",
+                  padding: "10px",
                   position: "relative",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "4px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "3px" }}>
                   <div>
-                    <div style={{ fontSize: "12.5px", fontWeight: 800, color: "#ffffff" }}>{client.name}</div>
-                    <div style={{ fontSize: "9px", color: "#94a3b8" }}>{client.property}</div>
+                    <div style={{ fontSize: "11.5px", fontWeight: 800, color: "#ffffff" }}>{client.name}</div>
+                    <div style={{ fontSize: "8.5px", color: "#94a3b8" }}>{client.property}</div>
                   </div>
                   <span
                     style={{
                       background: `${client.statusColor}22`,
                       border: `1px solid ${client.statusColor}55`,
-                      borderRadius: "8px",
-                      padding: "2px 6px",
-                      fontSize: "8.5px",
+                      borderRadius: "6px",
+                      padding: "2px 5px",
+                      fontSize: "8px",
                       fontWeight: 800,
                       color: client.statusColor,
                     }}
@@ -1797,9 +2296,13 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "8px 0 10px 0" }}>
-                  <span style={{ fontSize: "10px", color: "#e2e8f0" }}>{client.service}</span>
-                  <span style={{ fontSize: "11.5px", fontWeight: 800, color: "#fbbf24" }}>{client.price}</span>
+                <div style={{ fontSize: "8px", color: "#64748b", margin: "3px 0" }}>
+                  ⚙️ {client.equipment} · <span style={{ color: "#38bdf8" }}>{client.cert}</span>
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "6px 0 8px 0" }}>
+                  <span style={{ fontSize: "9.5px", color: "#cbd5e1" }}>{client.service}</span>
+                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#fbbf24" }}>{client.price}</span>
                 </div>
 
                 {/* 1-Tap Automated WhatsApp Dispatcher */}
@@ -1811,27 +2314,27 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
                       ? "linear-gradient(135deg, #15803d 0%, #22c55e 100%)"
                       : "linear-gradient(135deg, #25d366 0%, #128c7e 100%)",
                     border: "none",
-                    borderRadius: "10px",
-                    padding: "7px 10px",
+                    borderRadius: "8px",
+                    padding: "6px 8px",
                     color: "#ffffff",
-                    fontSize: "10.5px",
+                    fontSize: "10px",
                     fontWeight: 800,
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: "6px",
+                    gap: "5px",
                     boxShadow: "0 4px 12px rgba(37, 211, 102, 0.3)",
                     transition: "all 0.2s ease",
                   }}
                 >
                   {isSent ? (
                     <>
-                      <Check size={13} /> Notice Sent via WhatsApp!
+                      <Check size={12} /> Notice Delivered & Confirmed!
                     </>
                   ) : (
                     <>
-                      <MessageCircle size={13} /> Dispatch WhatsApp Reminder →
+                      <MessageCircle size={12} /> Dispatch WhatsApp Reminder →
                     </>
                   )}
                 </button>
@@ -1848,15 +2351,15 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
           bottom: 0,
           left: 0,
           right: 0,
-          height: "52px",
-          background: "rgba(8, 9, 14, 0.96)",
+          height: "48px",
+          background: "rgba(7, 8, 14, 0.96)",
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
           borderTop: "1px solid rgba(251, 191, 36, 0.2)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-around",
-          padding: "0 8px",
+          padding: "0 6px",
           zIndex: 30,
         }}
       >
@@ -1870,13 +2373,13 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <TrendingUp size={15} />
-          <span>Revenue</span>
+          <TrendingUp size={14} />
+          <span>MRR Engine</span>
         </button>
 
         <button
@@ -1889,13 +2392,13 @@ export const RebookdApp: React.FC<AppProps> = ({ onBack }) => {
             flexDirection: "column",
             alignItems: "center",
             gap: "2px",
-            fontSize: "9px",
+            fontSize: "8.5px",
             fontWeight: 800,
             cursor: "pointer",
           }}
         >
-          <Users size={15} />
-          <span>Clients</span>
+          <Users size={14} />
+          <span>Properties</span>
         </button>
       </div>
     </div>
@@ -1924,7 +2427,7 @@ const renderWeatherIcon = (iconName: string, size = 18) => {
   }
 };
 
-export const WeatherApp: React.FC<AppProps> = ({ onBack }) => {
+export const WeatherApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const cities = [
     { name: "San Francisco", temp: 72, condition: "Sunny", high: 76, low: 58, humidity: 48, wind: "8 mph NW", uv: "6 (High)", bg: "linear-gradient(180deg, #0284c7 0%, #0369a1 50%, #0f172a 100%)" },
     { name: "New York", temp: 68, condition: "Partly Cloudy", high: 72, low: 55, humidity: 55, wind: "12 mph E", uv: "4 (Moderate)", bg: "linear-gradient(180deg, #38bdf8 0%, #1e40af 50%, #0f172a 100%)" },
@@ -1935,6 +2438,20 @@ export const WeatherApp: React.FC<AppProps> = ({ onBack }) => {
 
   const [selectedCityIdx, setSelectedCityIdx] = useState<number>(0);
   const [unit, setUnit] = useState<"F" | "C">("F");
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      step = (step + 1) % 5;
+      setSelectedCityIdx(step);
+      if (step === 2) setUnit("C");
+      if (step === 0) setUnit("F");
+    }, 1400);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
 
   const current = cities[selectedCityIdx];
 
@@ -2984,7 +3501,7 @@ const renderBrowserIcon = (iconName: string) => {
   }
 };
 
-export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
+export const BrowserApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [urlInput, setUrlInput] = useState<string>("https://www.google.com/search?igu=1");
   const [activeUrl, setActiveUrl] = useState<string>("https://www.google.com/search?igu=1");
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -2995,36 +3512,24 @@ export const BrowserApp: React.FC<AppProps> = ({ onBack }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMouseInIframe, setIsMouseInIframe] = useState(false);
 
-  useEffect(() => {
-    const handleMouseLeave = (e: MouseEvent) => {
-      if (!e.relatedTarget && containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        if (
-          e.clientX >= rect.left &&
-          e.clientX <= rect.right &&
-          e.clientY >= rect.top &&
-          e.clientY <= rect.bottom
-        ) {
-          setIsMouseInIframe(true);
-        }
-      }
-    };
-    const handleMouseEnter = () => setIsMouseInIframe(false);
-
-    document.addEventListener("mouseleave", handleMouseLeave);
-    document.addEventListener("mouseenter", handleMouseEnter);
-    return () => {
-      document.removeEventListener("mouseleave", handleMouseLeave);
-      document.removeEventListener("mouseenter", handleMouseEnter);
-    };
-  }, []);
-
   const bookmarks = [
     { name: "Google", url: "https://www.google.com/search?igu=1", icon: "search" },
     { name: "Wikipedia", url: "https://en.m.wikipedia.org", icon: "globe" },
     { name: "DuckDuckGo", url: "https://html.duckduckgo.com/html/", icon: "search" },
     { name: "W3Schools", url: "https://www.w3schools.com", icon: "code" },
   ];
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      step = (step + 1) % bookmarks.length;
+      navigateTo(bookmarks[step].url);
+    }, 1600);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
 
   const navigateTo = (newUrl: string) => {
     let target = newUrl.trim();
@@ -3321,7 +3826,7 @@ const renderMusicIcon = (iconName: string) => {
   }
 };
 
-export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
+export const MusicApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [trackIdx, setTrackIdx] = useState<number>(0);
   const [volume, setVolume] = useState<number>(80);
@@ -3387,6 +3892,40 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
       icon: "zap",
     },
   ];
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      step = (step + 1) % 6;
+      switch (step) {
+        case 0:
+          setIsLiked(true);
+          setCurrentTime(14);
+          break;
+        case 1:
+          setCurrentTime(28);
+          break;
+        case 2:
+          setTrackIdx((prev) => (prev + 1) % playlist.length);
+          setCurrentTime(6);
+          break;
+        case 3:
+          setCurrentTime(20);
+          break;
+        case 4:
+          setTrackIdx((prev) => (prev + 1) % playlist.length);
+          setCurrentTime(0);
+          break;
+        case 5:
+          setIsLiked(false);
+          break;
+      }
+    }, 1400);
+
+    return () => clearInterval(interval);
+  }, [isActive, playlist.length]);
 
   const currentTrack = playlist[trackIdx];
 
@@ -3939,7 +4478,7 @@ export const MusicApp: React.FC<AppProps> = ({ onBack }) => {
 };
 
 // ─── PHONE DIALER APP ────────────────────────────────────────────────────────
-export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
+export const PhoneDialerApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [dialedNumber, setDialedNumber] = useState<string>("+1 (800) 555-2783");
   const [isCalling, setIsCalling] = useState<boolean>(false);
   const [callTimer, setCallTimer] = useState<number>(0);
@@ -3953,6 +4492,25 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
     }
     return () => clearInterval(timer);
   }, [isCalling]);
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      step = (step + 1) % 4;
+      if (step === 0) {
+        setIsCalling(false);
+        setDialedNumber("+1 (800) 555-2783");
+      } else if (step === 1) {
+        setIsCalling(true);
+      } else if (step === 3) {
+        setIsCalling(false);
+      }
+    }, 1400);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
 
   const playTone = (freq1: number, freq2: number) => {
     try {
@@ -4048,110 +4606,122 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
             borderRadius: "24px",
           }}
         >
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: "18px", fontWeight: "800", marginBottom: "4px" }}>ARV3X Technologies HQ</div>
-            <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.8)" }}>{dialedNumber}</div>
-            <div style={{ fontSize: "14px", color: "#4ade80", marginTop: "12px", fontWeight: "600" }}>
-              Connected • {formatTimer(callTimer)}
+          <div style={{ textAlign: "center", marginTop: "20px" }}>
+            <div style={{ fontSize: "18px", fontWeight: "bold" }}>Calling ARV3X Core...</div>
+            <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)", marginTop: "4px" }}>
+              {dialedNumber}
+            </div>
+            <div style={{ fontSize: "14px", color: "#4ade80", fontWeight: "600", marginTop: "12px" }}>
+              {formatTimer(callTimer)}
             </div>
           </div>
 
           <div
             onClick={() => setIsCalling(false)}
             style={{
-              width: "64px",
-              height: "64px",
+              width: "60px",
+              height: "60px",
               borderRadius: "50%",
               background: "#ef4444",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "24px",
               cursor: "pointer",
-              boxShadow: "0 8px 20px rgba(239, 68, 68, 0.4)",
+              boxShadow: "0 4px 14px rgba(239, 68, 68, 0.4)",
             }}
           >
-            <Phone size={18} color="#ffffff" />
+            <Phone size={24} color="#ffffff" style={{ transform: "rotate(135deg)" }} />
           </div>
         </div>
       ) : (
         <>
-          {/* Contact Card Info */}
-          <div
-            style={{
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "18px",
-              padding: "10px 14px",
-              marginBottom: "12px",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-            }}
-          >
-            <div style={{ width: "36px", height: "36px", borderRadius: "50%", background: "#4ade80", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "800", color: "#000", fontSize: "14px" }}>
-              AX
+          {/* Number Display */}
+          <div style={{ textAlign: "center", margin: "14px 0 10px 0", minHeight: "36px" }}>
+            <div style={{ fontSize: "20px", fontWeight: "bold", letterSpacing: "1px" }}>
+              {dialedNumber || " "}
             </div>
-            <div>
-              <div style={{ fontSize: "12px", fontWeight: "700" }}>ARV3X HQ Direct Line</div>
-              <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.6)" }}>contact@arv3x.ai • San Francisco</div>
-            </div>
-          </div>
-
-          {/* Dial Display Bar */}
-          <div style={{ textAlign: "center", margin: "8px 0 16px 0", minHeight: "32px" }}>
-            <span style={{ fontSize: "20px", fontWeight: "700", letterSpacing: "1px" }}>{dialedNumber}</span>
           </div>
 
           {/* Keypad Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", marginBottom: "16px" }}>
+          <div
+            style={{
+              flex: 1,
+              display: "grid",
+              gridTemplateColumns: "repeat(3, 1fr)",
+              gap: "8px",
+              alignContent: "center",
+              padding: "0 10px",
+            }}
+          >
             {keys.map((k) => (
               <div
                 key={k.num}
                 onClick={() => handleKeyPress(k.num)}
                 style={{
-                  height: "50px",
+                  aspectRatio: "1",
                   borderRadius: "50%",
-                  background: "rgba(255,255,255,0.12)",
+                  background: "rgba(255, 255, 255, 0.08)",
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
-                  transition: "transform 0.1s ease",
+                  userSelect: "none",
+                  transition: "background 0.1s",
                 }}
-                onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.92)")}
-                onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
               >
-                <span style={{ fontSize: "18px", fontWeight: "700" }}>{k.num}</span>
-                {k.sub && <span style={{ fontSize: "8px", color: "rgba(255,255,255,0.5)", fontWeight: "600" }}>{k.sub}</span>}
+                <span style={{ fontSize: "18px", fontWeight: "bold", lineHeight: "1" }}>
+                  {k.num}
+                </span>
+                {k.sub && (
+                  <span style={{ fontSize: "8px", color: "rgba(255,255,255,0.4)", marginTop: "2px" }}>
+                    {k.sub}
+                  </span>
+                )}
               </div>
             ))}
           </div>
 
-          {/* Call & Backspace Controls */}
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "20px" }}>
+          {/* Call / Action Controls */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: "24px",
+              marginTop: "8px",
+              position: "relative",
+            }}
+          >
             <div
-              onClick={() => setIsCalling(true)}
+              onClick={() => {
+                if (dialedNumber) setIsCalling(true);
+              }}
               style={{
-                width: "56px",
-                height: "56px",
+                width: "52px",
+                height: "52px",
                 borderRadius: "50%",
                 background: "#22c55e",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: "22px",
                 cursor: "pointer",
-                boxShadow: "0 6px 20px rgba(34, 197, 94, 0.4)",
+                boxShadow: "0 4px 14px rgba(34, 197, 94, 0.4)",
               }}
             >
-              <Phone size={18} color="#ffffff" />
+              <Phone size={22} color="#ffffff" />
             </div>
-            {dialedNumber.length > 0 && (
+
+            {dialedNumber && (
               <span
                 onClick={() => setDialedNumber((prev) => prev.slice(0, -1))}
-                style={{ fontSize: "16px", cursor: "pointer", opacity: 0.7 }}
+                style={{
+                  position: "absolute",
+                  right: "20px",
+                  cursor: "pointer",
+                  padding: "8px",
+                  opacity: 0.8,
+                }}
               >
                 <Delete size={18} color="#ffffff" />
               </span>
@@ -4164,7 +4734,7 @@ export const PhoneDialerApp: React.FC<AppProps> = ({ onBack }) => {
 };
 
 // ─── MESSAGES APP ───────────────────────────────────────────────────────────
-export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
+export const MessagesApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [inputText, setInputText] = useState<string>("");
   const [messages, setMessages] = useState<
     Array<{ sender: "bot" | "user"; text: string }>
@@ -4221,6 +4791,24 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
       setIsTyping(false);
     }, 900);
   };
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    const demoPrompts = [
+      "How do we integrate the WebGPU shaders into our app?",
+      "Can ARV3X build our custom client retention system?",
+      "Need a quote for interactive 3D web platform",
+    ];
+    let step = 0;
+
+    const interval = setInterval(() => {
+      step = (step + 1) % demoPrompts.length;
+      sendMsg(demoPrompts[step]);
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
 
   return (
     <div
@@ -4326,19 +4914,33 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
       </div>
 
       {/* Input Bar */}
-      <div style={{ padding: "10px 14px 16px 14px", background: "rgba(15, 23, 42, 0.95)", display: "flex", gap: "8px" }}>
+      <div
+        style={{
+          padding: "10px 14px 14px 14px",
+          background: "rgba(15, 23, 42, 0.95)",
+          borderTop: "1px solid rgba(255,255,255,0.1)",
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+        }}
+      >
         <input
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && sendMsg(inputText)}
-          placeholder="iMessage..."
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              sendMsg(inputText);
+            }
+          }}
+          placeholder="Message or project brief..."
           style={{
             flex: 1,
-            background: "rgba(255,255,255,0.1)",
-            border: "1px solid rgba(255,255,255,0.15)",
-            borderRadius: "18px",
-            padding: "8px 12px",
+            background: "rgba(255, 255, 255, 0.08)",
+            border: "1px solid rgba(255, 255, 255, 0.15)",
+            borderRadius: "20px",
+            padding: "8px 14px",
             color: "#ffffff",
             fontSize: "11px",
             outline: "none",
@@ -4347,11 +4949,14 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
         <button
           onClick={() => sendMsg(inputText)}
           style={{
-            background: "#38bdf8",
+            background: "#0284c7",
             border: "none",
             borderRadius: "50%",
             width: "32px",
             height: "32px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             color: "#ffffff",
             fontWeight: "bold",
             cursor: "pointer",
@@ -4365,7 +4970,7 @@ export const MessagesApp: React.FC<AppProps> = ({ onBack }) => {
 };
 
 // ─── NOTES APP ──────────────────────────────────────────────────────────────
-export const NotesApp: React.FC<AppProps> = ({ onBack }) => {
+export const NotesApp: React.FC<AppProps> = ({ onBack, isActive }) => {
   const [notes, setNotes] = useState<Array<{ id: number; title: string; content: string }>>([
     {
       id: 1,
@@ -4374,8 +4979,6 @@ export const NotesApp: React.FC<AppProps> = ({ onBack }) => {
     },
   ]);
   const [activeNoteId, setActiveNoteId] = useState<number | null>(1);
-  const [newTitle, setNewTitle] = useState<string>("");
-  const [newContent, setNewContent] = useState<string>("");
 
   const activeNote = notes.find((n) => n.id === activeNoteId);
 
@@ -4395,6 +4998,22 @@ export const NotesApp: React.FC<AppProps> = ({ onBack }) => {
       prev.map((n) => (n.id === activeNoteId ? { ...n, content: val, title: val.split("\n")[0] || "Untitled Note" } : n))
     );
   };
+
+  useEffect(() => {
+    if (!isActive || !isMobilePhone()) return;
+
+    let step = 0;
+    const interval = setInterval(() => {
+      step = (step + 1) % 3;
+      if (step === 1 && notes.length < 2) {
+        addNote();
+      } else if (step === 2) {
+        setActiveNoteId(1);
+      }
+    }, 1500);
+
+    return () => clearInterval(interval);
+  }, [isActive, notes.length]);
 
   return (
     <div
@@ -4499,6 +5118,3 @@ export const NotesApp: React.FC<AppProps> = ({ onBack }) => {
     </div>
   );
 };
-
-
-

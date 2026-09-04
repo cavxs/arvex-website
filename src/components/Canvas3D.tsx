@@ -1576,7 +1576,7 @@ const PhoneHTML = () => {
         ? SITE_CONFIG.apps.mobileAppRanges
         : SITE_CONFIG.apps.appRanges;
 
-      let nextApp = "home";
+      let nextApp = isMobile ? ranges[0].id : "home";
       for (const app of ranges) {
         if (p >= app.start && p < app.end) {
           nextApp = app.id;
@@ -1591,7 +1591,21 @@ const PhoneHTML = () => {
       }
     };
     const handleDarkProgress = (e: Event) => {
-      darkProgressRef.current = (e as CustomEvent).detail;
+      const dp = (e as CustomEvent).detail;
+      darkProgressRef.current = dp;
+
+      const isMobile =
+        typeof window !== "undefined" &&
+        (window.innerWidth < 900 || isMobilePhone());
+      if (
+        isMobile &&
+        dp > 0.35 &&
+        currentAppRef.current === "home" &&
+        appsProgressRef.current < 0.05
+      ) {
+        scrollAppRef.current = "aether";
+        openApp("aether");
+      }
     };
 
     window.addEventListener("apps-progress", handleAppsProgress);
@@ -1754,20 +1768,19 @@ const PhoneHTML = () => {
           typeof window !== "undefined" &&
           (window.innerWidth < 900 || isMobilePhone());
 
-        // Translation: Center phone horizontally and shift vertically on mobile, leave PC unchanged
+        // Translation: Phone rises vertically from below screen during entrance, matching vertical dark curtain
+        // Vertical entrance from the bottom to match vertical scroll flow
         const targetX = isMobilePhoneView
-          ? lerp(lerp(-70, 0, smoothedEntry), 0, smoothedZoom) +
-            mouseParallaxX +
-            pushX
-          : lerp(lerp(-70, -20, smoothedEntry), 0, smoothedZoom) +
-            mouseParallaxX +
-            pushX;
+          ? lerp(0, 0, smoothedZoom) + mouseParallaxX + pushX
+          : lerp(-20, 0, smoothedZoom) + mouseParallaxX + pushX;
 
         const targetY = isMobilePhoneView
-          ? lerp(lerp(-2, -7, smoothedEntry), 0, smoothedZoom) +
+          ? lerp(lerp(120, -7, smoothedEntry), 0, smoothedZoom) +
             mouseParallaxY +
             pushY
-          : lerp(idleY, 0, smoothedZoom) + mouseParallaxY + pushY;
+          : lerp(lerp(120, idleY, smoothedEntry), 0, smoothedZoom) +
+            mouseParallaxY +
+            pushY;
 
         // Scale (Zoom in smoothly to 14.0 to fill 100% of screen without GPU texture memory stalls)
         const mobilePhoneScaleMultiplier = isMobilePhoneView ? 0.68 : 1.0;
@@ -3628,7 +3641,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <WayvoraApp onBack={() => handleIconClick("home")} />
+                <WayvoraApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "aether" || activeApp === "wayvora"}
+                />
               </div>
 
               {/* ─── EXAMÍNATE DETAIL ─── */}
@@ -3661,7 +3677,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <ExaminateApp onBack={() => handleIconClick("home")} />
+                <ExaminateApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "neural" || activeApp === "examinate"}
+                />
               </div>
 
               {/* ─── REBOOKD DETAIL ─── */}
@@ -3692,7 +3711,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <RebookdApp onBack={() => handleIconClick("home")} />
+                <RebookdApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "vortex" || activeApp === "rebookd"}
+                />
               </div>
 
               {/* ─── WEATHER DETAIL ─── */}
@@ -3713,7 +3735,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <WeatherApp onBack={() => handleIconClick("home")} />
+                <WeatherApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "weather"}
+                />
               </div>
 
               {/* ─── CAMERA DETAIL ─── */}
@@ -3783,7 +3808,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <BrowserApp onBack={() => handleIconClick("home")} />
+                <BrowserApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "browser"}
+                />
               </div>
 
               {/* ─── MUSIC DETAIL ─── */}
@@ -3803,7 +3831,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <MusicApp onBack={() => handleIconClick("home")} />
+                <MusicApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "music"}
+                />
               </div>
 
               {/* ─── PHONE DETAIL ─── */}
@@ -3823,7 +3854,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <PhoneDialerApp onBack={() => handleIconClick("home")} />
+                <PhoneDialerApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "phone"}
+                />
               </div>
 
               {/* ─── MESSAGES DETAIL ─── */}
@@ -3844,7 +3878,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <MessagesApp onBack={() => handleIconClick("home")} />
+                <MessagesApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "messages"}
+                />
               </div>
 
               {/* ─── NOTES DETAIL ─── */}
@@ -3864,7 +3901,10 @@ const PhoneHTML = () => {
                   overflow: "hidden",
                 }}
               >
-                <NotesApp onBack={() => handleIconClick("home")} />
+                <NotesApp
+                  onBack={() => handleIconClick("home")}
+                  isActive={activeApp === "notes"}
+                />
               </div>
             </div>
 
@@ -4106,14 +4146,15 @@ const WavingPaper = ({
       0.08,
     );
 
-    const targetRotY = -velocity.current * 0.001 + tiltY;
+    const targetRotY = tiltY;
     meshRef.current.rotation.y = THREE.MathUtils.lerp(
       meshRef.current.rotation.y,
       targetRotY,
       0.08,
     );
 
-    const targetRotX = tiltX;
+    // Apply scroll velocity to X rotation (pitch) for vertical scrolling
+    const targetRotX = velocity.current * 0.001 + tiltX;
     meshRef.current.rotation.x = THREE.MathUtils.lerp(
       meshRef.current.rotation.x,
       targetRotX,
@@ -4130,30 +4171,27 @@ const WavingPaper = ({
     );
     const worksAlpha = Math.min(1.0, worksProgress / 0.05);
 
-    // Fade out cards when they are off-screen horizontally (with a smooth 100px buffer)
-    const leftEdge = rect.left;
-    const rightEdge = rect.right;
-    let horizontalVisibility = 1.0;
+    // Fade out cards when they are off-screen vertically (with a smooth 100px buffer)
+    const topEdge = rect.top;
+    const bottomEdge = rect.bottom;
+    let verticalVisibility = 1.0;
     const fadeBuffer = 100; // px
 
-    if (rightEdge < 0) {
-      horizontalVisibility = Math.max(0.0, 1.0 + rightEdge / fadeBuffer);
-    } else if (leftEdge > windowWidth) {
-      horizontalVisibility = Math.max(
-        0.0,
-        1.0 - (leftEdge - windowWidth) / fadeBuffer,
-      );
-    }
+    // Fading logic removed per user request to not fade out at the end
+    verticalVisibility = 1.0;
+
+    // Read DOM opacity set by GSAP for the card element
+    const domOpacity = cardEl ? parseFloat(window.getComputedStyle(cardEl as HTMLElement).opacity || "1") : 1.0;
 
     const darkProgress = darkProgressRef.current;
-    const fadeOutFactor = Math.max(0.0, 1.0 - darkProgress * 3.0); // Fades out completely by darkProgress = 0.33
-    const currentOpacity = worksAlpha * horizontalVisibility * fadeOutFactor;
+    // Removed fadeOutFactor so cards do not fade out at the end, they just slide off screen
+    const currentOpacity = worksAlpha * verticalVisibility * domOpacity;
     mat.uniforms.uOpacity.value = currentOpacity;
 
     // Smart Video Playback Controller: Play video ONLY when card is actively visible on screen
     if (videoRef.current) {
       const isCardVisible =
-        currentOpacity > 0.05 && rightEdge > -50 && leftEdge < windowWidth + 50;
+        currentOpacity > 0.05 && bottomEdge > -50 && topEdge < windowHeight + 50;
 
       if (isCardVisible) {
         if (!isPlayingRef.current) {
@@ -4192,13 +4230,13 @@ const WavingPaper = ({
             // Smoothly clamped velocity for elastic warping
             float clampedVel = clamp(uVelocity * 0.002, -0.15, 0.15);
             
-            // 1. Natural cylindrical bend along the X-axis (direction of travel)
-            // Left and right edges curve backwards in Z, centered around uv.x = 0.5
-            float cylinderBend = sin(uv_coord.x * 3.14159);
+            // 1. Natural cylindrical bend along the Y-axis (direction of travel)
+            // Top and bottom edges curve backwards in Z, centered around uv.y = 0.5
+            float cylinderBend = sin(uv_coord.y * 3.14159);
             displaced.z -= cylinderBend * abs(clampedVel) * 0.55;
             
-            // 2. Drag-lag in X-axis (disabled to prevent italic tilting)
-            // displaced.x -= cylinderBend * clampedVel * 0.15;
+            // 2. Drag-lag in Y-axis (disabled to prevent italic tilting)
+            // displaced.y -= cylinderBend * clampedVel * 0.15;
             
             // 3. Subtle flapping/fluttering wave animation
             float wave = sin(uv_coord.x * 4.0 - uTime * 3.0) * cos(uv_coord.y * 3.0 - uTime * 2.0);

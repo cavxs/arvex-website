@@ -6,6 +6,9 @@ import Canvas3D from "@/components/Canvas3D";
 import { Hero, Works, Apps, Footer } from "@/components/Sections";
 import { Algorithms } from "@/components/Algorithms";
 import TeamSection from "@/components/TeamPage";
+import ScrollTimelineBar from "@/components/ScrollTimelineBar";
+import ScrollDownMouse from "@/components/ScrollDownMouse";
+import HeaderBrandLogo from "@/components/HeaderBrandLogo";
 import ContactArcMenu from "@/components/ContactArcMenu";
 import { MatrixBinaryCanvas } from "@/components/MatrixBinaryCanvas";
 import gsap from "gsap";
@@ -93,7 +96,7 @@ const ContactButton = ({
   const isDarkCurrent = mounted ? isDark : false;
   const inFooterCurrent = mounted ? inFooter : false;
   const isMobile = mounted ? isMobileClient : false;
-  const isIconMode = isMobile && inApps;
+  const isIconMode = isMobile;
 
   const buttonBg = isDarkCurrent ? "#ffffff" : "#000000";
   const buttonTextColor = isDarkCurrent ? "#000000" : "#ffffff";
@@ -394,7 +397,7 @@ export default function Home() {
             height: "100vh",
             backgroundColor: "#050508",
             zIndex: -2,
-            transform: "translateX(100vw)",
+            transform: "translateY(100vh)",
             pointerEvents: "none",
           }}
         />
@@ -405,6 +408,7 @@ export default function Home() {
         {/* Matrix Floating Binary Canvas Overlay */}
         <MatrixBinaryCanvas />
 
+        <HeaderBrandLogo />
         <ContactButton
           isOpen={isContactOpen}
           onToggle={() => setIsContactOpen((prev) => !prev)}
@@ -413,6 +417,8 @@ export default function Home() {
           isOpen={isContactOpen}
           onClose={() => setIsContactOpen(false)}
         />
+        <ScrollTimelineBar />
+        <ScrollDownMouse />
 
         {/* Page Sections */}
         <div id="page-content" style={{ position: "relative" }}>

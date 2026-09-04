@@ -21,7 +21,7 @@ export function isMobilePhone(breakpoint: number = MOBILE_PHONE_BREAKPOINT): boo
  * Automatically updates when orientation changes or window resizes.
  */
 export function useIsMobilePhone(breakpoint: number = MOBILE_PHONE_BREAKPOINT): boolean {
-  const [isMobile, setIsMobile] = useState<boolean>(() => isMobilePhone(breakpoint));
+  const [isMobile, setIsMobile] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

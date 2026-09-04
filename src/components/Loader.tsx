@@ -41,10 +41,8 @@ export default function Loader({
   const logoGrayRef = useRef<HTMLHeadingElement>(null);
   const logoWhiteRef = useRef<HTMLHeadingElement>(null);
   const percentRef = useRef<HTMLDivElement>(null);
-  const startWrapperRef = useRef<HTMLDivElement>(null);
 
   const [progress, setProgress] = useState(0);
-  const [showMobileStart, setShowMobileStart] = useState(false);
   const progressValRef = useRef(0);
   const targetProgressRef = useRef(15);
   const readyRef = useRef(ready);
@@ -88,7 +86,7 @@ export default function Loader({
         setProgress(Math.floor(progressValRef.current));
       }
 
-      // ONLY start splash sequence when progress reaches 100% AND canvas is ready
+      // Start splash sequence when progress reaches 100% AND canvas is ready
       if (
         progressValRef.current >= 99.5 &&
         readyRef.current &&
@@ -96,15 +94,8 @@ export default function Loader({
       ) {
         progressValRef.current = 100;
         setProgress(100);
-
-        // On Mobile: Reveal the START button and prompt for gyro on tap
-        if (isMobilePhone()) {
-          setShowMobileStart(true);
-        } else {
-          // On Desktop: Auto-enter smoothly
-          splashStartedRef.current = true;
-          triggerSplashSequence();
-        }
+        splashStartedRef.current = true;
+        triggerSplashSequence();
       } else {
         animId = requestAnimationFrame(updateProgress);
       }
@@ -130,30 +121,6 @@ export default function Loader({
     return LOADER_ANIMATION_CONFIG.desktop;
   };
 
-  const handleMobileStart = () => {
-    if (splashStartedRef.current) return;
-    splashStartedRef.current = true;
-
-    // Trigger iOS DeviceOrientation permission on direct button tap
-    if (
-      typeof DeviceOrientationEvent !== "undefined" &&
-      typeof (DeviceOrientationEvent as any).requestPermission === "function"
-    ) {
-      try {
-        (DeviceOrientationEvent as any)
-          .requestPermission()
-          .then((response: string) => {
-            if (response === "granted") {
-              window.dispatchEvent(new CustomEvent("gyro-permission-granted"));
-            }
-          })
-          .catch(() => {});
-      } catch {}
-    }
-
-    triggerSplashSequence();
-  };
-
   const triggerSplashSequence = () => {
     const tl = gsap.timeline();
     const config = getResponsiveConfig();
@@ -166,17 +133,6 @@ export default function Loader({
         duration: 0.25,
         ease: "power2.out",
       });
-    }
-    if (startWrapperRef.current) {
-      tl.to(
-        startWrapperRef.current,
-        {
-          opacity: 0,
-          duration: 0.25,
-          ease: "power2.out",
-        },
-        "<",
-      );
     }
 
     // 2. Expand & shift logo upwards using responsive config
@@ -234,7 +190,7 @@ export default function Loader({
         zIndex: 9999,
         clipPath: "inset(0% 0% 0% 0%)",
         overflow: "hidden",
-        pointerEvents: showMobileStart ? "auto" : "none",
+        pointerEvents: "none",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -248,7 +204,7 @@ export default function Loader({
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          pointerEvents: showMobileStart ? "auto" : "none",
+          pointerEvents: "none",
           userSelect: "none",
         }}
       >
@@ -341,76 +297,12 @@ export default function Loader({
             fontVariantNumeric: "tabular-nums",
             textAlign: "center",
             whiteSpace: "nowrap",
-            opacity: showMobileStart ? 0 : 1,
-            transition: "opacity 0.3s ease",
+            opacity: 1,
           }}
         >
           {progress}%
         </div>
       </div>
-
-      {/* Mobile Start Button fixed cleanly at bottom of viewport */}
-      {showMobileStart && (
-        <div
-          ref={startWrapperRef}
-          style={{
-            position: "fixed",
-            bottom: "calc(5.5vh + env(safe-area-inset-bottom, 0px))",
-            left: "50%",
-            transform: "translateX(-50%)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            pointerEvents: "auto",
-            width: "max-content",
-            zIndex: 10,
-          }}
-        >
-          <button
-            onClick={handleMobileStart}
-            style={{
-              background: "rgba(255, 255, 255, 0.08)",
-              border: "1px solid rgba(255, 255, 255, 0.35)",
-              borderRadius: "30px",
-              padding: "14px 38px",
-              color: "#ffffff",
-              fontSize: "0.85rem",
-              fontWeight: 900,
-              letterSpacing: "0.25em",
-              fontFamily: "'Inter Custom', sans-serif",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              boxShadow:
-                "0 0 35px rgba(255, 255, 255, 0.15), inset 0 0 15px rgba(255, 255, 255, 0.06)",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              whiteSpace: "nowrap",
-              outline: "none",
-              WebkitTapHighlightColor: "transparent",
-              pointerEvents: "auto",
-            }}
-          >
-            <span>START</span>
-            <span style={{ fontSize: "1.1em" }}>→</span>
-          </button>
-          <span
-            style={{
-              fontSize: "0.68rem",
-              letterSpacing: "0.06em",
-              color: "rgba(255, 255, 255, 0.45)",
-              marginTop: "0.85rem",
-              textAlign: "center",
-              display: "block",
-              maxWidth: "240px",
-              lineHeight: 1.4,
-              fontFamily: "'Inter Custom', sans-serif",
-            }}
-          >
-            Tap to start with interactive 3D motion
-          </span>
-        </div>
-      )}
     </div>
   );
 }

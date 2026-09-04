@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import gsap from "gsap";
 import ScrollTrigger from "gsap/dist/ScrollTrigger";
 import { getParallaxState } from "@/utils/parallaxInput";
@@ -20,7 +21,7 @@ interface TeamMember {
 
 const TEAM_MEMBERS: TeamMember[] = [
   {
-    name: "Ibrahim",
+    name: "Nuaimi",
     role: "Lead Programmer & Engineer",
     tagline: "Systems Architecture & Core Development",
     description:
@@ -54,11 +55,17 @@ const TEAM_MEMBERS: TeamMember[] = [
 ];
 
 export default function TeamSection() {
+  const [mounted, setMounted] = useState(false);
   const [activeIdx, setActiveIdx] = useState<number>(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const activeIdxRef = useRef<number>(0);
   const sectionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const roleRef = useRef<HTMLSpanElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const taglineRef = useRef<HTMLSpanElement>(null);
@@ -66,22 +73,51 @@ export default function TeamSection() {
   const skillsRef = useRef<HTMLDivElement>(null);
   const stInstanceRef = useRef<ScrollTrigger | null>(null);
 
+  const showPanel = useCallback(() => {
+    if (detailsRef.current) {
+      gsap.killTweensOf(detailsRef.current);
+      detailsRef.current.style.visibility = "visible";
+      detailsRef.current.style.pointerEvents = "auto";
+      gsap.to(detailsRef.current, {
+        opacity: 1,
+        duration: 0.4,
+        ease: "power2.out",
+      });
+    }
+  }, []);
+
+  const hidePanel = useCallback(() => {
+    if (detailsRef.current) {
+      gsap.killTweensOf(detailsRef.current);
+      gsap.to(detailsRef.current, {
+        opacity: 0,
+        duration: 0.3,
+        ease: "power2.in",
+        onComplete: () => {
+          if (detailsRef.current) {
+            detailsRef.current.style.visibility = "hidden";
+            detailsRef.current.style.pointerEvents = "none";
+          }
+        },
+      });
+    }
+  }, []);
+
   const updateActiveMember = useCallback((index: number) => {
     if (activeIdxRef.current === index) return;
     activeIdxRef.current = index;
     setActiveIdx(index);
 
-    if (detailsRef.current) {
+    if (contentRef.current) {
       gsap.fromTo(
-        detailsRef.current,
-        { opacity: 0.3, y: 12 },
-        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" },
+        contentRef.current,
+        { opacity: 0.3, y: 10 },
+        { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" },
       );
     }
   }, []);
 
   const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
-  const contentYRef = useRef(0);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -120,15 +156,6 @@ export default function TeamSection() {
 
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
-      const cY = contentYRef.current;
-
-      // Base right panel container positioning
-      if (detailsRef.current) {
-        const isMobile = window.innerWidth < 900;
-        detailsRef.current.style.transform = isMobile
-          ? `translate(50%, ${cY}px)`
-          : `translateY(calc(-50% + ${cY}px))`;
-      }
 
       // 1. Text above it (Role tag): subtle background floating layer
       if (roleRef.current) {
@@ -202,13 +229,14 @@ export default function TeamSection() {
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
+          showPanel();
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
                 active: true,
                 shape: member.shapeKey,
                 opacity: 0.95,
-                scatterProgress: 1.0,
+                scatterProgress: 0.0,
                 yOffset: 0,
               },
             }),
@@ -231,7 +259,7 @@ export default function TeamSection() {
           document.documentElement.classList.add("dark-theme");
 
           const member = TEAM_MEMBERS[activeIdxRef.current];
-          if (detailsRef.current) detailsRef.current.style.opacity = "1";
+          showPanel();
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
@@ -245,6 +273,7 @@ export default function TeamSection() {
           );
         },
         onLeave: () => {
+          hidePanel();
           // Keep active: true for seamless handoff to footer
           window.dispatchEvent(
             new CustomEvent("team-particles", {
@@ -259,6 +288,7 @@ export default function TeamSection() {
           );
         },
         onLeaveBack: () => {
+          hidePanel();
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
             canvasContainer.style.zIndex = "-1";
@@ -268,9 +298,9 @@ export default function TeamSection() {
             new CustomEvent("team-particles", {
               detail: {
                 active: false,
-                shape: "team2",
+                shape: "team1",
                 opacity: 0,
-                scatterProgress: 1.0,
+                scatterProgress: 0.0,
                 yOffset: 0,
               },
             }),
@@ -282,32 +312,8 @@ export default function TeamSection() {
           const idx = Math.min(totalMembers - 1, Math.floor(p * totalMembers));
           updateActiveMember(idx);
 
-          let scatterProgress = 0.0;
-          let opacity = 0.95;
-          let contentOpacity = 1.0;
-          let contentY = 0;
-
-          const ENTER_PORTION = 0.12;
-          const EXIT_PORTION = 0.12;
-
-          if (p < ENTER_PORTION) {
-            const enterProgress = p / ENTER_PORTION;
-            // Smooth, subtle organic dispersion and fade out on scroll up
-            scatterProgress = (1.0 - enterProgress) * 0.35;
-            opacity = 0.95 * Math.pow(enterProgress, 0.7);
-            contentOpacity = enterProgress;
-            contentY = (1.0 - enterProgress) * 25;
-          } else {
-            scatterProgress = 0.0;
-            opacity = 0.95;
-            contentOpacity = 1.0;
-            contentY = 0;
-          }
-
-          contentYRef.current = contentY;
-
-          if (detailsRef.current) {
-            detailsRef.current.style.opacity = `${contentOpacity}`;
+          if (detailsRef.current && (detailsRef.current.style.visibility === "hidden" || detailsRef.current.style.opacity === "0")) {
+            showPanel();
           }
 
           const member = TEAM_MEMBERS[idx];
@@ -316,8 +322,8 @@ export default function TeamSection() {
               detail: {
                 active: true,
                 shape: member.shapeKey,
-                opacity,
-                scatterProgress,
+                opacity: 0.95,
+                scatterProgress: 0.0,
                 yOffset: 0,
               },
             }),
@@ -331,38 +337,35 @@ export default function TeamSection() {
     return () => {
       ctx.revert();
     };
-  }, [updateActiveMember]);
-
-  const handleSelectMember = (index: number) => {
-    updateActiveMember(index);
-
-    const st = stInstanceRef.current;
-    if (st) {
-      const step = (st.end - st.start) / TEAM_MEMBERS.length;
-      const targetScroll = st.start + step * index + step * 0.5;
-
-      if (typeof window !== "undefined" && (window as any).lenis) {
-        (window as any).lenis.scrollTo(targetScroll, { duration: 1.0 });
-      } else {
-        window.scrollTo({ top: targetScroll, behavior: "smooth" });
-      }
-    }
-  };
+  }, [updateActiveMember, showPanel, hidePanel]);
 
   const activeMember = TEAM_MEMBERS[activeIdx];
 
   return (
     <>
       <style>{`
+        .founders-right-panel {
+          position: fixed !important;
+          right: 8vw !important;
+          top: 50% !important;
+          transform: translateY(-50%) !important;
+          width: calc(100% - 16vw) !important;
+          max-width: 480px !important;
+          z-index: 55 !important;
+        }
+
         @media (max-width: 900px) {
           .founders-right-panel {
             right: 50% !important;
             left: auto !important;
             top: auto !important;
-            bottom: 2rem !important;
+            bottom: calc(2rem + env(safe-area-inset-bottom, 0px)) !important;
             transform: translate(50%, 0) !important;
             max-width: 94vw !important;
             width: 94vw !important;
+          }
+
+          .founders-content-inner {
             align-items: center !important;
             text-align: center !important;
             gap: 0.3rem !important;
@@ -425,13 +428,10 @@ export default function TeamSection() {
           .founders-skill-pill:nth-child(n+4) {
             display: none !important;
           }
-
-          #team {
-            padding: 2.2rem 1.25rem !important;
-          }
         }
       `}</style>
 
+      {/* Team Pinning Section for ScrollTrigger */}
       <section
         id="team"
         ref={sectionRef}
@@ -443,173 +443,182 @@ export default function TeamSection() {
           backgroundColor: "transparent",
           fontFamily: "var(--font-sans, system-ui, sans-serif)",
           color: "#ffffff",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "3.5rem 2.5rem",
-          boxSizing: "border-box",
+          pointerEvents: "none",
           zIndex: 20,
         }}
-      >
-        {/* Ultra-Clean Right Panel (Initially opacity: 0 until pinned scroll enters) */}
-        <div
-          ref={detailsRef}
-          className="founders-right-panel"
-          style={{
-            position: "absolute",
-            right: "8vw",
-            top: "50%",
-            transform: "translateY(-50%)",
-            width: "calc(100% - 16vw)",
-            maxWidth: "480px",
-            textAlign: "left",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: "0.3rem",
-            zIndex: 10,
-            userSelect: "none",
-            pointerEvents: "auto",
-            transformStyle: "preserve-3d",
-            perspective: "1000px",
-            opacity: 0,
-          }}
-        >
-          {/* Role Tag (Text above heading) */}
-          <span
-            ref={roleRef}
-            className="founders-role"
-            style={{
-              fontSize: "0.8rem",
-              fontWeight: 500,
-              color: "rgba(255, 255, 255, 0.55)",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              marginBottom: "0.2rem",
-              willChange: "transform",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            {activeMember.role}
-          </span>
+      />
 
-          {/* Najm / Ibrahim Heading */}
-          <h2
-            ref={nameRef}
-            className="founders-name"
-            style={{
-              fontSize: "clamp(1.6rem, 6vw, 4.5rem)",
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-              margin: "0 0 0.4rem 0",
-              color: "#ffffff",
-              lineHeight: 1.05,
-              willChange: "transform",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            {activeMember.name}
-          </h2>
-
-          {/* Tagline */}
-          <span
-            ref={taglineRef}
-            className="founders-tagline"
-            style={{
-              fontSize: "0.95rem",
-              fontWeight: 400,
-              color: "rgba(255, 255, 255, 0.7)",
-              marginBottom: "1rem",
-              willChange: "transform",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            {activeMember.tagline}
-          </span>
-
-          {/* Bio Description */}
-          <p
-            ref={descRef}
-            className="founders-desc"
-            style={{
-              fontSize: "1.05rem",
-              color: "rgba(255, 255, 255, 0.55)",
-              lineHeight: "1.7",
-              margin: "0 0 1.5rem 0",
-              fontWeight: 400,
-              willChange: "transform",
-              transformStyle: "preserve-3d",
-            }}
-          >
-            {activeMember.description}
-          </p>
-
-          {/* Skill Bubbles (Pills below it) */}
+      {/* Fixed Presentation Layer rendered via Portal (never scrolls as raw DOM) */}
+      {mounted &&
+        createPortal(
           <div
-            ref={skillsRef}
-            className="founders-skills"
+            ref={detailsRef}
+            className="founders-right-panel"
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              flexWrap: "wrap",
-              willChange: "transform",
-              transformStyle: "preserve-3d",
+              position: "fixed",
+              right: "8vw",
+              top: "50%",
+              transform: "translateY(-50%)",
+              width: "calc(100% - 16vw)",
+              maxWidth: "480px",
+              zIndex: 55,
+              userSelect: "none",
+              pointerEvents: "none",
+              opacity: 0,
+              visibility: "hidden",
             }}
           >
-            {activeMember.skills.map((skill, index) => (
+            <div
+              ref={contentRef}
+              className="founders-content-inner"
+              style={{
+                width: "100%",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: "0.3rem",
+                textAlign: "left",
+                transformStyle: "preserve-3d",
+                perspective: "1000px",
+              }}
+            >
+              {/* Role Tag (Text above heading) */}
               <span
-                key={index}
-                className="founders-skill-pill"
+                ref={roleRef}
+                className="founders-role"
                 style={{
-                  background: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid rgba(255, 255, 255, 0.14)",
-                  borderRadius: "24px",
-                  color: "rgba(255, 255, 255, 0.85)",
-                  padding: "0.45rem 1rem",
                   fontSize: "0.8rem",
                   fontWeight: 500,
-                  letterSpacing: "0.02em",
-                  backdropFilter: "blur(10px)",
-                  transition: "all 0.3s ease",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.45rem",
-                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor =
-                    "rgba(255, 255, 255, 0.4)";
-                  e.currentTarget.style.color = "#ffffff";
-                  e.currentTarget.style.background =
-                    "rgba(255, 255, 255, 0.12)";
-                  e.currentTarget.style.transform = "translateY(-2px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor =
-                    "rgba(255, 255, 255, 0.14)";
-                  e.currentTarget.style.color = "rgba(255, 255, 255, 0.85)";
-                  e.currentTarget.style.background =
-                    "rgba(255, 255, 255, 0.05)";
-                  e.currentTarget.style.transform = "translateY(0px)";
+                  color: "rgba(255, 255, 255, 0.55)",
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  marginBottom: "0.2rem",
+                  willChange: "transform",
+                  transformStyle: "preserve-3d",
                 }}
               >
-                <span
-                  style={{
-                    width: "5px",
-                    height: "5px",
-                    borderRadius: "50%",
-                    backgroundColor: "rgba(255, 255, 255, 0.6)",
-                    boxShadow: "0 0 6px rgba(255, 255, 255, 0.4)",
-                  }}
-                />
-                {skill}
+                {activeMember.role}
               </span>
-            ))}
-          </div>
-        </div>
-      </section>
+
+              {/* Najm / Ibrahim Heading */}
+              <h2
+                ref={nameRef}
+                className="founders-name"
+                style={{
+                  fontSize: "clamp(1.6rem, 6vw, 4.5rem)",
+                  fontWeight: 700,
+                  letterSpacing: "-0.02em",
+                  margin: "0 0 0.4rem 0",
+                  color: "#ffffff",
+                  lineHeight: 1.05,
+                  willChange: "transform",
+                  transformStyle: "preserve-3d",
+                }}
+              >
+                {activeMember.name}
+              </h2>
+
+              {/* Tagline */}
+              <span
+                ref={taglineRef}
+                className="founders-tagline"
+                style={{
+                  fontSize: "0.95rem",
+                  fontWeight: 400,
+                  color: "rgba(255, 255, 255, 0.7)",
+                  marginBottom: "1rem",
+                  willChange: "transform",
+                  transformStyle: "preserve-3d",
+                }}
+              >
+                {activeMember.tagline}
+              </span>
+
+              {/* Bio Description */}
+              <p
+                ref={descRef}
+                className="founders-desc"
+                style={{
+                  fontSize: "1.05rem",
+                  color: "rgba(255, 255, 255, 0.55)",
+                  lineHeight: "1.7",
+                  margin: "0 0 1.5rem 0",
+                  fontWeight: 400,
+                  willChange: "transform",
+                  transformStyle: "preserve-3d",
+                }}
+              >
+                {activeMember.description}
+              </p>
+
+              {/* Skill Bubbles (Pills below it) */}
+              <div
+                ref={skillsRef}
+                className="founders-skills"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                  willChange: "transform",
+                  transformStyle: "preserve-3d",
+                }}
+              >
+                {activeMember.skills.map((skill, index) => (
+                  <span
+                    key={index}
+                    className="founders-skill-pill"
+                    style={{
+                      background: "rgba(255, 255, 255, 0.05)",
+                      border: "1px solid rgba(255, 255, 255, 0.14)",
+                      borderRadius: "24px",
+                      color: "rgba(255, 255, 255, 0.85)",
+                      padding: "0.45rem 1rem",
+                      fontSize: "0.8rem",
+                      fontWeight: 500,
+                      letterSpacing: "0.02em",
+                      backdropFilter: "blur(10px)",
+                      transition: "all 0.3s ease",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.45rem",
+                      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor =
+                        "rgba(255, 255, 255, 0.4)";
+                      e.currentTarget.style.color = "#ffffff";
+                      e.currentTarget.style.background =
+                        "rgba(255, 255, 255, 0.12)";
+                      e.currentTarget.style.transform = "translateY(-2px)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor =
+                        "rgba(255, 255, 255, 0.14)";
+                      e.currentTarget.style.color =
+                        "rgba(255, 255, 255, 0.85)";
+                      e.currentTarget.style.background =
+                        "rgba(255, 255, 255, 0.05)";
+                      e.currentTarget.style.transform = "translateY(0px)";
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: "5px",
+                        height: "5px",
+                        borderRadius: "50%",
+                        backgroundColor: "rgba(255, 255, 255, 0.6)",
+                        boxShadow: "0 0 6px rgba(255, 255, 255, 0.4)",
+                      }}
+                    />
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

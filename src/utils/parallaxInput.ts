@@ -62,122 +62,22 @@ class ParallaxInputManager {
       navigator.maxTouchPoints > 0 ||
       isMobilePhone();
 
-    // 1. Desktop Mouse Movement (Strictly ignored on mobile phones)
-    const handleMouseMove = (e: MouseEvent) => {
-      // On mobile phones, parallax is strictly driven by the gyroscope, never taps/scrolls/mouse
-      if (isMobilePhone()) return;
+    // If running on a mobile phone, completely disable parallax & gyro prompts
+    if (isMobilePhone()) {
+      this.isGyroActive = false;
+      this.targetX = 0;
+      this.targetY = 0;
+      this.x = 0;
+      this.y = 0;
+      return;
+    }
 
-      // If we don't have active gyro, let desktop mouse control the parallax
-      if (!this.isGyroActive) {
-        this.targetX = (e.clientX / window.innerWidth) * 2 - 1;
-        this.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
-      }
+    // 1. Desktop Mouse Movement (For PC / Laptop)
+    const handleMouseMove = (e: MouseEvent) => {
+      this.targetX = (e.clientX / window.innerWidth) * 2 - 1;
+      this.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
     };
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
-
-    // 2. Mobile DeviceOrientation (Gyroscope)
-    const handleOrientation = (e: DeviceOrientationEvent) => {
-      if (e.gamma === null || e.beta === null) return;
-
-      this.isGyroActive = true;
-
-      // Gamma: Left-to-right roll (-90 to 90)
-      const gamma = e.gamma || 0;
-      // Beta: Front-to-back pitch (-180 to 180)
-      const beta = e.beta || 0;
-
-      // On initial gyro event, calibrate baseline so both DevTools (0 deg) and real handheld (45 deg) work instantly
-      if (!this.hasCalibrated) {
-        if (Math.abs(beta) < 15) {
-          this.baselineBeta = 0;
-        } else {
-          this.baselineBeta = beta;
-        }
-        this.baselineGamma = Math.abs(gamma) < 10 ? 0 : gamma;
-        this.hasCalibrated = true;
-      }
-
-      // Smooth slow auto-centering drift over time to accommodate posture shifts
-      this.baselineBeta += (beta - this.baselineBeta) * 0.001;
-      this.baselineGamma += (gamma - this.baselineGamma) * 0.001;
-
-      const deltaGamma = gamma - this.baselineGamma;
-      const deltaBeta = beta - this.baselineBeta;
-
-      // Handle screen orientation (portrait vs landscape)
-      const orientation =
-        (typeof window !== "undefined" && window.screen?.orientation?.type) ||
-        "portrait-primary";
-
-      let rawX = 0;
-      let rawY = 0;
-
-      if (orientation.includes("landscape-primary")) {
-        rawX = deltaBeta / this.tiltRangeBeta;
-        rawY = deltaGamma / this.tiltRangeGamma;
-      } else if (orientation.includes("landscape-secondary")) {
-        rawX = -deltaBeta / this.tiltRangeBeta;
-        rawY = -deltaGamma / this.tiltRangeGamma;
-      } else {
-        // Portrait
-        rawX = deltaGamma / this.tiltRangeGamma;
-        rawY = deltaBeta / this.tiltRangeBeta;
-      }
-
-      // Clamp smoothly between -1.0 and 1.0
-      this.targetX = Math.max(-1, Math.min(1, rawX));
-      this.targetY = Math.max(-1, Math.min(1, rawY));
-    };
-
-    // iOS 13+ permission helper (must be requested on direct user click/interaction)
-    const requestiOSPermission = () => {
-      if (this.permissionRequested) return;
-      this.permissionRequested = true;
-
-      if (
-        typeof DeviceOrientationEvent !== "undefined" &&
-        typeof (DeviceOrientationEvent as any).requestPermission === "function"
-      ) {
-        try {
-          (DeviceOrientationEvent as any)
-            .requestPermission()
-            .then((response: string) => {
-              if (response === "granted") {
-                window.addEventListener("deviceorientation", handleOrientation, {
-                  passive: true,
-                });
-              }
-            })
-            .catch(() => {
-              // Silently fall back if denied or unprompted
-              this.isGyroActive = false;
-            });
-        } catch {
-          this.isGyroActive = false;
-        }
-      }
-    };
-
-    // Standard Android / modern non-iOS listener
-    window.addEventListener("deviceorientation", handleOrientation, {
-      passive: true,
-    });
-
-    window.addEventListener("gyro-permission-granted", () => {
-      window.addEventListener("deviceorientation", handleOrientation, {
-        passive: true,
-      });
-    });
-
-    // Attach permission trigger on first direct user gesture (click/touchend)
-    window.addEventListener("touchend", requestiOSPermission, {
-      once: true,
-      passive: true,
-    });
-    window.addEventListener("click", requestiOSPermission, {
-      once: true,
-      passive: true,
-    });
 
     // 3. High-Performance Smoothing Loop (60/120fps exponential lerp)
     const updateLoop = () => {

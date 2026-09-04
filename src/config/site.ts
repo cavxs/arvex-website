@@ -61,10 +61,10 @@ export const SITE_CONFIG = {
   },
 
   works: {
-    scrollDurationPercent: 800, // Total pinned scroll distance for Works horizontal cards on desktop (8 * vh)
-    mobileScrollDurationPercent: 360, // Snappy pinned scroll distance for Works on mobile (3.6 * vh)
-    slideOutStart: 1.0,         // When the dark slider & transition to apps begins (ratio of timeline)
-    slideOutDuration: 0.35,     // Duration of dark theme slider transition
+    scrollDurationPercent: 550, // Pinned scroll distance for vertical stacked cards on desktop (5.5 * vh)
+    mobileScrollDurationPercent: 240, // Pinned scroll distance for vertical stacked cards on mobile (2.4 * vh)
+    slideOutStart: 0.82,         // When the dark slider & transition to apps begins (ratio of timeline)
+    slideOutDuration: 0.32,     // Duration of dark theme slider transition
     items: [
       {
         id: "aether",
@@ -98,7 +98,7 @@ export const SITE_CONFIG = {
 
   apps: {
     scrollDurationPercent: 1800, // Total pinned scroll distance for 3D Phone & Apps on Desktop (18 * vh)
-    mobileScrollDurationPercent: 480, // Total pinned scroll distance for 3D Phone & Apps on Mobile (4.8 * vh) for fast, smooth transitions
+    mobileScrollDurationPercent: 220, // Total pinned scroll distance for 3D Phone & Apps on Mobile (2.2 * vh) for snappy, effortless app switching
     
     // Entrance timing for the "Next Gen Apps" text container as dark panel slides in
     textEntranceStart: 0.65,     // Trigger point in darkProgress [0.0 -> 1.0] when text starts fading in
@@ -142,30 +142,30 @@ export const SITE_CONFIG = {
         id: "aether",
         name: "WAYVORA",
         desc: "AI travel companion & intelligent flight planner",
-        start: 0.08,
-        end: 0.32,
+        start: 0.00,
+        end: 0.26,
       },
       {
         id: "neural",
         name: "EXAMÍNATE",
         desc: "Gamified STEM mastery & interactive curricula",
-        start: 0.32,
-        end: 0.56,
+        start: 0.26,
+        end: 0.52,
       },
       {
         id: "vortex",
         name: "REBOOKD",
         desc: "Automated service reminders & repeat client retention",
-        start: 0.56,
-        end: 0.80,
+        start: 0.52,
+        end: 0.78,
       },
     ],
 
     // Phone Zoom Phase (zooms into the screen to transition into Matrix Algorithms)
     zoomStart: 0.82,             // Desktop scroll progress threshold when the phone starts zooming in
     zoomDuration: 0.18,          // Desktop duration of zoom in progress units (0.82 -> 1.0)
-    mobileZoomStart: 0.80,       // Mobile scroll progress threshold when phone zoom begins
-    mobileZoomDuration: 0.20,    // Mobile duration of zoom into Matrix Algorithms (0.80 -> 1.0)
+    mobileZoomStart: 0.78,       // Mobile scroll progress threshold when phone zoom begins
+    mobileZoomDuration: 0.22,    // Mobile duration of zoom into Matrix Algorithms (0.78 -> 1.0)
   },
 
   three: {
