@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useMemo, useEffect, useState, useImperativeHandle } from "react";
+import React, { useRef, useMemo, useEffect, useState, useImperativeHandle, useCallback } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { GPUComputationRenderer, Variable } from "three/examples/jsm/misc/GPUComputationRenderer.js";
@@ -290,6 +290,113 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
       window.removeEventListener("dark-progress", handleDarkProgress);
   }, []);
 
+  const isTeamModeActiveRef = useRef(false);
+  const isExitingNuaimiRef = useRef(false);
+
+  const scatterOffscreenForTeam1 = useCallback(() => {
+    if (!gpuCompute || !positionVar || !velocityVar) return;
+
+    isExitingNuaimiRef.current = false;
+
+    const dtPos = gpuCompute.createTexture();
+    const dtVel = gpuCompute.createTexture();
+    const posData = dtPos.image.data as Float32Array;
+    const velData = dtVel.image.data as Float32Array;
+
+    for (let i = 0; i < particleCount; i++) {
+      const idx = i * 4;
+      // Scatter widely in 360 degrees outside the visible viewport boundaries
+      const angle = (i / particleCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
+      // Radial distance far beyond screen edges (10.0 to 24.0 units)
+      const dist = 10.0 + Math.random() * 14.0;
+      const x = Math.cos(angle) * dist * 1.35;
+      const y = Math.sin(angle) * dist;
+      const z = (Math.random() - 0.5) * 4.0;
+
+      posData[idx + 0] = x;
+      posData[idx + 1] = y;
+      posData[idx + 2] = z;
+      posData[idx + 3] = 1.0;
+
+      // Small inward velocity impulse to kickstart the dynamic stream
+      const inwardSpeed = 1.0 + Math.random() * 2.5;
+      velData[idx + 0] = -Math.cos(angle) * inwardSpeed;
+      velData[idx + 1] = -Math.sin(angle) * inwardSpeed;
+      velData[idx + 2] = (Math.random() - 0.5) * 0.5;
+      velData[idx + 3] = 1.0;
+    }
+    dtPos.needsUpdate = true;
+    dtVel.needsUpdate = true;
+
+    // Overwrite both ping-pong buffers of position and velocity
+    gpuCompute.renderTexture(dtPos, positionVar.renderTargets[0]);
+    gpuCompute.renderTexture(dtPos, positionVar.renderTargets[1]);
+    gpuCompute.renderTexture(dtVel, velocityVar.renderTargets[0]);
+    gpuCompute.renderTexture(dtVel, velocityVar.renderTargets[1]);
+  }, [gpuCompute, positionVar, velocityVar, particleCount]);
+
+  const scatterOutToOffscreenForTeam1 = useCallback(() => {
+    if (!gpuCompute || !velocityVar) return;
+
+    isExitingNuaimiRef.current = true;
+
+    // Generate off-screen target positions in 360 degrees around the viewport
+    const dtTargetOffscreen = gpuCompute.createTexture();
+    const data = dtTargetOffscreen.image.data as Float32Array;
+
+    for (let i = 0; i < particleCount; i++) {
+      const idx = i * 4;
+      const angle = (i / particleCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
+      const dist = 12.0 + Math.random() * 16.0;
+      const x = Math.cos(angle) * dist * 1.35;
+      const y = Math.sin(angle) * dist;
+      const z = (Math.random() - 0.5) * 4.0;
+
+      data[idx + 0] = x;
+      data[idx + 1] = y;
+      data[idx + 2] = z;
+      data[idx + 3] = 1.0;
+    }
+    dtTargetOffscreen.needsUpdate = true;
+
+    velocityVar.material.uniforms["u_targetShape"].value = dtTargetOffscreen;
+    velocityVar.material.uniforms["u_targetShape2"].value = dtTargetOffscreen;
+    currentShape1.current = "offscreen_exit";
+    currentShape2.current = "offscreen_exit";
+  }, [gpuCompute, velocityVar, particleCount]);
+
+  useEffect(() => {
+    const handleTeamParticles = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail) return;
+
+      if (detail.exitFlyOut) {
+        if (gpuCompute && velocityVar) {
+          scatterOutToOffscreenForTeam1();
+        }
+        return;
+      }
+
+      const wasActive = isTeamModeActiveRef.current;
+      const isNowActive = Boolean(detail.active);
+      isTeamModeActiveRef.current = isNowActive;
+
+      const isNuaimi = detail.shape === "team1";
+      // ONLY trigger off-screen entrance when showing Nuaimi's face ('team1') from outside or upon entrance fly-in
+      const shouldFlyIn = isNuaimi && isNowActive && (!wasActive || detail.entranceFlyIn);
+
+      if (shouldFlyIn && gpuCompute && positionVar && velocityVar) {
+        scatterOffscreenForTeam1();
+      } else if (!isNuaimi || !isNowActive) {
+        isExitingNuaimiRef.current = false;
+      }
+    };
+
+    window.addEventListener("team-particles", handleTeamParticles);
+    return () =>
+      window.removeEventListener("team-particles", handleTeamParticles);
+  }, [gpuCompute, positionVar, velocityVar, scatterOffscreenForTeam1, scatterOutToOffscreenForTeam1]);
+
   const pushShapeToGPU = (shapeKey: string, uniformName: string) => {
     if (!gpuCompute || !velocityVar) return;
     const targetPoints = props.shapes[shapeKey];
@@ -399,13 +506,15 @@ export const GPUShapeMorpher = React.forwardRef<THREE.Group, GPUShapeMorpherProp
       }
     }
 
-    if (shape1 !== currentShape1.current) {
-      pushShapeToGPU(shape1, "u_targetShape");
-      currentShape1.current = shape1;
-    }
-    if (shape2 !== currentShape2.current) {
-      pushShapeToGPU(shape2, "u_targetShape2");
-      currentShape2.current = shape2;
+    if (!isExitingNuaimiRef.current) {
+      if (shape1 !== currentShape1.current) {
+        pushShapeToGPU(shape1, "u_targetShape");
+        currentShape1.current = shape1;
+      }
+      if (shape2 !== currentShape2.current) {
+        pushShapeToGPU(shape2, "u_targetShape2");
+        currentShape2.current = shape2;
+      }
     }
 
     uniforms["u_morphProgress"].value = morphProgress;

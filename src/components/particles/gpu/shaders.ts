@@ -146,7 +146,7 @@ void main() {
     vec3 force = mix(morphForces, fluidForces, u_isFluid);
     vel += force * u_dt;
     
-    float maxSpeed = mix(14.0, u_maxSpeed, u_isFluid);
+    float maxSpeed = mix(28.0, u_maxSpeed, u_isFluid);
     float speed = length(vel);
     if (speed > maxSpeed) {
         vel = (vel / speed) * maxSpeed;

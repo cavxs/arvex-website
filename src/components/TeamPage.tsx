@@ -72,6 +72,7 @@ export default function TeamSection() {
   const descRef = useRef<HTMLParagraphElement>(null);
   const skillsRef = useRef<HTMLDivElement>(null);
   const stInstanceRef = useRef<ScrollTrigger | null>(null);
+  const isInsideSectionRef = useRef<boolean>(false);
 
   const showPanel = useCallback(() => {
     if (detailsRef.current) {
@@ -212,6 +213,7 @@ export default function TeamSection() {
         pin: true,
         scrub: true,
         onEnter: () => {
+          isInsideSectionRef.current = true;
           // Bring 3D Canvas face dots container to layer above footer background
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
@@ -238,11 +240,13 @@ export default function TeamSection() {
                 opacity: 0.95,
                 scatterProgress: 0.0,
                 yOffset: 0,
+                entranceFlyIn: member.shapeKey === "team1",
               },
             }),
           );
         },
         onEnterBack: () => {
+          isInsideSectionRef.current = true;
           const canvasContainer = document.getElementById("canvas-container");
           if (canvasContainer) {
             canvasContainer.style.display = "block";
@@ -268,11 +272,13 @@ export default function TeamSection() {
                 opacity: 0.95,
                 scatterProgress: 0.0,
                 yOffset: 0,
+                entranceFlyIn: member.shapeKey === "team1",
               },
             }),
           );
         },
         onLeave: () => {
+          isInsideSectionRef.current = false;
           hidePanel();
           // Keep active: true for seamless handoff to footer
           window.dispatchEvent(
@@ -289,22 +295,39 @@ export default function TeamSection() {
         },
         onLeaveBack: () => {
           hidePanel();
-          const canvasContainer = document.getElementById("canvas-container");
-          if (canvasContainer) {
-            canvasContainer.style.zIndex = "-1";
-          }
+          isInsideSectionRef.current = false;
 
+          // Dispatch team-particles exit fly-out (dots fly back outward in reverse)
           window.dispatchEvent(
             new CustomEvent("team-particles", {
               detail: {
-                active: false,
+                active: true,
                 shape: "team1",
-                opacity: 0,
-                scatterProgress: 0.0,
-                yOffset: 0,
+                opacity: 0.95,
+                exitFlyOut: true,
               },
             }),
           );
+
+          setTimeout(() => {
+            if (!isInsideSectionRef.current) {
+              const canvasContainer = document.getElementById("canvas-container");
+              if (canvasContainer) {
+                canvasContainer.style.zIndex = "-1";
+              }
+              window.dispatchEvent(
+                new CustomEvent("team-particles", {
+                  detail: {
+                    active: false,
+                    shape: "team1",
+                    opacity: 0,
+                    scatterProgress: 0.0,
+                    yOffset: 0,
+                  },
+                }),
+              );
+            }
+          }, 700);
         },
         onUpdate: (self) => {
           const p = self.progress;
