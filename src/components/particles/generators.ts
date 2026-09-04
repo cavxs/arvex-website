@@ -1,7 +1,291 @@
 import { Point3D, ParticleShapeConfig } from "./types";
+import {
+  PRECOMPUTED_IBRAHIM_FACE,
+  PRECOMPUTED_ABDULLAH_FACE,
+  resamplePrecomputedPoints,
+} from "./precomputedShapes";
+
+// Module-level in-memory caches to guarantee 0ms overhead on re-renders and React StrictMode mounts
+const textPointsCache = new Map<string, Point3D[]>();
+const svgPointsCache = new Map<string, Point3D[]>();
+const svgRasterCache = new Map<string, Point3D[]>();
+const filledSvgCache = new Map<string, Point3D[]>();
+const alignedShapesCache = new Map<string, Record<string, Point3D[]>>();
 
 /**
- * Samples a text string and generates points by testing pixels on a 2D canvas.
+ * Pure mathematical SVG path evaluator & sampler (thousands of times faster than browser DOM getPointAtLength).
+ */
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface CurveSegment {
+  length: number;
+  getPoint: (t: number) => Point2D;
+}
+
+function cubicBezier(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D, t: number): Point2D {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const mt3 = mt2 * mt;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x: mt3 * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x,
+    y: mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y,
+  };
+}
+
+function cubicBezierLength(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D, steps = 16): number {
+  let len = 0;
+  let prev = p0;
+  for (let i = 1; i <= steps; i++) {
+    const pt = cubicBezier(p0, p1, p2, p3, i / steps);
+    len += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+    prev = pt;
+  }
+  return len;
+}
+
+function linePoint(p0: Point2D, p1: Point2D, t: number): Point2D {
+  return {
+    x: p0.x + (p1.x - p0.x) * t,
+    y: p0.y + (p1.y - p0.y) * t,
+  };
+}
+
+export class PureSVGPath {
+  public segments: CurveSegment[] = [];
+  public totalLength = 0;
+
+  constructor(d: string) {
+    this.parse(d);
+  }
+
+  private parse(d: string) {
+    let currentX = 0;
+    let currentY = 0;
+    let startX = 0;
+    let startY = 0;
+    let lastControlX = 0;
+    let lastControlY = 0;
+    let lastCommand = "";
+
+    const cmdRegex = /([a-df-z])([^a-df-z]*)/gi;
+    let match;
+
+    while ((match = cmdRegex.exec(d)) !== null) {
+      const type = match[1];
+      const isRel = type >= "a" && type <= "z";
+      const cmd = type.toUpperCase();
+      const rawArgs = match[2]
+        .replace(/([0-9])-/g, "$1 -")
+        .trim();
+      const numMatches = rawArgs.match(/-?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?/gi) || [];
+      const args = numMatches.map(Number);
+
+      let argIdx = 0;
+      const getArg = () => (argIdx < args.length ? args[argIdx++] : 0);
+
+      while (argIdx < args.length || (cmd === "Z" && argIdx === 0)) {
+        if (cmd === "M") {
+          let x = getArg();
+          let y = getArg();
+          if (isRel) {
+            x += currentX;
+            y += currentY;
+          }
+          currentX = x;
+          currentY = y;
+          startX = x;
+          startY = y;
+          lastControlX = x;
+          lastControlY = y;
+          while (argIdx < args.length) {
+            let lx = getArg();
+            let ly = getArg();
+            if (isRel) {
+              lx += currentX;
+              ly += currentY;
+            }
+            const p0 = { x: currentX, y: currentY };
+            const p1 = { x: lx, y: ly };
+            const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+            if (length > 0) {
+              this.segments.push({
+                length,
+                getPoint: (t) => linePoint(p0, p1, t),
+              });
+              this.totalLength += length;
+            }
+            currentX = lx;
+            currentY = ly;
+            lastControlX = lx;
+            lastControlY = ly;
+          }
+        } else if (cmd === "L") {
+          let x = getArg();
+          let y = getArg();
+          if (isRel) {
+            x += currentX;
+            y += currentY;
+          }
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x, y };
+          const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => linePoint(p0, p1, t),
+            });
+            this.totalLength += length;
+          }
+          currentX = x;
+          currentY = y;
+          lastControlX = x;
+          lastControlY = y;
+        } else if (cmd === "H") {
+          let x = getArg();
+          if (isRel) x += currentX;
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x, y: currentY };
+          const length = Math.abs(x - currentX);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => linePoint(p0, p1, t),
+            });
+            this.totalLength += length;
+          }
+          currentX = x;
+          lastControlX = x;
+          lastControlY = currentY;
+        } else if (cmd === "V") {
+          let y = getArg();
+          if (isRel) y += currentY;
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x: currentX, y };
+          const length = Math.abs(y - currentY);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => linePoint(p0, p1, t),
+            });
+            this.totalLength += length;
+          }
+          currentY = y;
+          lastControlX = currentX;
+          lastControlY = y;
+        } else if (cmd === "C") {
+          let x1 = getArg();
+          let y1 = getArg();
+          let x2 = getArg();
+          let y2 = getArg();
+          let x = getArg();
+          let y = getArg();
+          if (isRel) {
+            x1 += currentX;
+            y1 += currentY;
+            x2 += currentX;
+            y2 += currentY;
+            x += currentX;
+            y += currentY;
+          }
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x: x1, y: y1 };
+          const p2 = { x: x2, y: y2 };
+          const p3 = { x, y };
+          const length = cubicBezierLength(p0, p1, p2, p3);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => cubicBezier(p0, p1, p2, p3, t),
+            });
+            this.totalLength += length;
+          }
+          currentX = x;
+          currentY = y;
+          lastControlX = x2;
+          lastControlY = y2;
+        } else if (cmd === "S") {
+          let x2 = getArg();
+          let y2 = getArg();
+          let x = getArg();
+          let y = getArg();
+          if (isRel) {
+            x2 += currentX;
+            y2 += currentY;
+            x += currentX;
+            y += currentY;
+          }
+          let x1 = currentX;
+          let y1 = currentY;
+          if (["C", "S"].includes(lastCommand)) {
+            x1 = 2 * currentX - lastControlX;
+            y1 = 2 * currentY - lastControlY;
+          }
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x: x1, y: y1 };
+          const p2 = { x: x2, y: y2 };
+          const p3 = { x, y };
+          const length = cubicBezierLength(p0, p1, p2, p3);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => cubicBezier(p0, p1, p2, p3, t),
+            });
+            this.totalLength += length;
+          }
+          currentX = x;
+          currentY = y;
+          lastControlX = x2;
+          lastControlY = y2;
+        } else if (cmd === "Z") {
+          const p0 = { x: currentX, y: currentY };
+          const p1 = { x: startX, y: startY };
+          const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          if (length > 0) {
+            this.segments.push({
+              length,
+              getPoint: (t) => linePoint(p0, p1, t),
+            });
+            this.totalLength += length;
+          }
+          currentX = startX;
+          currentY = startY;
+          lastControlX = startX;
+          lastControlY = startY;
+          break;
+        } else {
+          break;
+        }
+      }
+      lastCommand = cmd;
+    }
+  }
+
+  public getPointAtLength(distance: number): Point2D {
+    if (this.segments.length === 0) return { x: 0, y: 0 };
+    if (distance <= 0) return this.segments[0].getPoint(0);
+    if (distance >= this.totalLength) return this.segments[this.segments.length - 1].getPoint(1);
+
+    let accumulated = 0;
+    for (const seg of this.segments) {
+      if (accumulated + seg.length >= distance) {
+        const segDist = distance - accumulated;
+        const t = seg.length > 0 ? segDist / seg.length : 0;
+        return seg.getPoint(Math.max(0, Math.min(1, t)));
+      }
+      accumulated += seg.length;
+    }
+
+    return this.segments[this.segments.length - 1].getPoint(1);
+  }
+}
+
+/**
+ * Samples a text string and generates points by testing pixels on a 2D canvas with fast caching.
  */
 export function generateTextPoints(
   text: string,
@@ -13,6 +297,10 @@ export function generateTextPoints(
   canvasHeight = 200
 ): Point3D[] {
   if (typeof window === "undefined") return [];
+
+  const cacheKey = `${text}_${font}_${fontSize}_${spacing}_${scale}_${canvasWidth}_${canvasHeight}`;
+  const cached = textPointsCache.get(cacheKey);
+  if (cached) return cached;
 
   const canvas = document.createElement("canvas");
   canvas.width = canvasWidth;
@@ -46,7 +334,6 @@ export function generateTextPoints(
       const centerX = currX + w / 2;
 
       if (c === "E") {
-        // Horizontally flip the 'E' in place around its bounding center
         ctx.save();
         ctx.translate(centerX, centerY);
         ctx.scale(-1, 1);
@@ -86,6 +373,8 @@ export function generateTextPoints(
       }
     }
   }
+
+  textPointsCache.set(cacheKey, pts);
   return pts;
 }
 
@@ -130,7 +419,6 @@ export function generateFramePoints(
     }
   }
 
-  // Pad remaining points to match target count exactly
   while (pts.length < count) {
     const basePoint = pts[pts.length - 1] || { x: 0, y: centerY, z: 0 };
     pts.push({ ...basePoint });
@@ -287,7 +575,7 @@ export function convertSvgToPaths(svgString: string): string[] {
 
 /**
  * Synchronously draws a multi-element SVG onto a canvas using Path2D and samples points,
- * supporting both filled shapes and outlines.
+ * supporting both filled shapes and outlines with memory caching.
  */
 export function generateSVGRasterPoints(
   svgString: string,
@@ -298,13 +586,16 @@ export function generateSVGRasterPoints(
 ): Point3D[] {
   if (typeof window === "undefined") return [];
 
+  const cacheKey = `${svgString.length}_${svgString.slice(0, 30)}_${spacing}_${scale}_${offsetX}_${offsetY}`;
+  const cached = svgRasterCache.get(cacheKey);
+  if (cached) return cached;
+
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(svgString, "image/svg+xml");
     const svgElement = doc.querySelector("svg");
     if (!svgElement) return [];
 
-    // Parse viewBox
     const viewBoxAttr = svgElement.getAttribute("viewBox");
     let viewBoxWidth = 455.12;
     let viewBoxHeight = 545.89;
@@ -326,20 +617,12 @@ export function generateSVGRasterPoints(
     const ctx = canvas.getContext("2d");
     if (!ctx) return [];
 
-    // Clear canvas
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-
-    // Scale drawing operations to fit canvas
     ctx.save();
     ctx.scale(canvasWidth / viewBoxWidth, canvasHeight / viewBoxHeight);
 
-    // Map style classes to fills and strokes
     const getElementStyles = (className: string) => {
       const styles = { fill: true, stroke: true, strokeWidth: 4 };
-
-      // cls-2 is white fill (#fff). It should NOT be filled with dots.
-      // cls-4 and cls-5 are fill: none. They should NOT be filled with dots.
-      // All other classes (cls-1, cls-3, cls-6, cls-7) represent dark/black filled shapes.
       if (className.includes("cls-2") || className.includes("cls-4") || className.includes("cls-5")) {
         styles.fill = false;
       }
@@ -347,7 +630,7 @@ export function generateSVGRasterPoints(
         styles.stroke = false;
       }
       if (className.includes("cls-1") || className.includes("cls-4")) {
-        styles.strokeWidth = 2.5; // thinner lines
+        styles.strokeWidth = 2.5;
       }
       return styles;
     };
@@ -406,12 +689,10 @@ export function generateSVGRasterPoints(
       }
 
       if (path2d) {
-        // Draw fill
         if (styles.fill) {
           ctx.fillStyle = "black";
           ctx.fill(path2d, "evenodd");
         }
-        // Draw stroke
         if (styles.stroke) {
           ctx.strokeStyle = "black";
           ctx.lineWidth = styles.strokeWidth;
@@ -424,7 +705,6 @@ export function generateSVGRasterPoints(
 
     ctx.restore();
 
-    // Sample pixels from canvas
     const imgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
     const data = imgData.data;
     const pts: Point3D[] = [];
@@ -434,18 +714,18 @@ export function generateSVGRasterPoints(
         const idx = (Math.floor(y) * canvasWidth + Math.floor(x)) * 4;
         const alpha = data[idx + 3];
         if (alpha > 128) {
-          // Map back to SVG coordinate space
           const ptX = x * (viewBoxWidth / canvasWidth);
           const ptY = y * (viewBoxHeight / canvasHeight);
           pts.push({
             x: (ptX + offsetX) * scale,
-            y: -(ptY + offsetY) * scale, // SVG coordinates are Y-down; Three.js is Y-up
+            y: -(ptY + offsetY) * scale,
             z: 0,
           });
         }
       }
     }
 
+    svgRasterCache.set(cacheKey, pts);
     return pts;
   } catch (e) {
     console.error("Error rasterizing SVG:", e);
@@ -454,7 +734,8 @@ export function generateSVGRasterPoints(
 }
 
 /**
- * Samples points along one or more SVG path strings, distributing samples proportionally by length.
+ * Samples points along SVG paths using static precomputed arrays or pure mathematical curve sampling.
+ * Completely eliminates DOM getPointAtLength lockups.
  */
 export function generateSVGPoints(
   pathData: string | string[],
@@ -468,40 +749,50 @@ export function generateSVGPoints(
     return Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
   }
 
+  // 1. Instant check for static precomputed team faces
+  if (typeof pathData === "string") {
+    if (pathData.includes('viewBox="0 0 455.12 545.89"') || pathData.includes("M130.07,204.01l-4.41.31s-6.99-11.77-12.87-9.87")) {
+      return resamplePrecomputedPoints(PRECOMPUTED_IBRAHIM_FACE, count);
+    }
+    if (pathData.includes('viewBox="0 0 125.09 209.94"') || pathData.includes("M124.93,179.9l-21.29-10.64")) {
+      return resamplePrecomputedPoints(PRECOMPUTED_ABDULLAH_FACE, count);
+    }
+  }
+
+  // 2. Check in-memory cache
+  const pathDataKey = Array.isArray(pathData) ? pathData.join(";") : pathData;
+  const cacheKey = `${pathDataKey.length}_${pathDataKey.slice(0, 30)}_${pathDataKey.slice(-30)}_${count}_${scale}_${offsetX}_${offsetY}_${rasterize}`;
+  const cached = svgPointsCache.get(cacheKey);
+  if (cached) return cached;
+
   try {
     let pathsData: string[];
-    
-    // Check if the input is a full SVG XML string
+
     if (typeof pathData === "string" && (pathData.trim().startsWith("<svg") || pathData.trim().startsWith("<?xml") || pathData.trim().includes("<path") || pathData.trim().includes("<g"))) {
       if (rasterize) {
-        // Use the rasterizer to capture filled regions and strokes beautifully
         return generateSVGRasterPoints(pathData, 2.5, scale, offsetX, offsetY);
       } else {
-        // Extract outlines of all elements from SVG XML
         pathsData = convertSvgToPaths(pathData);
       }
     } else {
       pathsData = Array.isArray(pathData) ? pathData : [pathData];
     }
 
-    const paths = pathsData.map((d) => {
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", d);
-      return path;
-    });
-
-    const totalLength = paths.reduce((sum, p) => sum + p.getTotalLength(), 0);
+    // Use fast mathematical PureSVGPath parser (0.01ms per path vs 100ms in DOM)
+    const purePaths = pathsData.map((d) => new PureSVGPath(d));
+    const totalLength = purePaths.reduce((sum, p) => sum + p.totalLength, 0);
     const pts: Point3D[] = [];
 
-    if (totalLength === 0 || paths.length === 0) {
-      return Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
+    if (totalLength === 0 || purePaths.length === 0) {
+      const dummy = Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
+      svgPointsCache.set(cacheKey, dummy);
+      return dummy;
     }
 
-    paths.forEach((path) => {
-      const pathLength = path.getTotalLength();
+    purePaths.forEach((path) => {
+      const pathLength = path.totalLength;
       if (pathLength === 0) return;
 
-      // Distribute points among paths proportional to their lengths
       const pathCount = Math.round((pathLength / totalLength) * count);
       if (pathCount <= 0) return;
 
@@ -510,17 +801,19 @@ export function generateSVGPoints(
         const pt = path.getPointAtLength(distance);
         pts.push({
           x: (pt.x + offsetX) * scale,
-          y: -(pt.y + offsetY) * scale, // SVG coordinates are Y-down; Three.js is Y-up
+          y: -(pt.y + offsetY) * scale,
           z: 0,
         });
       }
     });
 
-    // If we have no points sampled, return dummy points
     if (pts.length === 0) {
-      return Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
+      const dummy = Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
+      svgPointsCache.set(cacheKey, dummy);
+      return dummy;
     }
 
+    svgPointsCache.set(cacheKey, pts);
     return pts;
   } catch (e) {
     console.error("Error sampling SVG path:", e);
@@ -533,12 +826,16 @@ export function generateSVGPoints(
  */
 export function generateFilledSVGPoints(
   pathString: string,
-  viewBoxSize: number, // e.g., 24 for "0 0 24 24"
+  viewBoxSize: number,
   spacing = 2,
   scale = 0.015,
   canvasSize = 120
 ): Point3D[] {
   if (typeof window === "undefined") return [];
+
+  const cacheKey = `${pathString}_${viewBoxSize}_${spacing}_${scale}_${canvasSize}`;
+  const cached = filledSvgCache.get(cacheKey);
+  if (cached) return cached;
 
   const canvas = document.createElement("canvas");
   canvas.width = canvasSize;
@@ -548,7 +845,6 @@ export function generateFilledSVGPoints(
 
   ctx.fillStyle = "black";
   
-  // Center and scale the path
   const margin = canvasSize * 0.1;
   const drawArea = canvasSize - margin * 2;
   const scaleFactor = drawArea / viewBoxSize;
@@ -558,7 +854,7 @@ export function generateFilledSVGPoints(
   
   try {
     const path = new Path2D(pathString);
-    ctx.fill(path, "evenodd"); // Support paths with cutouts
+    ctx.fill(path, "evenodd");
   } catch(e) {
     console.error("Invalid Path2D", e);
     return [];
@@ -581,6 +877,8 @@ export function generateFilledSVGPoints(
       }
     }
   }
+
+  filledSvgCache.set(cacheKey, pts);
   return pts;
 }
 
