@@ -384,19 +384,13 @@ export const Works = ({
 
   useEffect(() => {
     const updateTextColor = (itemId?: string) => {
-      if (!isMobile) {
-        if (descContainerRef.current) {
-          descContainerRef.current.style.color = "#ffffff";
-          descContainerRef.current.style.mixBlendMode = "difference";
-        }
-        if (categoryRef.current) categoryRef.current.style.color = "#ffffff";
-        if (descriptionRef.current) descriptionRef.current.style.color = "#ffffff";
-        return;
-      }
-
-      // On mobile: Card 1 (aether) & Card 3 (vortex) are black, Card 2 (neural) is white
-      const isBlack = !itemId || itemId === "aether" || itemId === "vortex";
-      const targetColor = isBlack ? "#000000" : "#ffffff";
+      // Card 1 (aether) & Card 3 (vortex) have light/white backgrounds -> dark crisp text
+      // Card 2 (neural) has a dark particle background -> bright white text
+      const isDarkCard = itemId === "neural";
+      const targetColor = isDarkCard ? "#ffffff" : "#0a0a0c";
+      const descColor = isDarkCard
+        ? "rgba(255, 255, 255, 0.9)"
+        : "rgba(10, 10, 12, 0.85)";
 
       if (descContainerRef.current) {
         descContainerRef.current.style.color = targetColor;
@@ -406,7 +400,7 @@ export const Works = ({
         categoryRef.current.style.color = targetColor;
       }
       if (descriptionRef.current) {
-        descriptionRef.current.style.color = targetColor;
+        descriptionRef.current.style.color = descColor;
       }
     };
 
@@ -775,11 +769,11 @@ export const Works = ({
           zIndex: 10,
           maxWidth: "380px",
           textAlign: "right",
-          color: isMobile ? "#000000" : "#ffffff",
-          mixBlendMode: isMobile ? "normal" : "difference",
+          color: "#0a0a0c",
+          mixBlendMode: "normal",
           pointerEvents: "none",
           opacity: 0,
-          transition: "color 0.3s ease",
+          transition: "color 0.4s ease",
         }}
       >
         <div
@@ -790,9 +784,9 @@ export const Works = ({
             textTransform: "uppercase",
             letterSpacing: "0.2em",
             marginBottom: "0.75rem",
-            color: isMobile ? "#000000" : "#ffffff",
+            color: "#0a0a0c",
             height: "1.2rem",
-            transition: "color 0.3s ease",
+            transition: "color 0.4s ease",
           }}
         >
           {`${SITE_CONFIG.works.items[0].number} / ${SITE_CONFIG.works.items[0].category}`}
@@ -802,9 +796,9 @@ export const Works = ({
           style={{
             fontSize: "0.95rem",
             lineHeight: "1.6",
-            color: isMobile ? "#000000" : "#ffffff",
+            color: "rgba(10, 10, 12, 0.85)",
             minHeight: "4.8rem",
-            transition: "color 0.3s ease",
+            transition: "color 0.4s ease",
           }}
         >
           {SITE_CONFIG.works.items[0].description}
