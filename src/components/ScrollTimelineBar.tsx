@@ -85,13 +85,18 @@ export default function ScrollTimelineBar() {
       const appsSt = getTriggerFor("apps");
       const algoSt = getTriggerFor("algorithms");
       const teamSt = getTriggerFor("team");
-      const footerEl = document.getElementById("footer");
+      const isMobile =
+        typeof window !== "undefined"
+          ? window.innerWidth < 768 ||
+            window.matchMedia("(pointer: coarse)").matches
+          : false;
 
       const heroEnd = worksSt ? worksSt.start : (heroSt ? heroSt.end : vh * 1.5);
       const worksEnd = appsSt ? appsSt.start : (worksSt ? worksSt.end : heroEnd + vh * 5);
       const appsEnd = algoSt ? algoSt.start : (appsSt ? appsSt.end : worksEnd + vh * 8);
       const algoEnd = teamSt ? teamSt.start : (algoSt ? algoSt.end : appsEnd + vh * 6);
       const teamEnd = teamSt ? teamSt.end : algoEnd + vh * 4;
+      const footerDisintegrateEnd = teamEnd + (isMobile ? vh * 0.45 : vh * 0.75);
 
       rangesRef.current = [
         { id: "hero", start: 0, end: heroEnd },
@@ -99,7 +104,7 @@ export default function ScrollTimelineBar() {
         { id: "apps", start: worksEnd, end: appsEnd },
         { id: "algorithms", start: appsEnd, end: algoEnd },
         { id: "team", start: algoEnd, end: teamEnd },
-        { id: "footer", start: teamEnd, end: Math.max(teamEnd + 100, maxScroll) },
+        { id: "footer", start: teamEnd, end: Math.max(footerDisintegrateEnd, maxScroll) },
       ];
     };
 
@@ -199,8 +204,7 @@ export default function ScrollTimelineBar() {
       const maxScroll = Math.max(1, totalDocHeight - viewHeight);
       const isNearBottom =
         inFooterRef.current ||
-        matchedIdx === totalSections - 1 ||
-        (maxScroll > 100 && scrollY >= maxScroll - 60);
+        (maxScroll > 100 && scrollY >= maxScroll - 40);
 
       if (isNearBottom !== atBottomRef.current) {
         atBottomRef.current = isNearBottom;
@@ -221,8 +225,7 @@ export default function ScrollTimelineBar() {
     mounted &&
     visible &&
     !inFooter &&
-    !atBottom &&
-    activeSectionId !== "footer";
+    !atBottom;
   const isDarkMode = isDark;
 
   // Dynamic contrast colors

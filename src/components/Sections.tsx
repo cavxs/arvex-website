@@ -1703,17 +1703,21 @@ export const Footer = () => {
           }
         }
 
+        const isMobileDevice = isMobilePhone();
+        const dispersionThreshold = isMobileDevice
+          ? 0.05
+          : (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25);
+
         // If user scrolls back down into the bottom of the footer without contact active, reset to idle fluid pool
         if (
           self.direction === 1 &&
-          p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25) &&
+          p > dispersionThreshold &&
           !activatedRef.current
         ) {
           window.dispatchEvent(new CustomEvent("in-footer", { detail: true }));
         }
 
-        const isInFooterNow =
-          p > (SITE_CONFIG.footer?.fluidDispersionThreshold ?? 0.25);
+        const isInFooterNow = p > dispersionThreshold;
         if (isInFooterNow !== lastInFooter) {
           lastInFooter = isInFooterNow;
           if (isInFooterNow) {

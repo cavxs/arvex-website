@@ -204,9 +204,9 @@ export const SITE_CONFIG = {
 
   algorithms: {
     scrollDurationPercent: 1100, // Total pinned scroll distance for Algorithms on desktop (11 * vh)
-    mobileScrollDurationPercent: 880, // Generous pinned scroll distance for Algorithms on mobile (8.8 * vh) to give all 4 stages clear visibility and reading time
-
-    // Stage transition thresholds (progress 0.0 -> 1.0)
+    mobileScrollDurationPercent: 360, // Snappy & balanced pinned scroll distance for Algorithms on mobile (3.6 * vh) for effortless reading
+    
+    // Exactly equal 25% distribution across all 4 stages
     stages: [
       {
         index: 0,
@@ -214,33 +214,33 @@ export const SITE_CONFIG = {
         title: "ALGORITHMS",
         scrollText: "SCROLL",
         start: 0.00,
-        end: 0.22,
+        end: 0.25,
       },
       {
         index: 1,
         id: "scheduling",
         title: "EMPLOYEE SCHEDULING",
-        start: 0.22,
-        end: 0.48,
+        start: 0.25,
+        end: 0.50,
       },
       {
         index: 2,
         id: "flights",
         title: "FLIGHT & TRIP PLANNING",
-        start: 0.48,
-        end: 0.74,
+        start: 0.50,
+        end: 0.75,
       },
       {
         index: 3,
         id: "market",
         title: "MARKET ANALYZER",
-        start: 0.74,
+        start: 0.75,
         end: 1.00,
       },
     ],
 
     fadeDuration: 0.04,          // How fast HUD elements and text titles crossfade between stages
-    exitProgress: 0.88,          // When the Matrix binary canvas begins smoothly exiting into the Team section
+    exitProgress: 0.94,          // When the Matrix binary canvas begins smoothly exiting into the Team section
   },
 
   team: {

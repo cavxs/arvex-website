@@ -307,7 +307,7 @@ const ParticleText = ({
           const initialY = isMobile
             ? detail.yOffset !== undefined && detail.yOffset !== 0
               ? detail.yOffset
-              : 0.85
+              : 0.45
             : detail.yOffset || 0;
           if (!isTeamModeRef.current && !inFooterRef.current) {
             teamXRef.current = isMobile ? 0.0 : -1.45;
@@ -622,7 +622,7 @@ const ParticleText = ({
     const finalBaseX = isMobile ? 0.0 : -1.45;
     const fp = footerProgressRef.current;
 
-    const baseTeamY = isMobile ? 0.85 : 0;
+    const baseTeamY = isMobile ? 0.45 : 0;
     const contactY = isMobile ? 0.15 : 0;
     const u =
       inFooter && isTeamMode
@@ -636,14 +636,20 @@ const ParticleText = ({
       } else if (inFooter && isTeamMode && footerContactActive) {
         targetY = THREE.MathUtils.lerp(baseTeamY, contactY, u);
       } else if (inFooter && isTeamMode && !footerContactActive) {
-        const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
+        const scatterStart = isMobile ? 0.0 : 0.25;
+        const scatterEnd = isMobile ? 0.45 : 0.75;
+        const scatterRange = scatterEnd - scatterStart;
+        const slideProgress = Math.min(
+          1.0,
+          Math.max(0.0, (fp - scatterStart) / scatterRange),
+        );
         targetY = THREE.MathUtils.lerp(
           baseTeamY,
           isMobile ? -0.7 : -0.4,
           slideProgress,
         );
       } else if (isMobile) {
-        targetY = isTeamMode ? 0.85 : footerContactActive ? 0.15 : -0.7;
+        targetY = isTeamMode ? 0.45 : footerContactActive ? 0.15 : -0.7;
       } else {
         targetY = inFooter && !footerContactActive ? -0.4 : 0;
       }
@@ -666,7 +672,13 @@ const ParticleText = ({
     if (isTeamMode) {
       targetScatter = teamScatterTargetRef.current;
       if (inFooter && !footerContactActive) {
-        const slideProgress = Math.min(1.0, Math.max(0.0, (fp - 0.25) / 0.5));
+        const scatterStart = isMobile ? 0.0 : 0.25;
+        const scatterEnd = isMobile ? 0.45 : 0.75;
+        const scatterRange = scatterEnd - scatterStart;
+        const slideProgress = Math.min(
+          1.0,
+          Math.max(0.0, (fp - scatterStart) / scatterRange),
+        );
         targetScatter = Math.max(targetScatter, slideProgress);
       }
     }
@@ -682,20 +694,12 @@ const ParticleText = ({
       ? parallax.isGyroActive
         ? parallax.x
         : 0
-      : parallax.isGyroActive
-        ? parallax.x
-        : state.pointer
-          ? state.pointer.x
-          : 0;
+      : parallax.x;
     const rawMy = isMobileDevice
       ? parallax.isGyroActive
         ? parallax.y
         : 0
-      : parallax.isGyroActive
-        ? parallax.y
-        : state.pointer
-          ? state.pointer.y
-          : 0;
+      : parallax.y;
     // Disable parallax rotation and offsets when in the footer
     const targetMouseX = (isTeamMode || inFooter) && !inFooter ? rawMx : 0;
     const targetMouseY = (isTeamMode || inFooter) && !inFooter ? rawMy : 0;
@@ -903,7 +907,11 @@ const ParticleText = ({
       !footerContactActiveRef.current
     ) {
       const fp = footerProgressRef.current;
-      if (fp >= 0.75) return "idle";
+      const isMobileDevice =
+        isMobilePhone() ||
+        (typeof window !== "undefined" && window.innerWidth < 900);
+      const endThresh = isMobileDevice ? 0.45 : 0.75;
+      if (fp >= endThresh) return "idle";
       return teamActiveShapeRef.current || "team2";
     }
 

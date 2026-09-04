@@ -192,7 +192,7 @@ export const Algorithms = ({
             lastMatrixP = targetMatrixP;
           }
 
-          const isMatrixActive = p < 0.96;
+          const isMatrixActive = p < 0.98;
           if (lastMatrixMode !== isMatrixActive) {
             window.dispatchEvent(new CustomEvent("matrix-mode", { detail: isMatrixActive }));
             lastMatrixMode = isMatrixActive;
