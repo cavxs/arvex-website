@@ -1984,7 +1984,7 @@ export const Footer = () => {
       </div>
 
       {/* Social Link Overlay (Only clickable when activated is true) */}
-      {activated && linkPositions.length === 4 && (
+      {activated && linkPositions.length >= 3 && (
         <>
           <div
             style={{
@@ -1999,7 +1999,7 @@ export const Footer = () => {
           >
             {/* LinkedIn */}
             <a
-              href="https://linkedin.com"
+              href="https://www.linkedin.com/company/arv3x-co/"
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -2017,36 +2017,16 @@ export const Footer = () => {
                 cursor: "pointer",
               }}
             />
-            {/* Instagram */}
-            <a
-              href="https://instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              onMouseEnter={() => setHoveredLabel("Instagram")}
-              onMouseLeave={() => setHoveredLabel(null)}
-              style={{
-                position: "absolute",
-                left: `${linkPositions[1].x}%`,
-                top: `${linkPositions[1].y}%`,
-                width: "12vh",
-                height: "12vh",
-                display: "block",
-                transform: "translate(-50%, -50%)",
-                pointerEvents: "auto",
-                cursor: "pointer",
-              }}
-            />
             {/* Email */}
             <a
-              href="mailto:arv3x@gmail.com"
+              href="mailto:coarvex@gmail.com"
               onClick={(e) => e.stopPropagation()}
               onMouseEnter={() => setHoveredLabel("Email")}
               onMouseLeave={() => setHoveredLabel(null)}
               style={{
                 position: "absolute",
-                left: `${linkPositions[2].x}%`,
-                top: `${linkPositions[2].y}%`,
+                left: `${linkPositions[1].x}%`,
+                top: `${linkPositions[1].y}%`,
                 width: "12vh",
                 height: "12vh",
                 display: "block",
@@ -2063,8 +2043,8 @@ export const Footer = () => {
               onMouseLeave={() => setHoveredLabel(null)}
               style={{
                 position: "absolute",
-                left: `${linkPositions[3].x}%`,
-                top: `${linkPositions[3].y}%`,
+                left: `${linkPositions[2].x}%`,
+                top: `${linkPositions[2].y}%`,
                 width: "12vh",
                 height: "12vh",
                 display: "block",

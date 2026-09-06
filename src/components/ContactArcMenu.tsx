@@ -12,20 +12,21 @@ const CONTACT_ITEMS: ContactItem[] = [
   {
     id: "email",
     label: "EMAIL",
-    sublabel: "arv3x@gmail.com",
-    url: "mailto:arv3x@gmail.com",
+    sublabel: "coarvex@gmail.com",
+    url: "mailto:coarvex@gmail.com",
   },
-  {
-    id: "instagram",
-    label: "INSTAGRAM",
-    sublabel: "@arv3x.official",
-    url: "https://instagram.com/arv3x.official",
-  },
+  // Temporarily removed
+  // {
+  //   id: "instagram",
+  //   label: "INSTAGRAM",
+  //   sublabel: "@arv3x.official",
+  //   url: "https://instagram.com/arv3x.official",
+  // },
   {
     id: "linkedin",
     label: "LINKEDIN",
     sublabel: "ARV3X",
-    url: "https://linkedin.com",
+    url: "https://www.linkedin.com/company/arv3x-co/",
   },
   {
     id: "whatsapp",
